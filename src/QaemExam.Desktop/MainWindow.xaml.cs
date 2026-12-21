@@ -129,6 +129,9 @@ public partial class MainWindow : Window
                 FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d
             };
             QuestionMarksBox.Text = string.Empty;
+            QuestionPartsBox.Text = string.Empty;
+            QuestionOptionsBox.Text = string.Empty;
+            AnswerTextBox.Text = string.Empty;
             _loadingUi = false;
             return;
         }
@@ -170,6 +173,9 @@ public partial class MainWindow : Window
 
             QuestionEditor.FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
             QuestionMarksBox.Text = PersianDigits.FormatMark(question.Marks);
+            QuestionPartsBox.Text = string.Join(Environment.NewLine, question.Parts);
+            QuestionOptionsBox.Text = string.Join(Environment.NewLine, question.Options);
+            AnswerTextBox.Text = _exam.AnswerKey.FirstOrDefault(answer => answer.QuestionNumber == question.Number)?.Answer ?? string.Empty;
             QuestionKindBox.SelectedIndex = FindQuestionKindIndex(question.Kind);
             SectionTitleBox.Text = GetCurrentSection().Title;
         }
@@ -200,6 +206,12 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(plainText))
             _selectedQuestion.Prompt = plainText;
 
+        _selectedQuestion.Parts = SplitEditorLines(QuestionPartsBox.Text);
+        _selectedQuestion.Options = SplitEditorLines(QuestionOptionsBox.Text);
+
+        var answerEntry = GetOrCreateAnswerEntry(_selectedQuestion);
+        answerEntry.Answer = AnswerTextBox.Text.Trim();
+
         try
         {
             using var stream = new MemoryStream();
@@ -218,6 +230,56 @@ public partial class MainWindow : Window
             if (answer is not null)
                 answer.Marks = marks;
         }
+    }
+
+    private static List<string> SplitEditorLines(string? text)
+    {
+        return (text ?? string.Empty)
+            .Replace("\r\n", "\n")
+            .Replace('\r', '\n')
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+    }
+
+    private AnswerKeyEntry GetOrCreateAnswerEntry(QuestionItem question)
+    {
+        var entry = _exam.AnswerKey.FirstOrDefault(answer => answer.QuestionNumber == question.Number);
+        if (entry is null)
+        {
+            entry = new AnswerKeyEntry
+            {
+                QuestionNumber = question.Number,
+                Answer = string.Empty,
+                Marks = question.Marks
+            };
+            _exam.AnswerKey.Add(entry);
+        }
+        return entry;
+    }
+
+    private void QuestionParts_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi)
+            return;
+        CommitQuestionEditor();
+        UpdatePreview();
+    }
+
+    private void QuestionOptions_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi)
+            return;
+        CommitQuestionEditor();
+        UpdatePreview();
+    }
+
+    private void AnswerTextBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi || _selectedQuestion is null)
+            return;
+        GetOrCreateAnswerEntry(_selectedQuestion).Answer = AnswerTextBox.Text.Trim();
+        UpdatePreview();
+        StatusText.Text = "کلید پاسخ سؤال ثبت شد.";
     }
 
     private void ApplyLetterheadFields()
