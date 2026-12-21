@@ -32,7 +32,7 @@ public sealed class ExamDocumentBuilder
         // RTL table order: student block on the right, Ministry/school in the centre,
         // and exam details on the left, matching the supplied school-paper reference.
         var letterhead = CreateTable([57, 66, 57]);
-        var headerRow = new TableRow { FlowDirection = FlowDirection.RightToLeft };
+        var headerRow = new TableRow();
         headerRow.Cells.Add(CreateCell(
             $"{exam.Letterhead.StudentNameLabel}\n{exam.Letterhead.ClassLabel}\n{exam.Letterhead.TeacherLabel}",
             TextAlignment.Right));
@@ -60,7 +60,7 @@ public sealed class ExamDocumentBuilder
 
         foreach (var section in exam.Sections)
         {
-            var sectionRow = new TableRow { FlowDirection = FlowDirection.RightToLeft };
+            var sectionRow = new TableRow();
             var sectionCell = CreateCell(section.Title, TextAlignment.Center, Grey, true);
             sectionCell.ColumnSpan = 3;
             sectionRow.Cells.Add(sectionCell);
@@ -68,7 +68,7 @@ public sealed class ExamDocumentBuilder
 
             foreach (var question in section.Questions)
             {
-                var row = new TableRow { FlowDirection = FlowDirection.RightToLeft };
+                var row = new TableRow();
                 row.Cells.Add(CreateCell(PersianDigits.ToPersian(question.Number.ToString()), TextAlignment.Center));
 
                 var body = CreateCell(string.Empty, TextAlignment.Right);
@@ -79,7 +79,7 @@ public sealed class ExamDocumentBuilder
             }
         }
 
-        var totalRow = new TableRow { FlowDirection = FlowDirection.RightToLeft };
+        var totalRow = new TableRow();
         var totalLabel = CreateCell("جمع نمرات", TextAlignment.Center, Grey, true);
         totalLabel.ColumnSpan = 2;
         totalRow.Cells.Add(totalLabel);
@@ -88,12 +88,12 @@ public sealed class ExamDocumentBuilder
         document.Blocks.Add(questionsTable);
 
         var signatureTable = CreateTable([45, 45, 45, 45]);
-        var signatureHeader = new TableRow { FlowDirection = FlowDirection.RightToLeft };
+        var signatureHeader = new TableRow();
         foreach (var label in new[] { "نمره به عدد", "نمره به حروف", "تاریخ", "امضای مصحح" })
             signatureHeader.Cells.Add(CreateCell(label, TextAlignment.Center, Grey, true));
         signatureTable.RowGroups[0].Rows.Add(signatureHeader);
 
-        var signatureBlank = new TableRow { FlowDirection = FlowDirection.RightToLeft };
+        var signatureBlank = new TableRow();
         for (var index = 0; index < 4; index++)
             signatureBlank.Cells.Add(CreateCell(" ", TextAlignment.Center));
         signatureTable.RowGroups[0].Rows.Add(signatureBlank);
@@ -288,7 +288,7 @@ public sealed class ExamDocumentBuilder
 
     private static void AddRow(Table table, string first, string second, string third, Brush? background = null, bool bold = false)
     {
-        var row = new TableRow { FlowDirection = FlowDirection.RightToLeft };
+        var row = new TableRow();
         row.Cells.Add(CreateCell(first, TextAlignment.Center, background, bold));
         row.Cells.Add(CreateCell(second, TextAlignment.Center, background, bold));
         row.Cells.Add(CreateCell(third, TextAlignment.Center, background, bold));
