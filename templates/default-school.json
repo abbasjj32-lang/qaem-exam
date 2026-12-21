@@ -1,0 +1,9 @@
+{
+  "schoolName": "نام مدرسه",
+  "provinceOffice": "اداره کل آموزش و پرورش استان",
+  "districtOffice": "اداره آموزش و پرورش منطقه",
+  "logoAsset": "logo.png",
+  "defaultPaper": "A4",
+  "orientation": "Portrait",
+  "flowDirection": "RightToLeft"
+}
