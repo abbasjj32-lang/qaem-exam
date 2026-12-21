@@ -32,6 +32,7 @@ public partial class MainWindow : Window
         _installedFonts = FontCatalog.GetInstalledFonts();
         _exam = SampleExamFactory.CreateGeographySample();
         _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
+        FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
 
         _loadingUi = true;
         FontFamilyBox.ItemsSource = _installedFonts;
@@ -136,7 +137,15 @@ public partial class MainWindow : Window
         _loadingUi = true;
         try
         {
-            var document = new FlowDocument(new Paragraph(new Run(question.Prompt ?? string.Empty)))
+            if (!_installedFonts.Contains(_exam.Page.PersianFontFamily, StringComparer.CurrentCultureIgnoreCase))
+                _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
+
+            FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
+            var document = new FlowDocument(new Paragraph(new Run(question.Prompt ?? string.Empty))
+            {
+                TextAlignment = TextAlignment.Right,
+                FlowDirection = FlowDirection.RightToLeft
+            })
             {
                 FlowDirection = FlowDirection.RightToLeft,
                 FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
@@ -547,8 +556,22 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(family))
             return;
         _exam.Page.PersianFontFamily = family;
+        FontFamily = new FontFamily(family);
         QuestionEditor.FontFamily = new FontFamily(family);
         UpdatePreview();
+    }
+
+    private void QuestionKind_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || _selectedQuestion is null)
+            return;
+
+        var tag = (QuestionKindBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+        if (Enum.TryParse<QuestionKind>(tag, out var kind))
+        {
+            _selectedQuestion.Kind = kind;
+            StatusText.Text = "نوع سؤال تغییر کرد.";
+        }
     }
 
     private void QuestionFontSize_Changed(object sender, SelectionChangedEventArgs e)
