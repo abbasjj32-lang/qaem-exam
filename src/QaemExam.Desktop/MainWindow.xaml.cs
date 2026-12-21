@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Markup;
 using Microsoft.Win32;
 using QaemExam.Application.Samples;
 using QaemExam.Domain.Models;
@@ -144,6 +145,7 @@ public partial class MainWindow : Window
             QuestionEditor.Document = new FlowDocument(new Paragraph(new Run(string.Empty)))
             {
                 FlowDirection = FlowDirection.RightToLeft,
+                Language = XmlLanguage.GetLanguage("fa-IR"),
                 FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
                 FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d
             };
