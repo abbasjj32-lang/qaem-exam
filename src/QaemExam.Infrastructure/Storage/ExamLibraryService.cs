@@ -18,10 +18,17 @@ public sealed class ExamLibraryService
     };
 
     private readonly QexamFileStore _fileStore = new();
+    private readonly string _libraryRoot;
 
-    public string LibraryRoot => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "QaemSystem", "QaemExam", "Library");
+    public ExamLibraryService(string? libraryRoot = null)
+    {
+        _libraryRoot = string.IsNullOrWhiteSpace(libraryRoot)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "QaemSystem", "QaemExam", "Library")
+            : Path.GetFullPath(libraryRoot);
+    }
+
+    public string LibraryRoot => _libraryRoot;
 
     public async Task<string> SaveAutosaveAsync(ExamDocument exam, CancellationToken cancellationToken = default)
     {
