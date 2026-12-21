@@ -18,14 +18,26 @@ public sealed class LetterheadSettings
     public string StudentNameLabel { get; set; } = "نام و نام خانوادگی: ................................";
     public string ClassLabel { get; set; } = "کلاس:";
     public string TeacherLabel { get; set; } = "دبیر: ................................";
-    public string ProvinceOffice { get; set; } = "اداره کل آموزش و پرورش استان خوزستان";
-    public string DistrictOffice { get; set; } = "اداره آموزش و پرورش ناحیه ۱ اهواز";
-    public string SchoolName { get; set; } = "نام مدرسه";
-    public string ExamTitle { get; set; } = "عنوان آزمون";
-    public string GradeAndTerm { get; set; } = "پایه و نیمسال";
-    public string Duration { get; set; } = "۶۰ دقیقه";
-    public string ExamDate { get; set; } = "تاریخ آزمون";
-    public string LogoAsset { get; set; } = "logo.png";
+    public string StudentClassNumberLabel { get; set; } = "";
+    public string StudentSeatNumberLabel { get; set; } = "";
+    public string StudentIdNumberLabel { get; set; } = "";
+    public string ProvinceOffice { get; set; } = "";
+    public string DistrictOffice { get; set; } = "";
+    public string SchoolName { get; set; } = "";
+    public string SubjectName { get; set; } = "";
+    public string ExamTitle { get; set; } = "";
+    public string GradeAndTerm { get; set; } = "";
+    public string Duration { get; set; } = "";
+    public string ExamDate { get; set; } = "";
+    public int? ExamYear { get; set; }
+    public int? ExamMonth { get; set; }
+    public int? ExamDay { get; set; }
+    public int? ExamHour { get; set; }
+    public int? ExamMinute { get; set; }
+    public bool ShowWeekday { get; set; }
+    public string StudentColumnAlignment { get; set; } = "Right";
+    public string ExamColumnAlignment { get; set; } = "Right";
+    public string LogoAsset { get; set; } = "ministry-crest.png";
 }
 
 public sealed class PageSettings
@@ -48,7 +60,7 @@ public sealed class QuestionSection
     public List<QuestionItem> Questions { get; set; } = [];
 }
 
-public enum QuestionKind { MultipleChoice, TrueFalse, Matching, FillInTheBlank, ShortAnswer, Essay }
+public enum QuestionKind { MultipleChoice, TrueFalse, Matching, FillInTheBlank, ShortAnswer, Essay, FourImageChoice, Mixed }
 
 public sealed class QuestionItem
 {
