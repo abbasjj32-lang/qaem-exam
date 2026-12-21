@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
   <title id="title">QaemExam Q.s</title>
-  <desc id="desc">A clean navy Q monogram framing a paper checklist with a teal check mark.</desc>
+  <desc id="desc">A clean navy Q monogram framing an exam paper checklist with a teal check mark.</desc>
   <rect x="8" y="8" width="240" height="240" rx="54" fill="#F2F7FB"/>
-  <circle cx="116" cy="112" r="73" fill="none" stroke="#0F4C81" stroke-width="19"/>
-  <path d="M165 163 L218 216" fill="none" stroke="#20A6A1" stroke-width="21" stroke-linecap="round"/>
-  <path d="M94 61 H141 L165 85 V151 H94 Z" fill="#FFFFFF" stroke="#0F4C81" stroke-width="7" stroke-linejoin="round"/>
-  <path d="M141 61 V85 H165" fill="none" stroke="#0F4C81" stroke-width="7" stroke-linejoin="round"/>
-  <path d="M106 105 L114 113 L129 96" fill="none" stroke="#20A6A1" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M107 129 H151" fill="none" stroke="#0F4C81" stroke-width="6" stroke-linecap="round"/>
-  <path d="M107 142 H141" fill="none" stroke="#0F4C81" stroke-width="6" stroke-linecap="round" opacity=".65"/>
-  <circle cx="215" cy="216" r="9" fill="#20A6A1"/>
+  <circle cx="116" cy="108" r="70" fill="none" stroke="#0F4C81" stroke-width="18"/>
+  <path d="M164 158 L210 205" fill="none" stroke="#20A6A1" stroke-width="20" stroke-linecap="round"/>
+  <path d="M92 57 H137 L160 80 V146 H92 Z" fill="#FFFFFF" stroke="#0F4C81" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M137 57 V80 H160" fill="none" stroke="#0F4C81" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M104 101 L112 109 L127 92" fill="none" stroke="#20A6A1" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M105 125 H146" fill="none" stroke="#0F4C81" stroke-width="6" stroke-linecap="round"/>
+  <path d="M105 138 H137" fill="none" stroke="#0F4C81" stroke-width="6" stroke-linecap="round" opacity=".65"/>
+  <text x="128" y="235" text-anchor="middle" font-family="Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="1" fill="#0F4C81">Q.s</text>
 </svg>
