@@ -150,11 +150,20 @@
                                     <Button Content="راست" Padding="8,4" Focusable="False" Click="AlignRight_Click"/>
                                     <Button Content="وسط" Padding="8,4" Focusable="False" Click="AlignCenter_Click"/>
                                 </WrapPanel>
-                                <RichTextBox x:Name="QuestionEditor" Height="205" Padding="8"
+                                <RichTextBox x:Name="QuestionEditor" Height="165" Padding="8"
                                              FontSize="17" FlowDirection="RightToLeft"
                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                              BorderBrush="#C8D4DF" Background="#FFFFFF"
                                              LostFocus="QuestionEditor_LostFocus"/>
+                                <TextBlock Text="زیرسؤال‌ها / اجزای سؤال (هر مورد در یک سطر)" FontWeight="SemiBold" Margin="0,6,0,1"/>
+                                <TextBox x:Name="QuestionPartsBox" AcceptsReturn="True" TextWrapping="Wrap" Height="78"
+                                         VerticalScrollBarVisibility="Auto" LostFocus="QuestionParts_LostFocus"/>
+                                <TextBlock Text="گزینه‌ها (هر گزینه در یک سطر)" FontWeight="SemiBold" Margin="0,2,0,1"/>
+                                <TextBox x:Name="QuestionOptionsBox" AcceptsReturn="True" TextWrapping="Wrap" Height="58"
+                                         VerticalScrollBarVisibility="Auto" LostFocus="QuestionOptions_LostFocus"/>
+                                <TextBlock Text="پاسخ / کلید تصحیح این سؤال" FontWeight="SemiBold" Margin="0,2,0,1"/>
+                                <TextBox x:Name="AnswerTextBox" AcceptsReturn="True" TextWrapping="Wrap" Height="78"
+                                         VerticalScrollBarVisibility="Auto" LostFocus="AnswerTextBox_LostFocus"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
