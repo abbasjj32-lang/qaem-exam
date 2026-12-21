@@ -7,6 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\QaemExam.Domain\QaemExam.Domain.csproj" />
-    <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\EducationMinistry.png" />
   </ItemGroup>
 </Project>
