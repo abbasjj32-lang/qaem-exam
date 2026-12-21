@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Threading;
 using QaemExam.Rendering;
 
 namespace QaemExam.Desktop;
@@ -13,15 +14,18 @@ public partial class App : System.Windows.Application
         {
             try
             {
-                // Constructing the real window validates compiled XAML, initial RTL layout,
-                // font fallback selection, preview rendering, and the embedded Ministry mark.
                 var window = new MainWindow();
-                if (window.FlowDirection != FlowDirection.RightToLeft)
-                    throw new InvalidOperationException("The main window is not right-to-left.");
+                window.RunSmokeChecks();
 
                 var ministryLogo = MinistryLogoImage.Get();
                 if (ministryLogo.PixelWidth != 143 || ministryLogo.PixelHeight != 115)
                     throw new InvalidOperationException("The embedded Ministry logo has unexpected dimensions.");
+
+                // Show the actual WPF window invisibly and let the dispatcher perform layout/render work.
+                window.Opacity = 0;
+                window.Show();
+                Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(() => { }));
+                window.Close();
 
                 Shutdown(0);
             }
