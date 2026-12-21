@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using QaemExam.Rendering;
+using QaemExam.Desktop.Services;
 
 namespace QaemExam.Desktop;
 
@@ -36,6 +37,17 @@ public partial class App : System.Windows.Application
             }
             return;
         }
+
+#if !DEBUG
+        if (!ActivationService.IsActivated())
+        {
+            MessageBox.Show(
+                "این نسخه از آزمون‌ساز قائم برای این رایانه فعال نشده است.\nلطفاً برنامه را از طریق نصب‌کننده رسمی و با سریال معتبر نصب کنید.",
+                "نیاز به فعال‌سازی", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Shutdown(2);
+            return;
+        }
+#endif
 
         var mainWindow = new MainWindow();
         MainWindow = mainWindow;
