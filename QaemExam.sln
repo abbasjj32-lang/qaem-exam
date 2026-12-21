@@ -1,0 +1,22 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Domain", "src\QaemExam.Domain\QaemExam.Domain.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A01}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Application", "src\QaemExam.Application\QaemExam.Application.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A02}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Rendering", "src\QaemExam.Rendering\QaemExam.Rendering.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A03}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Infrastructure", "src\QaemExam.Infrastructure\QaemExam.Infrastructure.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A04}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Desktop", "src\QaemExam.Desktop\QaemExam.Desktop.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A05}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Domain.Tests", "tests\QaemExam.Domain.Tests\QaemExam.Domain.Tests.csproj", "{0F82C67D-301F-11D3-BF4B-00C04F79EFBC}"
+EndProject
+Global
+ GlobalSection(SolutionConfigurationPlatforms) = preSolution
+  Debug|Any CPU = Debug|Any CPU
+  Release|Any CPU = Release|Any CPU
+ EndGlobalSection
+EndGlobal
