@@ -1,0 +1,139 @@
+#define MyAppName "آزمون‌ساز قائم"
+#define MyAppVersion "0.2.0"
+#define MyAppPublisher "QaemSystem"
+#define MyAppExeName "QaemExam.exe"
+#define ProductKeyHash "5EB015653A5FE316FD3307E30ADFC9ECF35A112755B63DB312595658E6FCC599"
+
+[Setup]
+AppId={{8E4C126A-8E0C-4CB1-AB0C-4B7E7C8B22D2}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+DefaultDirName={autopf64}\QaemSystem\QaemExam
+DefaultGroupName={#MyAppName}
+ArchitecturesInstallIn64BitMode=x64
+PrivilegesRequired=admin
+WizardStyle=modern
+SetupIconFile=..\src\QaemExam.Desktop\Assets\qaemexam.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
+OutputDir=..\artifacts
+OutputBaseFilename=QaemExam-Setup
+Compression=lzma2
+SolidCompression=yes
+DisableProgramGroupPage=yes
+CloseApplications=yes
+RestartApplications=no
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoDescription={#MyAppName} installer
+
+[Languages]
+Name: "persian"; MessagesFile: "compiler:Languages\Persian.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "ایجاد میانبر روی دسکتاپ"; GroupDescription: "میانبرها:"; Flags: unchecked
+
+[Files]
+Source: "..\artifacts\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[Registry]
+Root: HKLM64; Subkey: "SOFTWARE\QaemSystem\QaemExam"; Flags: uninsdeletekey
+
+[Code]
+var
+  SerialPage: TWizardPage;
+  SerialBoxes: array[0..3] of TNewEdit;
+
+function NormalizeKey(Value: String): String;
+var
+  I: Integer;
+  C: Char;
+begin
+  Result := '';
+  for I := 1 to Length(Value) do
+  begin
+    C := Value[I];
+    if ((C >= '0') and (C <= '9')) or ((UpCase(C) >= 'A') and (UpCase(C) <= 'Z')) then
+      Result := Result + UpCase(C);
+  end;
+end;
+
+procedure InitializeWizard;
+var
+  I: Integer;
+  L: TNewStaticText;
+begin
+  SerialPage := CreateCustomPage(wpWelcome, 'فعال‌سازی آزمون‌ساز قائم',
+    'سریال محصول را در چهار کادر وارد کنید. این مجوز به همین رایانه متصل می‌شود.');
+
+  L := TNewStaticText.Create(SerialPage);
+  L.Parent := SerialPage.Surface;
+  L.Caption := 'کد محصول ۱۶ رقمی:';
+  L.Left := 0;
+  L.Top := ScaleY(18);
+  L.Width := SerialPage.SurfaceWidth;
+
+  for I := 0 to 3 do
+  begin
+    SerialBoxes[I] := TNewEdit.Create(SerialPage);
+    SerialBoxes[I].Parent := SerialPage.Surface;
+    SerialBoxes[I].Left := ScaleX(8) + I * (ScaleX(72) + ScaleX(8));
+    SerialBoxes[I].Top := ScaleY(52);
+    SerialBoxes[I].Width := ScaleX(72);
+    SerialBoxes[I].MaxLength := 4;
+    SerialBoxes[I].CharCase := ecUpperCase;
+    SerialBoxes[I].Font.Size := 14;
+    SerialBoxes[I].Alignment := taCenter;
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  KeyText: String;
+  I: Integer;
+begin
+  Result := True;
+  if CurPageID <> SerialPage.ID then
+    Exit;
+
+  KeyText := '';
+  for I := 0 to 3 do
+    KeyText := KeyText + NormalizeKey(SerialBoxes[I].Text);
+
+  if Length(KeyText) <> 16 then
+  begin
+    MsgBox('سریال باید شامل ۱۶ حرف یا رقم باشد.', mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+
+  if CompareText(GetSHA256OfString(KeyText), '{#ProductKeyHash}') <> 0 then
+  begin
+    MsgBox('سریال محصول معتبر نیست.', mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  MachineId: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    if not RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\Cryptography',
+      'MachineGuid', MachineId) then
+      RaiseException('شناسه سخت‌افزاری ویندوز قابل خواندن نیست.');
+
+    if not RegWriteStringValue(HKLM64, 'SOFTWARE\QaemSystem\QaemExam',
+      'MachineBinding', GetSHA256OfString(MachineId)) then
+      RaiseException('ثبت مجوز در رجیستری ویندوز ناموفق بود.');
+
+    if not RegWriteStringValue(HKLM64, 'SOFTWARE\QaemSystem\QaemExam',
+      'ActivationProof', GetSHA256OfString(MachineId + '|' + '{#ProductKeyHash}')) then
+      RaiseException('ثبت مجوز در رجیستری ویندوز ناموفق بود.');
+  end;
+end;
