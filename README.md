@@ -1,52 +1,57 @@
 # آزمون‌ساز قائم | QaemExam
 
-**QaemSystem — Ahvaz, Iran**  
-A native Windows desktop application for designing Iranian school examinations.
+**QaemSystem — Ahvaz, Iran**
 
-> Status: P0 foundation imported; Windows CI validation is the next gate. This repository is private and proprietary.
+نرم‌افزار بومی ویندوز برای طراحی و صفحه‌آرایی آزمون‌های آموزشی.
 
-## Product principles
+> وضعیت: پایه WPF و بخش‌هایی از ویرایشگر و کتابخانه محلی پیاده‌سازی شده‌اند. این مخزن هنوز محصول نهایی نیست. جزئیات را در `P0_STATUS.md` و `docs/IMPLEMENTATION_STATUS.md` ببینید.
 
-- Native C# / WPF application. No Electron, Tauri, WebView, browser UI, or web runtime.
-- Offline-first for Windows 10/11.
-- Persian RTL interface and A4 portrait exam layout.
-- The supplied Khuzestan geography exam is the visual reference: three-column letterhead, bordered questions table, grey section bands, marks column, signature area, and a separate answer key.
-- Exam sheet and answer key are both first-class document outputs.
+## اصول محصول
 
-## Technology
+- برنامه دسکتاپ بومی C# / WPF؛ بدون Electron، Tauri، WebView یا رابط مرورگری.
+- طراحی آفلاین‌محور برای Windows 10/11.
+- رابط فارسی راست‌به‌چپ و برگه آزمون A4 عمودی.
+- سربرگ سه‌ستونه با نشان آموزش‌وپرورش در مرکز.
+- سند آزمون و پاسخ‌نامه به‌عنوان خروجی‌های جداگانه.
+- ذخیره خودکار محلی در پوشه کاربر و نمایه JSON بانک سؤال.
 
-- .NET 10 (net10.0-windows for WPF)
-- WPF / FlowDocument rendering foundation
-- JSON school templates and versioned .qexam project storage
-- SQLite question bank and DOCX/PDF import/export are planned phases, not yet complete
+## فناوری
 
-## Repository layout
+- .NET 10 و WPF
+- FlowDocument برای نمایش و صفحه‌آرایی
+- ذخیره نسخه‌دار `.qexam` با ZIP و JSON
+- کتابخانه محلی در `%LOCALAPPDATA%\QaemSystem\QaemExam\Library`
+- Inno Setup برای بسته نصب ویندوز و ثبت فعال‌سازی وابسته به همان رایانه
+- SQLite و خروجی مستقیم DOCX/PDF در مراحل بعدی قرار دارند.
 
-- src/QaemExam.Domain — exam model and core rules
-- src/QaemExam.Application — application use cases and sample data
-- src/QaemExam.Rendering — A4 document construction
-- src/QaemExam.Infrastructure — persistence
-- src/QaemExam.Desktop — WPF desktop shell
-- tests — unit tests
-- docs — architecture, reference layout, and decisions
+## ساخت و اجرا در ویندوز
 
-## Build on Windows
-
-Install the .NET 10 SDK, then run:
+با نصب .NET 10 SDK:
 
     .\build.bat
     .\run.bat
 
-For a self-contained win-x64 package:
+برای انتشار فایل‌های برنامه:
 
     .\publish.bat
 
-GitHub Actions builds and tests on windows-latest, then publishes a self-contained single-file win-x64 package.
+CI ویندوز تست‌ها، راه‌اندازی WPF، ساخت خروجی مستقل و ساخت نصب‌کننده را اجرا می‌کند. فایل نصب نهایی از خروجی CI دریافت می‌شود؛ اجرای نسخه Release خارج از نصب‌کننده به فعال‌سازی رجیستری وابسته است.
 
-## Development status
+## نکته فعال‌سازی
 
-See P0_STATUS.md and docs/DECISIONS.md. Do not treat this foundation as a finished exam editor: advanced rich-text editing, exact pagination verification, full DOCX export, and the question bank remain planned work.
+در نسخه اولیه، نصب‌کننده یک سریال ۱۶ کاراکتری می‌گیرد و مجوز را به MachineGuid ویندوز همان رایانه متصل می‌کند. هش سریال در مخزن نگهداری می‌شود، نه خود سریال. این پیاده‌سازی شروعی برای مدیریت آفلاین مجوز است و پیش از توزیع تجاری باید با سازوکار امضای دیجیتال و فرایند صدور/بازیابی مجوز تکمیل شود.
 
-## License
+## ساختار مخزن
 
-Proprietary. All rights reserved. See LICENSE.
+- `src/QaemExam.Domain` — مدل و قواعد اصلی آزمون
+- `src/QaemExam.Application` — موارد کاربرد و داده نمونه
+- `src/QaemExam.Rendering` — ساخت سند A4
+- `src/QaemExam.Infrastructure` — ذخیره‌سازی، کتابخانه و نمایه بانک سؤال
+- `src/QaemExam.Desktop` — پوسته WPF و ویرایشگر
+- `installer` — اسکریپت Inno Setup
+- `tests` — تست‌های واحد
+- `docs` — معماری، مرجع چیدمان و وضعیت نیازمندی‌ها
+
+## مجوز
+
+Proprietary. All rights reserved.
