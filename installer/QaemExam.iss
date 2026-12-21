@@ -86,7 +86,6 @@ begin
     SerialBoxes[I].MaxLength := 4;
     SerialBoxes[I].CharCase := ecUpperCase;
     SerialBoxes[I].Font.Size := 14;
-    SerialBoxes[I].Alignment := taCenter;
   end;
 end;
 
