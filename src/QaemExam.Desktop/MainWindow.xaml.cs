@@ -6,12 +6,14 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Markup;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
-using QaemExam.Application.Samples;
 using QaemExam.Domain.Models;
 using QaemExam.Domain.Services;
 using QaemExam.Infrastructure.Storage;
 using QaemExam.Rendering;
+using QaemExam.Desktop.Services;
 
 namespace QaemExam.Desktop;
 
@@ -19,19 +21,29 @@ public partial class MainWindow : Window
 {
     private readonly ExamDocumentBuilder _builder = new();
     private readonly QexamFileStore _fileStore = new();
+    private readonly ExamLibraryService _libraryService = new();
+    private readonly DispatcherTimer _autosaveTimer = new();
     private readonly IReadOnlyList<string> _installedFonts;
     private ExamDocument _exam;
     private QuestionItem? _selectedQuestion;
     private string? _currentFilePath;
     private bool _loadingUi;
     private bool _showAnswerKey;
+    private bool _readyForEdits;
+    private bool _updatingDateSelectors;
 
     public MainWindow()
     {
         InitializeComponent();
+        ConfigureWindowForDisplay();
+        PopulateDateSelectors();
+
+        _autosaveTimer.Interval = TimeSpan.FromSeconds(3);
+        _autosaveTimer.Tick += AutoSaveTimer_Tick;
 
         _installedFonts = FontCatalog.GetInstalledFonts();
-        _exam = SampleExamFactory.CreateGeographySample();
+        _exam = new ExamDocument();
+        _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
         _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
         FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
 
@@ -44,6 +56,7 @@ public partial class MainWindow : Window
         RefreshQuestionList(_exam.Sections.SelectMany(section => section.Questions).FirstOrDefault());
         UpdatePreview();
         UpdateMarksStatus();
+        _readyForEdits = true;
     }
 
     public void RunSmokeChecks()
@@ -61,8 +74,126 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("The selected Persian font is not installed.");
 
         var assignedMarks = MarkCalculator.SumAssignedMarks(_exam);
-        if (assignedMarks != _exam.TotalMarks)
-            throw new InvalidOperationException($"Sample exam marks do not balance: {assignedMarks} of {_exam.TotalMarks}.");
+        if (assignedMarks > _exam.TotalMarks)
+            throw new InvalidOperationException("The blank exam template starts with an invalid mark total.");
+        if (AllQuestions.Any())
+            throw new InvalidOperationException("A new installation should open a blank exam, not a city-specific sample.");
+    }
+
+    private void ConfigureWindowForDisplay()
+    {
+        var workArea = SystemParameters.WorkArea;
+        MinWidth = Math.Min(960, Math.Max(560, workArea.Width * 0.72));
+        MinHeight = Math.Min(640, Math.Max(420, workArea.Height * 0.72));
+        Width = Math.Min(1500, Math.Max(MinWidth, workArea.Width * 0.94));
+        Height = Math.Min(960, Math.Max(MinHeight, workArea.Height * 0.92));
+    }
+
+    private static void AddDateItems(ComboBox box, IEnumerable<(string Label, int? Value)> values)
+    {
+        box.Items.Clear();
+        box.Items.Add(new ComboBoxItem { Content = "....", Tag = null });
+        foreach (var item in values)
+            box.Items.Add(new ComboBoxItem
+            {
+                Content = item.Label,
+                Tag = item.Value?.ToString(CultureInfo.InvariantCulture)
+            });
+        box.SelectedIndex = 0;
+    }
+
+    private void PopulateDateSelectors()
+    {
+        _updatingDateSelectors = true;
+        try
+        {
+            var currentYear = PersianExamDate.CurrentYear;
+            AddDateItems(ExamYearBox, Enumerable.Range(Math.Max(1, currentYear - 2), 13)
+                .Select(year => (PersianDigits.ToPersian(year.ToString()), (int?)year)));
+            var monthNames = new[]
+            {
+                "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+                "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+            };
+            AddDateItems(ExamMonthBox, monthNames.Select((name, index) =>
+                ($"{PersianDigits.ToPersian((index + 1).ToString("00"))} - {name}", (int?)(index + 1))));
+            AddDateItems(ExamDayBox, Enumerable.Range(1, 31)
+                .Select(day => (PersianDigits.ToPersian(day.ToString("00")), (int?)day)));
+            AddDateItems(ExamHourBox, Enumerable.Range(0, 24)
+                .Select(hour => (PersianDigits.ToPersian(hour.ToString("00")), (int?)hour)));
+            AddDateItems(ExamMinuteBox, Enumerable.Range(0, 60)
+                .Select(minute => (PersianDigits.ToPersian(minute.ToString("00")), (int?)minute)));
+        }
+        finally
+        {
+            _updatingDateSelectors = false;
+        }
+    }
+
+    private static int? SelectedNumber(ComboBox box)
+    {
+        if (box.SelectedItem is not ComboBoxItem item ||
+            !int.TryParse(item.Tag?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            return null;
+        return value;
+    }
+
+    private static void SelectNumber(ComboBox box, int? value)
+    {
+        var target = value?.ToString(CultureInfo.InvariantCulture);
+        box.SelectedIndex = 0;
+        if (target is null)
+            return;
+        for (var index = 1; index < box.Items.Count; index++)
+        {
+            if (box.Items[index] is ComboBoxItem item &&
+                string.Equals(item.Tag?.ToString(), target, StringComparison.Ordinal))
+            {
+                box.SelectedIndex = index;
+                return;
+            }
+        }
+    }
+
+    private void UpdateDayItems()
+    {
+        var selectedDay = SelectedNumber(ExamDayBox);
+        var year = SelectedNumber(ExamYearBox);
+        var month = SelectedNumber(ExamMonthBox);
+        var maximum = year.HasValue && month.HasValue
+            ? PersianExamDate.DaysInMonth(year.Value, month.Value)
+            : 31;
+
+        _updatingDateSelectors = true;
+        try
+        {
+            AddDateItems(ExamDayBox, Enumerable.Range(1, maximum)
+                .Select(day => (PersianDigits.ToPersian(day.ToString("00")), (int?)day)));
+            SelectNumber(ExamDayBox, selectedDay <= maximum ? selectedDay : null);
+        }
+        finally
+        {
+            _updatingDateSelectors = false;
+        }
+    }
+
+    private static string AlignmentTag(ComboBox box, string fallback)
+    {
+        return (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? fallback;
+    }
+
+    private static void SelectAlignment(ComboBox box, string value)
+    {
+        for (var index = 0; index < box.Items.Count; index++)
+        {
+            if (box.Items[index] is ComboBoxItem item &&
+                string.Equals(item.Tag?.ToString(), value, StringComparison.OrdinalIgnoreCase))
+            {
+                box.SelectedIndex = index;
+                return;
+            }
+        }
+        box.SelectedIndex = 0;
     }
 
     private IEnumerable<QuestionItem> AllQuestions => _exam.Sections.SelectMany(section => section.Questions);
@@ -91,13 +222,26 @@ public partial class MainWindow : Window
             ProvinceOfficeBox.Text = _exam.Letterhead.ProvinceOffice;
             DistrictOfficeBox.Text = _exam.Letterhead.DistrictOffice;
             SchoolNameBox.Text = _exam.Letterhead.SchoolName;
+            SubjectNameBox.Text = _exam.Letterhead.SubjectName;
             ExamTitleBox.Text = _exam.Letterhead.ExamTitle;
             GradeAndTermBox.Text = _exam.Letterhead.GradeAndTerm;
             DurationBox.Text = _exam.Letterhead.Duration;
-            ExamDateBox.Text = _exam.Letterhead.ExamDate;
             StudentNameBox.Text = _exam.Letterhead.StudentNameLabel;
             ClassLabelBox.Text = _exam.Letterhead.ClassLabel;
             TeacherLabelBox.Text = _exam.Letterhead.TeacherLabel;
+            StudentClassNumberBox.Text = _exam.Letterhead.StudentClassNumberLabel;
+            StudentSeatNumberBox.Text = _exam.Letterhead.StudentSeatNumberLabel;
+            StudentIdNumberBox.Text = _exam.Letterhead.StudentIdNumberLabel;
+            ShowWeekdayCheck.IsChecked = _exam.Letterhead.ShowWeekday;
+            SelectNumber(ExamYearBox, _exam.Letterhead.ExamYear);
+            SelectNumber(ExamMonthBox, _exam.Letterhead.ExamMonth);
+            UpdateDayItems();
+            SelectNumber(ExamDayBox, _exam.Letterhead.ExamDay);
+            SelectNumber(ExamHourBox, _exam.Letterhead.ExamHour);
+            SelectNumber(ExamMinuteBox, _exam.Letterhead.ExamMinute);
+            SelectAlignment(StudentColumnAlignmentBox, _exam.Letterhead.StudentColumnAlignment);
+            SelectAlignment(ExamColumnAlignmentBox, _exam.Letterhead.ExamColumnAlignment);
+            ExamDateBox.Text = PersianExamDate.Format(_exam.Letterhead);
 
             TotalMarksBox.Text = PersianDigits.FormatMark(_exam.TotalMarks);
             RightMarginBox.Text = PersianDigits.ToPersian(_exam.Page.RightMarginMm.ToString(CultureInfo.InvariantCulture));
@@ -105,6 +249,7 @@ public partial class MainWindow : Window
             TopMarginBox.Text = PersianDigits.ToPersian(_exam.Page.TopMarginMm.ToString(CultureInfo.InvariantCulture));
             BottomMarginBox.Text = PersianDigits.ToPersian(_exam.Page.BottomMarginMm.ToString(CultureInfo.InvariantCulture));
             FontFamilyBox.SelectedItem = _exam.Page.PersianFontFamily;
+            BodyFontSizeBox.Text = PersianDigits.ToPersian(_exam.Page.BodyFontSizePt.ToString(CultureInfo.InvariantCulture));
             SectionTitleBox.Text = _exam.Sections.FirstOrDefault()?.Title ?? "بخش اول";
         }
         finally
@@ -214,6 +359,8 @@ public partial class MainWindow : Window
         QuestionKind.TrueFalse => 3,
         QuestionKind.FillInTheBlank => 4,
         QuestionKind.Matching => 5,
+        QuestionKind.FourImageChoice => 6,
+        QuestionKind.Mixed => 7,
         _ => 0
     };
 
@@ -309,13 +456,26 @@ public partial class MainWindow : Window
         _exam.Letterhead.ProvinceOffice = ProvinceOfficeBox.Text.Trim();
         _exam.Letterhead.DistrictOffice = DistrictOfficeBox.Text.Trim();
         _exam.Letterhead.SchoolName = SchoolNameBox.Text.Trim();
+        _exam.Letterhead.SubjectName = SubjectNameBox.Text.Trim();
         _exam.Letterhead.ExamTitle = ExamTitleBox.Text.Trim();
         _exam.Letterhead.GradeAndTerm = GradeAndTermBox.Text.Trim();
         _exam.Letterhead.Duration = DurationBox.Text.Trim();
-        _exam.Letterhead.ExamDate = ExamDateBox.Text.Trim();
         _exam.Letterhead.StudentNameLabel = StudentNameBox.Text.Trim();
         _exam.Letterhead.ClassLabel = ClassLabelBox.Text.Trim();
         _exam.Letterhead.TeacherLabel = TeacherLabelBox.Text.Trim();
+        _exam.Letterhead.StudentClassNumberLabel = StudentClassNumberBox.Text.Trim();
+        _exam.Letterhead.StudentSeatNumberLabel = StudentSeatNumberBox.Text.Trim();
+        _exam.Letterhead.StudentIdNumberLabel = StudentIdNumberBox.Text.Trim();
+        _exam.Letterhead.ExamYear = SelectedNumber(ExamYearBox);
+        _exam.Letterhead.ExamMonth = SelectedNumber(ExamMonthBox);
+        _exam.Letterhead.ExamDay = SelectedNumber(ExamDayBox);
+        _exam.Letterhead.ExamHour = SelectedNumber(ExamHourBox);
+        _exam.Letterhead.ExamMinute = SelectedNumber(ExamMinuteBox);
+        _exam.Letterhead.ShowWeekday = ShowWeekdayCheck.IsChecked == true;
+        _exam.Letterhead.StudentColumnAlignment = AlignmentTag(StudentColumnAlignmentBox, "Right");
+        _exam.Letterhead.ExamColumnAlignment = AlignmentTag(ExamColumnAlignmentBox, "Right");
+        _exam.Letterhead.ExamDate = PersianExamDate.Format(_exam.Letterhead);
+        ExamDateBox.Text = _exam.Letterhead.ExamDate;
         _exam.Title = string.IsNullOrWhiteSpace(_exam.Letterhead.ExamTitle) ? "آزمون جدید" : _exam.Letterhead.ExamTitle;
     }
 
@@ -357,6 +517,11 @@ public partial class MainWindow : Window
             PreviewReader.Document = document;
             PreviewModeText.Text = _showAnswerKey ? "پاسخ‌نامه" : "برگه آزمون";
             UpdateMarksStatus();
+            if (_readyForEdits)
+            {
+                _autosaveTimer.Stop();
+                _autosaveTimer.Start();
+            }
         }
         catch (Exception ex)
         {
@@ -367,7 +532,12 @@ public partial class MainWindow : Window
     private void UpdateMarksStatus()
     {
         var assigned = MarkCalculator.SumAssignedMarks(_exam);
-        MarksStatusText.Text = $"{PersianDigits.FormatMark(assigned)} از {PersianDigits.FormatMark(_exam.TotalMarks)} نمره تخصیص یافت";
+        var remaining = _exam.TotalMarks - assigned;
+        MarksStatusText.Text = assigned == _exam.TotalMarks
+            ? $"بارم‌بندی کامل است: {PersianDigits.FormatMark(assigned)} از {PersianDigits.FormatMark(_exam.TotalMarks)}"
+            : remaining > 0
+                ? $"باقی‌مانده بارم: {PersianDigits.FormatMark(remaining)} از نمره کل"
+                : $"مغایرت بارم: {PersianDigits.FormatMark(Math.Abs(remaining))} نمره بیشتر از حد مجاز";
         MarksStatusText.Foreground = assigned == _exam.TotalMarks
             ? new SolidColorBrush(Color.FromRgb(26, 128, 83))
             : assigned > _exam.TotalMarks
@@ -443,7 +613,9 @@ public partial class MainWindow : Window
         try
         {
             await _fileStore.SaveAsync(_exam, _currentFilePath);
-            StatusText.Text = "پرونده ذخیره شد: " + Path.GetFileName(_currentFilePath);
+            var libraryPath = await _libraryService.SaveAutosaveAsync(_exam);
+            _autosaveTimer.Stop();
+            StatusText.Text = "ذخیره شد؛ نسخه کتابخانه نیز به‌روزرسانی شد: " + Path.GetFileName(libraryPath);
         }
         catch (Exception ex)
         {
@@ -546,6 +718,52 @@ public partial class MainWindow : Window
         StatusText.Text = "تغییرات سؤال ثبت شد.";
     }
 
+    private void QuestionEditorLive_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        UpdatePreview();
+    }
+
+    private void LetterheadTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        UpdatePreview();
+    }
+
+    private void LetterheadCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        UpdatePreview();
+    }
+
+    private void ExamDateSelection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || _updatingDateSelectors || !_readyForEdits)
+            return;
+        if (ReferenceEquals(sender, ExamYearBox) || ReferenceEquals(sender, ExamMonthBox))
+            UpdateDayItems();
+        UpdatePreview();
+    }
+
+    private async void AutoSaveTimer_Tick(object? sender, EventArgs e)
+    {
+        _autosaveTimer.Stop();
+        try
+        {
+            CommitQuestionEditor();
+            ApplyLetterheadFields();
+            var path = await _libraryService.SaveAutosaveAsync(_exam);
+            StatusText.Text = "ذخیره خودکار انجام شد: " + Path.GetFileName(path);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ذخیره خودکار ناموفق بود: " + ex.Message;
+        }
+    }
+
     private void QuestionEditor_LostFocus(object sender, RoutedEventArgs e)
     {
         CommitQuestionEditor();
@@ -631,6 +849,28 @@ public partial class MainWindow : Window
         // Changes are applied by the explicit button so partial input is not rejected while tabbing.
     }
 
+    private void BodyFontSize_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loadingUi && IsLoaded)
+            ApplyBodyFontSize();
+    }
+
+    private void BodyFontSize_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (!_loadingUi)
+            ApplyBodyFontSize();
+    }
+
+    private void ApplyBodyFontSize()
+    {
+        var text = PersianDigits.ToLatin(BodyFontSizeBox.Text);
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var size) ||
+            size is < 8 or > 36)
+            return;
+        _exam.Page.BodyFontSizePt = size;
+        UpdatePreview();
+    }
+
     private void FontFamily_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingUi)
@@ -712,5 +952,67 @@ public partial class MainWindow : Window
     {
         QuestionEditor.Focus();
         EditingCommands.AlignCenter.Execute(null, QuestionEditor);
+    }
+
+    private void AlignLeft_Click(object sender, RoutedEventArgs e)
+    {
+        QuestionEditor.Focus();
+        EditingCommands.AlignLeft.Execute(null, QuestionEditor);
+    }
+
+    private void InsertImage_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "انتخاب تصویر سؤال",
+            Filter = "تصاویر|*.png;*.jpg;*.jpeg;*.bmp;*.gif|همه فایل‌ها|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(dialog.FileName, UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+
+            BitmapSource source = bitmap;
+            if (ImageGrayscaleCheck.IsChecked == true)
+            {
+                var grey = new FormatConvertedBitmap(bitmap, PixelFormats.Gray8, null, 0);
+                grey.Freeze();
+                source = grey;
+            }
+
+            var image = new System.Windows.Controls.Image
+            {
+                Source = source,
+                MaxWidth = 440,
+                MaxHeight = 340,
+                Stretch = Stretch.Uniform,
+                Margin = new Thickness(4),
+                SnapsToDevicePixels = true
+            };
+
+            var paragraph = QuestionEditor.CaretPosition.Paragraph;
+            if (paragraph is null)
+            {
+                paragraph = new Paragraph();
+                QuestionEditor.Document.Blocks.Add(paragraph);
+            }
+            _ = new InlineUIContainer(image, QuestionEditor.CaretPosition);
+            QuestionEditor.Focus();
+            UpdatePreview();
+            StatusText.Text = "تصویر به سؤال افزوده شد؛ اندازه آن در محدوده برگه تنظیم می‌شود.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("درج تصویر ناموفق بود:\n" + ex.Message, "تصویر سؤال",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 }
