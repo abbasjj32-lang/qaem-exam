@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Markup;
 using QaemExam.Domain.Models;
 using QaemExam.Domain.Services;
 
@@ -146,7 +147,7 @@ public sealed class ExamDocumentBuilder
             {
                 var bytes = Convert.FromBase64String(question.RichContentPackageBase64);
                 using var stream = new MemoryStream(bytes);
-                var richDocument = new FlowDocument { FlowDirection = FlowDirection.RightToLeft };
+                var richDocument = new FlowDocument { FlowDirection = FlowDirection.RightToLeft, Language = XmlLanguage.GetLanguage("fa-IR") };
                 var range = new TextRange(richDocument.ContentStart, richDocument.ContentEnd);
                 range.Load(stream, DataFormats.XamlPackage);
 
@@ -199,6 +200,7 @@ public sealed class ExamDocumentBuilder
     private static FlowDocument CreateDocument(ExamDocument exam) => new()
     {
         FlowDirection = FlowDirection.RightToLeft,
+        Language = XmlLanguage.GetLanguage("fa-IR"),
         FontFamily = new FontFamily(exam.Page.PersianFontFamily),
         FontSize = exam.Page.BodyFontSizePt * 96d / 72d,
         PageWidth = exam.Page.WidthMm * 96d / 25.4d,
