@@ -1,4 +1,4 @@
-name: Windows build and test
+name: Windows build, test and smoke check
 on:
   push:
     branches: [ main, "feature/**", "fix/**" ]
@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+concurrency:
+  group: qaemexam-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -26,6 +29,14 @@ jobs:
         run: dotnet build src/QaemExam.Desktop/QaemExam.Desktop.csproj --configuration Release --runtime win-x64 --no-restore
       - name: Publish self-contained Windows x64
         run: dotnet publish src/QaemExam.Desktop/QaemExam.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/win-x64
+      - name: Smoke test WPF startup, RTL and embedded Ministry logo
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "artifacts/win-x64/QaemExam.exe"
+          $process = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -Wait -WindowStyle Hidden
+          if ($process.ExitCode -ne 0) {
+            throw "QaemExam WPF startup smoke test failed with exit code $($process.ExitCode)."
+          }
       - name: Package
         run: Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/QaemExam-win-x64.zip -Force
       - uses: actions/upload-artifact@v4
