@@ -894,6 +894,7 @@ public partial class MainWindow : Window
         {
             _selectedQuestion.Kind = kind;
             StatusText.Text = "نوع سؤال تغییر کرد.";
+            UpdatePreview();
         }
     }
 
