@@ -107,8 +107,8 @@
         <!-- Editor and preview -->
         <Grid Grid.Row="2" Margin="12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="390"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="2*" MinWidth="260" MaxWidth="440"/>
+                <ColumnDefinition Width="3*" MinWidth="360"/>
             </Grid.ColumnDefinitions>
 
             <!-- RTL sidebar on the right -->
@@ -294,7 +294,7 @@
                         <TextBlock x:Name="PreviewModeText" Grid.Column="1" Text="برگه آزمون" VerticalAlignment="Center" Foreground="#0F4C81" FontWeight="Bold"/>
                     </Grid>
                     <Border Background="#FFFFFF" BorderBrush="#D1DCE6" BorderThickness="1" Padding="8" HorizontalAlignment="Center" VerticalAlignment="Stretch">
-                        <FlowDocumentReader x:Name="PreviewReader" ViewingMode="Page" IsFindEnabled="False" FlowDirection="RightToLeft" MinWidth="650"/>
+                        <FlowDocumentReader x:Name="PreviewReader" ViewingMode="Page" IsFindEnabled="False" FlowDirection="RightToLeft" MinWidth="0"/>
                     </Border>
                 </DockPanel>
             </Border>
