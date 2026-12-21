@@ -19,29 +19,47 @@ public sealed class ExamDocumentBuilder
         ArgumentNullException.ThrowIfNull(exam);
         var document = CreateDocument(exam);
 
-        if (exam.Letterhead.ShowBismillah)
-        {
-            document.Blocks.Add(new Paragraph(new Run("بسمه تعالی"))
-            {
-                TextAlignment = TextAlignment.Center,
-                FlowDirection = FlowDirection.RightToLeft,
-                FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 0, 0, 3)
-            });
-        }
-
-        // RTL table order: student block on the right, Ministry/school in the centre,
-        // and exam details on the left, matching the supplied school-paper reference.
+        // The crest is deliberately the first item in the centre column; no text is placed above it.
+        // In RTL order: student fields on the right, ministry/school in the centre, exam details on the left.
         var letterhead = CreateTable([57, 66, 57]);
         var headerRow = new TableRow();
+
+        var studentLines = new List<string>
+        {
+            exam.Letterhead.StudentNameLabel,
+            exam.Letterhead.ClassLabel,
+            exam.Letterhead.TeacherLabel
+        };
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentClassNumberLabel))
+            studentLines.Add(exam.Letterhead.StudentClassNumberLabel);
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentSeatNumberLabel))
+            studentLines.Add(exam.Letterhead.StudentSeatNumberLabel);
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentIdNumberLabel))
+            studentLines.Add(exam.Letterhead.StudentIdNumberLabel);
+
+        var examLines = new List<string>();
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.ExamTitle))
+            examLines.Add(exam.Letterhead.ExamTitle);
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.SubjectName))
+            examLines.Add($"درس: {exam.Letterhead.SubjectName}");
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.GradeAndTerm))
+            examLines.Add(exam.Letterhead.GradeAndTerm);
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.Duration))
+            examLines.Add($"مدت زمان آزمون: {exam.Letterhead.Duration}");
+        var formattedDate = PersianExamDate.Format(exam.Letterhead);
+        if (!string.IsNullOrWhiteSpace(formattedDate))
+            examLines.Add($"تاریخ: {formattedDate}");
+
         headerRow.Cells.Add(CreateCell(
-            $"{exam.Letterhead.StudentNameLabel}\n{exam.Letterhead.ClassLabel}\n{exam.Letterhead.TeacherLabel}",
-            TextAlignment.Right));
+            string.Join("\n", studentLines.Where(line => !string.IsNullOrWhiteSpace(line))),
+            ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
         headerRow.Cells.Add(CreateMinistryCell(
-            $"{exam.Letterhead.ProvinceOffice}\n{exam.Letterhead.DistrictOffice}\n{exam.Letterhead.SchoolName}"));
+            string.Join("\n", new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName }
+                .Where(line => !string.IsNullOrWhiteSpace(line))),
+            exam.Letterhead.ShowBismillah));
         headerRow.Cells.Add(CreateCell(
-            $"{exam.Letterhead.ExamTitle}\n{exam.Letterhead.GradeAndTerm}\nمدت زمان آزمون: {exam.Letterhead.Duration}\nتاریخ: {exam.Letterhead.ExamDate}",
-            TextAlignment.Right));
+            string.Join("\n", examLines),
+            ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
         foreach (var cell in headerRow.Cells)
             cell.Padding = new Thickness(4);
 
@@ -228,7 +246,15 @@ public sealed class ExamDocumentBuilder
         return table;
     }
 
-    private static TableCell CreateMinistryCell(string text)
+    private static TextAlignment ParseAlignment(string? alignment) =>
+        alignment?.ToLowerInvariant() switch
+        {
+            "left" => TextAlignment.Left,
+            "center" => TextAlignment.Center,
+            _ => TextAlignment.Right
+        };
+
+    private static TableCell CreateMinistryCell(string text, bool showBismillah)
     {
         var cell = new TableCell
         {
@@ -250,7 +276,18 @@ public sealed class ExamDocumentBuilder
         };
         cell.Blocks.Add(new BlockUIContainer(logo) { TextAlignment = TextAlignment.Center });
 
-        foreach (var line in text.Split('\n'))
+        if (showBismillah)
+        {
+            cell.Blocks.Add(new Paragraph(new Run("بسمه تعالی"))
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Center,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(1, 1, 1, 3)
+            });
+        }
+
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             cell.Blocks.Add(new Paragraph(new Run(line))
             {
