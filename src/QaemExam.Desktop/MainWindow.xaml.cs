@@ -45,6 +45,25 @@ public partial class MainWindow : Window
         UpdateMarksStatus();
     }
 
+    public void RunSmokeChecks()
+    {
+        if (FlowDirection != FlowDirection.RightToLeft)
+            throw new InvalidOperationException("The main window is not right-to-left.");
+
+        if (QuestionEditor.FlowDirection != FlowDirection.RightToLeft)
+            throw new InvalidOperationException("The question editor is not right-to-left.");
+
+        if (PreviewReader.Document?.FlowDirection != FlowDirection.RightToLeft)
+            throw new InvalidOperationException("The exam preview document is not right-to-left.");
+
+        if (!_installedFonts.Contains(_exam.Page.PersianFontFamily, StringComparer.CurrentCultureIgnoreCase))
+            throw new InvalidOperationException("The selected Persian font is not installed.");
+
+        var assignedMarks = MarkCalculator.SumAssignedMarks(_exam);
+        if (assignedMarks != _exam.TotalMarks)
+            throw new InvalidOperationException($"Sample exam marks do not balance: {assignedMarks} of {_exam.TotalMarks}.");
+    }
+
     private IEnumerable<QuestionItem> AllQuestions => _exam.Sections.SelectMany(section => section.Questions);
 
     private QuestionSection GetCurrentSection()
