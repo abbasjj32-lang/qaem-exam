@@ -199,18 +199,18 @@
                             <StackPanel Margin="10" FlowDirection="RightToLeft">
                                 <TextBlock Text="مشخصات سربرگ سه‌ستونه" FontSize="16" FontWeight="Bold" Margin="0,2,0,10"/>
                                 <CheckBox x:Name="ShowBismillahCheck" Content="نمایش «بسمه تعالی»" Margin="0,0,0,9" Checked="LetterheadOption_Changed" Unchecked="LetterheadOption_Changed"/>
-                                <TextBlock Text="نام اداره کل"/>
-                                <TextBox x:Name="ProvinceOfficeBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="نام اداره / ناحیه"/>
-                                <TextBox x:Name="DistrictOfficeBox" LostFocus="LetterheadField_LostFocus"/>
+                                <TextBlock Text="نام اداره کل (اختیاری)"/>
+                                <TextBox x:Name="ProvinceOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                <TextBlock Text="نام اداره / ناحیه (اختیاری)"/>
+                                <TextBox x:Name="DistrictOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
                                 <TextBlock Text="نام مدرسه"/>
-                                <TextBox x:Name="SchoolNameBox" AcceptsReturn="True" Height="48" TextWrapping="Wrap" LostFocus="LetterheadField_LostFocus"/>
+                                <TextBox x:Name="SchoolNameBox" AcceptsReturn="True" Height="48" TextWrapping="Wrap" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
                                 <TextBlock Text="نام درس (برای کتابخانه سؤال)"/>
-                                <TextBox x:Name="SubjectNameBox" LostFocus="LetterheadField_LostFocus"/>
+                                <TextBox x:Name="SubjectNameBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
                                 <TextBlock Text="عنوان آزمون"/>
-                                <TextBox x:Name="ExamTitleBox" LostFocus="LetterheadField_LostFocus"/>
+                                <TextBox x:Name="ExamTitleBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
                                 <TextBlock Text="پایه و نوبت امتحان"/>
-                                <TextBox x:Name="GradeAndTermBox" LostFocus="LetterheadField_LostFocus"/>
+                                <TextBox x:Name="GradeAndTermBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
                                 <TextBlock Text="مدت آزمون"/>
                                 <ComboBox x:Name="DurationBox" IsEditable="True" Text="" SelectionChanged="LetterheadCombo_Changed" LostFocus="LetterheadField_LostFocus">
                                     <ComboBoxItem Content="۳۰ دقیقه"/><ComboBoxItem Content="۴۵ دقیقه"/><ComboBoxItem Content="۶۰ دقیقه"/><ComboBoxItem Content="۷۵ دقیقه"/><ComboBoxItem Content="۹۰ دقیقه"/><ComboBoxItem Content="۱۲۰ دقیقه"/>
@@ -229,13 +229,16 @@
                                 </UniformGrid>
                                 <TextBox x:Name="ExamDateBox" IsReadOnly="True" ToolTip="پیش‌نمایش تاریخ انتخاب‌شده"/>
                                 <TextBlock Text="مشخصات دانش‌آموز"/>
-                                <TextBox x:Name="StudentNameBox" LostFocus="LetterheadField_LostFocus"/>
-                                <TextBox x:Name="ClassLabelBox" LostFocus="LetterheadField_LostFocus"/>
-                                <TextBox x:Name="TeacherLabelBox" LostFocus="LetterheadField_LostFocus"/>
+                                <TextBox x:Name="StudentNameBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                <TextBox x:Name="ClassLabelBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                <TextBox x:Name="TeacherLabelBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
                                 <TextBlock Text="فیلدهای اختیاری دانش‌آموز"/>
-                                <TextBox x:Name="StudentClassNumberBox" ToolTip="شماره کلاس" LostFocus="LetterheadField_LostFocus"/>
-                                <TextBox x:Name="StudentSeatNumberBox" ToolTip="شماره صندلی" LostFocus="LetterheadField_LostFocus"/>
-                                <TextBox x:Name="StudentIdNumberBox" ToolTip="شماره دانش‌آموزی" LostFocus="LetterheadField_LostFocus"/>
+                                <TextBlock Text="شماره کلاس (اختیاری)"/>
+                                <TextBox x:Name="StudentClassNumberBox" ToolTip="شماره کلاس" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                <TextBlock Text="شماره صندلی (اختیاری)"/>
+                                <TextBox x:Name="StudentSeatNumberBox" ToolTip="شماره صندلی" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                <TextBlock Text="شماره دانش‌آموزی (اختیاری)"/>
+                                <TextBox x:Name="StudentIdNumberBox" ToolTip="شماره دانش‌آموزی" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
                                 <TextBlock Text="تراز ستون دانش‌آموز"/>
                                 <ComboBox x:Name="StudentColumnAlignmentBox" SelectionChanged="LetterheadCombo_Changed">
                                     <ComboBoxItem Content="راست‌چین" Tag="Right"/><ComboBoxItem Content="وسط‌چین" Tag="Center"/><ComboBoxItem Content="چپ‌چین" Tag="Left"/>
