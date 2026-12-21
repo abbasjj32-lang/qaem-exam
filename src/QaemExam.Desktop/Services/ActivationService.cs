@@ -1,0 +1,59 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Win32;
+
+namespace QaemExam.Desktop.Services;
+
+public static class ActivationService
+{
+    private const string RegistryPath = @"SOFTWARE\QaemSystem\QaemExam";
+    // SHA-256 of the initial master key after removing separators.
+    // The raw product key is intentionally not stored in the repository.
+    private const string InitialKeyHash = "5EB015653A5FE316FD3307E30ADFC9ECF35A112755B63DB312595658E6FCC599";
+
+    public static bool IsActivated()
+    {
+        try
+        {
+            var machineId = ReadMachineId();
+            if (string.IsNullOrWhiteSpace(machineId))
+                return false;
+
+            using var key = Registry.LocalMachine.OpenSubKey(RegistryPath, writable: false);
+            var savedMachine = key?.GetValue("MachineBinding") as string;
+            var savedProof = key?.GetValue("ActivationProof") as string;
+
+            return FixedEquals(savedMachine, Hash(machineId)) &&
+                   FixedEquals(savedProof, Hash(machineId + "|" + InitialKeyHash));
+        }
+        catch (System.Security.SecurityException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static string? ReadMachineId()
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\Microsoft\Cryptography", writable: false);
+        return key?.GetValue("MachineGuid") as string;
+    }
+
+    private static string Hash(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    private static bool FixedEquals(string? left, string right)
+    {
+        if (string.IsNullOrWhiteSpace(left))
+            return false;
+
+        var leftBytes = Encoding.ASCII.GetBytes(left.ToUpperInvariant());
+        var rightBytes = Encoding.ASCII.GetBytes(right.ToUpperInvariant());
+        return leftBytes.Length == rightBytes.Length &&
+               CryptographicOperations.FixedTimeEquals(leftBytes, rightBytes);
+    }
+}
