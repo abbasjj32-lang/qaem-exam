@@ -46,6 +46,7 @@
         <Style TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Tahoma"/>
             <Setter Property="Foreground" Value="#263B50"/>
+            <Setter Property="TextAlignment" Value="Right"/>
         </Style>
         <Style TargetType="TabItem">
             <Setter Property="Padding" Value="15,9"/>
@@ -124,7 +125,7 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel Margin="5" FlowDirection="RightToLeft">
-                                                <TextBlock Text="{Binding Number, StringFormat=سؤال {0}}" FontWeight="Bold" Foreground="#0F4C81"/>
+                                                <TextBlock FontWeight="Bold" Foreground="#0F4C81"><Run Text="سؤال "/><Run Text="{Binding Number}"/></TextBlock>
                                                 <TextBlock Text="{Binding Prompt}" TextTrimming="CharacterEllipsis" MaxWidth="300" FontSize="11" Foreground="#536477"/>
                                             </StackPanel>
                                         </DataTemplate>
@@ -145,11 +146,11 @@
                                 </ComboBox>
                                 <TextBlock Text="متن سؤال" FontWeight="SemiBold"/>
                                 <WrapPanel HorizontalAlignment="Right" Margin="0,2,0,5">
-                                    <Button Content="B" FontWeight="Bold" Width="36" Padding="4" Click="Bold_Click"/>
-                                    <Button Content="I" FontStyle="Italic" Width="36" Padding="4" Click="Italic_Click"/>
-                                    <Button Content="U" Width="36" Padding="4" Click="Underline_Click"/>
-                                    <Button Content="راست" Padding="8,4" Click="AlignRight_Click"/>
-                                    <Button Content="وسط" Padding="8,4" Click="AlignCenter_Click"/>
+                                    <Button Content="B" FontWeight="Bold" Width="36" Padding="4" Focusable="False" Click="Bold_Click"/>
+                                    <Button Content="I" FontStyle="Italic" Width="36" Padding="4" Focusable="False" Click="Italic_Click"/>
+                                    <Button Content="U" Width="36" Padding="4" Focusable="False" Click="Underline_Click"/>
+                                    <Button Content="راست" Padding="8,4" Focusable="False" Click="AlignRight_Click"/>
+                                    <Button Content="وسط" Padding="8,4" Focusable="False" Click="AlignCenter_Click"/>
                                 </WrapPanel>
                                 <RichTextBox x:Name="QuestionEditor" Height="205" Padding="8"
                                              FontSize="17" FontFamily="Tahoma" FlowDirection="RightToLeft"
