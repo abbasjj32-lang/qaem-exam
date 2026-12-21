@@ -2,21 +2,50 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Domain", "src\QaemExam.Domain\QaemExam.Domain.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A01}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "QaemExam.Domain", "src\QaemExam.Domain\QaemExam.Domain.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A01}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Application", "src\QaemExam.Application\QaemExam.Application.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A02}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "QaemExam.Application", "src\QaemExam.Application\QaemExam.Application.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A02}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Rendering", "src\QaemExam.Rendering\QaemExam.Rendering.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A03}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "QaemExam.Rendering", "src\QaemExam.Rendering\QaemExam.Rendering.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A03}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Infrastructure", "src\QaemExam.Infrastructure\QaemExam.Infrastructure.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A04}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "QaemExam.Infrastructure", "src\QaemExam.Infrastructure\QaemExam.Infrastructure.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A04}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Desktop", "src\QaemExam.Desktop\QaemExam.Desktop.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A05}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "QaemExam.Desktop", "src\QaemExam.Desktop\QaemExam.Desktop.csproj", "{0F82C67D-1C14-4AC7-A09E-1DD1605F2A05}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QaemExam.Domain.Tests", "tests\QaemExam.Domain.Tests\QaemExam.Domain.Tests.csproj", "{0F82C67D-301F-11D3-BF4B-00C04F79EFBC}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "QaemExam.Domain.Tests", "tests\QaemExam.Domain.Tests\QaemExam.Domain.Tests.csproj", "{0F82C67D-301F-11D3-BF4B-00C04F79EFBC}"
 EndProject
 Global
- GlobalSection(SolutionConfigurationPlatforms) = preSolution
-  Debug|Any CPU = Debug|Any CPU
-  Release|Any CPU = Release|Any CPU
- EndGlobalSection
+  GlobalSection(SolutionConfigurationPlatforms) = preSolution
+    Debug|Any CPU = Debug|Any CPU
+    Release|Any CPU = Release|Any CPU
+  EndGlobalSection
+  GlobalSection(ProjectConfigurationPlatforms) = postSolution
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A01}.Release|Any CPU.Build.0 = Release|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A02}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A02}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A02}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A02}.Release|Any CPU.Build.0 = Release|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A03}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A03}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A03}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A03}.Release|Any CPU.Build.0 = Release|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A04}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A04}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A04}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A04}.Release|Any CPU.Build.0 = Release|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A05}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A05}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A05}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {0F82C67D-1C14-4AC7-A09E-1DD1605F2A05}.Release|Any CPU.Build.0 = Release|Any CPU
+    {0F82C67D-301F-11D3-BF4B-00C04F79EFBC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {0F82C67D-301F-11D3-BF4B-00C04F79EFBC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {0F82C67D-301F-11D3-BF4B-00C04F79EFBC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {0F82C67D-301F-11D3-BF4B-00C04F79EFBC}.Release|Any CPU.Build.0 = Release|Any CPU
+  EndGlobalSection
+  GlobalSection(ExtensibilityGlobals) = postSolution
+    SolutionGuid = {B9D7D783-DB47-4D09-9F00-27FC1D43A0D1}
+  EndGlobalSection
 EndGlobal
