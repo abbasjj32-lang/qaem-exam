@@ -1,12 +1,610 @@
+using System.Globalization;
+using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
 using QaemExam.Application.Samples;
+using QaemExam.Domain.Models;
+using QaemExam.Domain.Services;
+using QaemExam.Infrastructure.Storage;
 using QaemExam.Rendering;
+
 namespace QaemExam.Desktop;
+
 public partial class MainWindow : Window
 {
-    private readonly ExamDocumentBuilder builder = new();
-    private readonly QaemExam.Domain.Models.ExamDocument sample = SampleExamFactory.CreateGeographySample();
-    public MainWindow() { InitializeComponent(); PreviewReader.Document = builder.BuildExamDocument(sample); }
-    private void ShowExam_Click(object sender, RoutedEventArgs e) { PreviewReader.Document = builder.BuildExamDocument(sample); StatusText.Text = "پیش‌نمایش برگه آزمون"; }
-    private void ShowAnswerKey_Click(object sender, RoutedEventArgs e) { PreviewReader.Document = builder.BuildAnswerKeyDocument(sample); StatusText.Text = "پیش‌نمایش پاسخ‌نامه"; }
+    private readonly ExamDocumentBuilder _builder = new();
+    private readonly QexamFileStore _fileStore = new();
+    private readonly IReadOnlyList<string> _installedFonts;
+    private ExamDocument _exam;
+    private QuestionItem? _selectedQuestion;
+    private string? _currentFilePath;
+    private bool _loadingUi;
+    private bool _showAnswerKey;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _installedFonts = FontCatalog.GetInstalledFonts();
+        _exam = SampleExamFactory.CreateGeographySample();
+        _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
+
+        _loadingUi = true;
+        FontFamilyBox.ItemsSource = _installedFonts;
+        FontFamilyBox.SelectedItem = _exam.Page.PersianFontFamily;
+        _loadingUi = false;
+
+        LoadEditorFromModel();
+        RefreshQuestionList(_exam.Sections.SelectMany(section => section.Questions).FirstOrDefault());
+        UpdatePreview();
+        UpdateMarksStatus();
+    }
+
+    private IEnumerable<QuestionItem> AllQuestions => _exam.Sections.SelectMany(section => section.Questions);
+
+    private QuestionSection GetCurrentSection()
+    {
+        if (_selectedQuestion is not null)
+        {
+            var owner = _exam.Sections.FirstOrDefault(section => section.Questions.Contains(_selectedQuestion));
+            if (owner is not null)
+                return owner;
+        }
+
+        if (_exam.Sections.Count == 0)
+            _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
+
+        return _exam.Sections[0];
+    }
+
+    private void LoadEditorFromModel()
+    {
+        _loadingUi = true;
+        try
+        {
+            ShowBismillahCheck.IsChecked = _exam.Letterhead.ShowBismillah;
+            ProvinceOfficeBox.Text = _exam.Letterhead.ProvinceOffice;
+            DistrictOfficeBox.Text = _exam.Letterhead.DistrictOffice;
+            SchoolNameBox.Text = _exam.Letterhead.SchoolName;
+            ExamTitleBox.Text = _exam.Letterhead.ExamTitle;
+            GradeAndTermBox.Text = _exam.Letterhead.GradeAndTerm;
+            DurationBox.Text = _exam.Letterhead.Duration;
+            ExamDateBox.Text = _exam.Letterhead.ExamDate;
+            StudentNameBox.Text = _exam.Letterhead.StudentNameLabel;
+            ClassLabelBox.Text = _exam.Letterhead.ClassLabel;
+            TeacherLabelBox.Text = _exam.Letterhead.TeacherLabel;
+
+            TotalMarksBox.Text = PersianDigits.FormatMark(_exam.TotalMarks);
+            RightMarginBox.Text = PersianDigits.ToPersian(_exam.Page.RightMarginMm.ToString(CultureInfo.InvariantCulture));
+            LeftMarginBox.Text = PersianDigits.ToPersian(_exam.Page.LeftMarginMm.ToString(CultureInfo.InvariantCulture));
+            TopMarginBox.Text = PersianDigits.ToPersian(_exam.Page.TopMarginMm.ToString(CultureInfo.InvariantCulture));
+            BottomMarginBox.Text = PersianDigits.ToPersian(_exam.Page.BottomMarginMm.ToString(CultureInfo.InvariantCulture));
+            FontFamilyBox.SelectedItem = _exam.Page.PersianFontFamily;
+            SectionTitleBox.Text = _exam.Sections.FirstOrDefault()?.Title ?? "بخش اول";
+        }
+        finally
+        {
+            _loadingUi = false;
+        }
+    }
+
+    private void RefreshQuestionList(QuestionItem? select = null)
+    {
+        _loadingUi = true;
+        try
+        {
+            var items = AllQuestions.ToList();
+            QuestionList.ItemsSource = null;
+            QuestionList.ItemsSource = items;
+            if (select is not null && items.Contains(select))
+                QuestionList.SelectedItem = select;
+            else if (items.Count > 0)
+                QuestionList.SelectedIndex = 0;
+            else
+                _selectedQuestion = null;
+        }
+        finally
+        {
+            _loadingUi = false;
+        }
+
+        LoadSelectedQuestion();
+    }
+
+    private void LoadSelectedQuestion()
+    {
+        if (QuestionList.SelectedItem is not QuestionItem question)
+        {
+            _selectedQuestion = null;
+            _loadingUi = true;
+            QuestionEditor.Document = new FlowDocument(new Paragraph(new Run(string.Empty)))
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
+                FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d
+            };
+            QuestionMarksBox.Text = string.Empty;
+            _loadingUi = false;
+            return;
+        }
+
+        _selectedQuestion = question;
+        _loadingUi = true;
+        try
+        {
+            var document = new FlowDocument(new Paragraph(new Run(question.Prompt ?? string.Empty)))
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
+                FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d
+            };
+            QuestionEditor.Document = document;
+
+            if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
+            {
+                try
+                {
+                    var bytes = Convert.FromBase64String(question.RichContentPackageBase64);
+                    using var stream = new MemoryStream(bytes);
+                    var range = new TextRange(QuestionEditor.Document.ContentStart, QuestionEditor.Document.ContentEnd);
+                    range.Load(stream, DataFormats.XamlPackage);
+                }
+                catch (Exception ex) when (ex is FormatException or InvalidDataException or ArgumentException)
+                {
+                    StatusText.Text = "قالب متن غنی این سؤال قابل بازیابی نبود؛ متن ساده بارگذاری شد.";
+                }
+            }
+
+            QuestionEditor.FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
+            QuestionMarksBox.Text = PersianDigits.FormatMark(question.Marks);
+            QuestionKindBox.SelectedIndex = FindQuestionKindIndex(question.Kind);
+            SectionTitleBox.Text = GetCurrentSection().Title;
+        }
+        finally
+        {
+            _loadingUi = false;
+        }
+    }
+
+    private static int FindQuestionKindIndex(QuestionKind kind) => kind switch
+    {
+        QuestionKind.Essay => 0,
+        QuestionKind.ShortAnswer => 1,
+        QuestionKind.MultipleChoice => 2,
+        QuestionKind.TrueFalse => 3,
+        QuestionKind.FillInTheBlank => 4,
+        QuestionKind.Matching => 5,
+        _ => 0
+    };
+
+    private void CommitQuestionEditor()
+    {
+        if (_loadingUi || _selectedQuestion is null)
+            return;
+
+        var range = new TextRange(QuestionEditor.Document.ContentStart, QuestionEditor.Document.ContentEnd);
+        var plainText = range.Text.TrimEnd('\r', '\n', '\a').Trim();
+        if (!string.IsNullOrWhiteSpace(plainText))
+            _selectedQuestion.Prompt = plainText;
+
+        try
+        {
+            using var stream = new MemoryStream();
+            range.Save(stream, DataFormats.XamlPackage);
+            _selectedQuestion.RichContentPackageBase64 = Convert.ToBase64String(stream.ToArray());
+        }
+        catch (InvalidOperationException)
+        {
+            _selectedQuestion.RichContentPackageBase64 = null;
+        }
+
+        if (PersianDigits.TryParseMark(QuestionMarksBox.Text, out var marks))
+        {
+            _selectedQuestion.Marks = marks;
+            var answer = _exam.AnswerKey.FirstOrDefault(item => item.QuestionNumber == _selectedQuestion.Number);
+            if (answer is not null)
+                answer.Marks = marks;
+        }
+    }
+
+    private void ApplyLetterheadFields()
+    {
+        _exam.Letterhead.ShowBismillah = ShowBismillahCheck.IsChecked == true;
+        _exam.Letterhead.ProvinceOffice = ProvinceOfficeBox.Text.Trim();
+        _exam.Letterhead.DistrictOffice = DistrictOfficeBox.Text.Trim();
+        _exam.Letterhead.SchoolName = SchoolNameBox.Text.Trim();
+        _exam.Letterhead.ExamTitle = ExamTitleBox.Text.Trim();
+        _exam.Letterhead.GradeAndTerm = GradeAndTermBox.Text.Trim();
+        _exam.Letterhead.Duration = DurationBox.Text.Trim();
+        _exam.Letterhead.ExamDate = ExamDateBox.Text.Trim();
+        _exam.Letterhead.StudentNameLabel = StudentNameBox.Text.Trim();
+        _exam.Letterhead.ClassLabel = ClassLabelBox.Text.Trim();
+        _exam.Letterhead.TeacherLabel = TeacherLabelBox.Text.Trim();
+        _exam.Title = string.IsNullOrWhiteSpace(_exam.Letterhead.ExamTitle) ? "آزمون جدید" : _exam.Letterhead.ExamTitle;
+    }
+
+    private void ApplyPageFields()
+    {
+        var right = ParseMillimeters(RightMarginBox.Text, "حاشیه راست");
+        var left = ParseMillimeters(LeftMarginBox.Text, "حاشیه چپ");
+        var top = ParseMillimeters(TopMarginBox.Text, "حاشیه بالا");
+        var bottom = ParseMillimeters(BottomMarginBox.Text, "حاشیه پایین");
+
+        if (right < 5 || left < 5 || top < 5 || bottom < 5)
+            throw new InvalidOperationException("حاشیه چاپ نباید از ۵ میلی‌متر کمتر باشد.");
+        if (right + left > 190 || top + bottom > 277)
+            throw new InvalidOperationException("مجموع حاشیه‌ها برای کاغذ A4 بیش از اندازه است.");
+
+        _exam.Page.RightMarginMm = right;
+        _exam.Page.LeftMarginMm = left;
+        _exam.Page.TopMarginMm = top;
+        _exam.Page.BottomMarginMm = bottom;
+    }
+
+    private static double ParseMillimeters(string text, string label)
+    {
+        var normalized = PersianDigits.ToLatin(text).Trim();
+        if (!double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            throw new InvalidOperationException($"مقدار «{label}» معتبر نیست.");
+        return value;
+    }
+
+    private void UpdatePreview()
+    {
+        try
+        {
+            CommitQuestionEditor();
+            ApplyLetterheadFields();
+            var document = _showAnswerKey
+                ? _builder.BuildAnswerKeyDocument(_exam)
+                : _builder.BuildExamDocument(_exam);
+            PreviewReader.Document = document;
+            PreviewModeText.Text = _showAnswerKey ? "پاسخ‌نامه" : "برگه آزمون";
+            UpdateMarksStatus();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "خطا در به‌روزرسانی پیش‌نمایش: " + ex.Message;
+        }
+    }
+
+    private void UpdateMarksStatus()
+    {
+        var assigned = MarkCalculator.SumAssignedMarks(_exam);
+        MarksStatusText.Text = $"{PersianDigits.FormatMark(assigned)} از {PersianDigits.FormatMark(_exam.TotalMarks)} نمره تخصیص یافت";
+        MarksStatusText.Foreground = assigned == _exam.TotalMarks
+            ? new SolidColorBrush(Color.FromRgb(26, 128, 83))
+            : assigned > _exam.TotalMarks
+                ? new SolidColorBrush(Color.FromRgb(190, 60, 55))
+                : new SolidColorBrush(Color.FromRgb(15, 76, 129));
+    }
+
+    private void New_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show("یک آزمون جدید ساخته شود؟ تغییرات ذخیره‌نشده از بین می‌رود.",
+            "آزمون جدید", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        _exam = new ExamDocument();
+        _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
+        _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
+        _currentFilePath = null;
+        _showAnswerKey = false;
+        LoadEditorFromModel();
+        RefreshQuestionList();
+        UpdatePreview();
+        StatusText.Text = "آزمون جدید ایجاد شد.";
+    }
+
+    private async void Open_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "باز کردن پرونده آزمون",
+            Filter = "پرونده آزمون قائم (*.qexam)|*.qexam|همه فایل‌ها (*.*)|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            _exam = await _fileStore.LoadAsync(dialog.FileName);
+            _currentFilePath = dialog.FileName;
+            _showAnswerKey = false;
+            LoadEditorFromModel();
+            RefreshQuestionList();
+            UpdatePreview();
+            StatusText.Text = "پرونده آزمون باز شد.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("باز کردن پرونده ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void Save_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        ApplyLetterheadFields();
+
+        if (_currentFilePath is null)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "ذخیره پرونده آزمون",
+                Filter = "پرونده آزمون قائم (*.qexam)|*.qexam",
+                DefaultExt = ".qexam",
+                AddExtension = true,
+                FileName = "آزمون_جدید.qexam"
+            };
+            if (dialog.ShowDialog(this) != true)
+                return;
+            _currentFilePath = dialog.FileName;
+        }
+
+        try
+        {
+            await _fileStore.SaveAsync(_exam, _currentFilePath);
+            StatusText.Text = "پرونده ذخیره شد: " + Path.GetFileName(_currentFilePath);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("ذخیره پرونده ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void Print_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        UpdatePreview();
+        var dialog = new PrintDialog();
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            var document = _showAnswerKey
+                ? _builder.BuildAnswerKeyDocument(_exam)
+                : _builder.BuildExamDocument(_exam);
+            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, _showAnswerKey ? "پاسخ‌نامه آزمون" : "برگه آزمون");
+            StatusText.Text = "فرمان چاپ ارسال شد. برای PDF چاپگر Microsoft Print to PDF را انتخاب کنید.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("چاپ ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ShowExam_Click(object sender, RoutedEventArgs e)
+    {
+        _showAnswerKey = false;
+        UpdatePreview();
+    }
+
+    private void ShowAnswerKey_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        _showAnswerKey = true;
+        UpdatePreview();
+    }
+
+    private void QuestionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi)
+            return;
+        CommitQuestionEditor();
+        _selectedQuestion = QuestionList.SelectedItem as QuestionItem;
+        LoadSelectedQuestion();
+    }
+
+    private void AddQuestion_Click(object sender, RoutedEventArgs e)
+    {
+        var section = GetCurrentSection();
+        var nextNumber = AllQuestions.Select(question => question.Number).DefaultIfEmpty(0).Max() + 1;
+        var kindTag = (QuestionKindBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+        if (!Enum.TryParse<QuestionKind>(kindTag, out var kind))
+            kind = QuestionKind.Essay;
+
+        var question = new QuestionItem
+        {
+            Number = nextNumber,
+            Kind = kind,
+            Prompt = "متن سؤال جدید را وارد کنید.",
+            Marks = 1m
+        };
+        section.Questions.Add(question);
+        _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionNumber = nextNumber, Answer = "", Marks = 1m });
+        RefreshQuestionList(question);
+        _showAnswerKey = false;
+        UpdatePreview();
+        StatusText.Text = "سؤال جدید اضافه شد.";
+    }
+
+    private void DeleteQuestion_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null)
+            return;
+
+        var section = GetCurrentSection();
+        var number = _selectedQuestion.Number;
+        section.Questions.Remove(_selectedQuestion);
+        _exam.AnswerKey.RemoveAll(answer => answer.QuestionNumber == number);
+        _selectedQuestion = null;
+        RefreshQuestionList();
+        UpdatePreview();
+        StatusText.Text = "سؤال حذف شد.";
+    }
+
+    private void ApplyQuestion_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        if (_selectedQuestion is not null && !PersianDigits.TryParseMark(QuestionMarksBox.Text, out _))
+        {
+            MessageBox.Show("بارم سؤال را به‌صورت عدد معتبر وارد کنید؛ برای نیم نمره از ۰/۵ استفاده کنید.",
+                "بارم نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        UpdatePreview();
+        StatusText.Text = "تغییرات سؤال ثبت شد.";
+    }
+
+    private void QuestionEditor_LostFocus(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        UpdateMarksStatus();
+    }
+
+    private void QuestionMarksBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi || _selectedQuestion is null)
+            return;
+        if (!PersianDigits.TryParseMark(QuestionMarksBox.Text, out var mark) || mark < 0)
+        {
+            StatusText.Text = "بارم سؤال معتبر نیست.";
+            return;
+        }
+        _selectedQuestion.Marks = mark;
+        var answer = _exam.AnswerKey.FirstOrDefault(item => item.QuestionNumber == _selectedQuestion.Number);
+        if (answer is not null)
+            answer.Marks = mark;
+        UpdatePreview();
+    }
+
+    private void SectionTitleBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi)
+            return;
+        GetCurrentSection().Title = SectionTitleBox.Text.Trim();
+        UpdatePreview();
+    }
+
+    private void LetterheadField_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi)
+            return;
+        ApplyLetterheadFields();
+        UpdatePreview();
+    }
+
+    private void LetterheadOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi)
+            return;
+        ApplyLetterheadFields();
+        UpdatePreview();
+    }
+
+    private void ApplyLetterhead_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyLetterheadFields();
+        UpdatePreview();
+        StatusText.Text = "تنظیمات سربرگ اعمال شد.";
+    }
+
+    private void TotalMarksBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi)
+            return;
+        if (!PersianDigits.TryParseMark(TotalMarksBox.Text, out var total) || total <= 0)
+        {
+            StatusText.Text = "نمره کل باید عددی بزرگ‌تر از صفر باشد.";
+            return;
+        }
+        _exam.TotalMarks = total;
+        UpdatePreview();
+    }
+
+    private void ApplyPageSettings_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            ApplyPageFields();
+            UpdatePreview();
+            StatusText.Text = "تنظیمات صفحه اعمال شد.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "تنظیمات صفحه", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void PageSetting_LostFocus(object sender, RoutedEventArgs e)
+    {
+        // Changes are applied by the explicit button so partial input is not rejected while tabbing.
+    }
+
+    private void FontFamily_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi)
+            return;
+        var family = FontFamilyBox.SelectedItem?.ToString() ?? FontFamilyBox.Text;
+        if (string.IsNullOrWhiteSpace(family))
+            return;
+        _exam.Page.PersianFontFamily = family;
+        QuestionEditor.FontFamily = new FontFamily(family);
+        UpdatePreview();
+    }
+
+    private void QuestionFontSize_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loadingUi && IsLoaded)
+            ApplyQuestionFontSize();
+    }
+
+    private void QuestionFontSize_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (!_loadingUi)
+            ApplyQuestionFontSize();
+    }
+
+    private void ApplyQuestionFontSize()
+    {
+        var text = QuestionFontSizeBox.Text;
+        if (!double.TryParse(PersianDigits.ToLatin(text), NumberStyles.Float, CultureInfo.InvariantCulture, out var size))
+            return;
+        if (size is < 8 or > 36)
+            return;
+
+        _exam.Page.QuestionFontSizePt = size;
+        QuestionEditor.FontSize = size * 96d / 72d;
+        if (!QuestionEditor.Selection.IsEmpty)
+            QuestionEditor.Selection.ApplyPropertyValue(TextElement.FontSizeProperty, size * 96d / 72d);
+        UpdatePreview();
+    }
+
+    private void Bold_Click(object sender, RoutedEventArgs e)
+    {
+        QuestionEditor.Focus();
+        EditingCommands.ToggleBold.Execute(null, QuestionEditor);
+    }
+
+    private void Italic_Click(object sender, RoutedEventArgs e)
+    {
+        QuestionEditor.Focus();
+        EditingCommands.ToggleItalic.Execute(null, QuestionEditor);
+    }
+
+    private void Underline_Click(object sender, RoutedEventArgs e)
+    {
+        QuestionEditor.Focus();
+        EditingCommands.ToggleUnderline.Execute(null, QuestionEditor);
+    }
+
+    private void AlignRight_Click(object sender, RoutedEventArgs e)
+    {
+        QuestionEditor.Focus();
+        EditingCommands.AlignRight.Execute(null, QuestionEditor);
+    }
+
+    private void AlignCenter_Click(object sender, RoutedEventArgs e)
+    {
+        QuestionEditor.Focus();
+        EditingCommands.AlignCenter.Execute(null, QuestionEditor);
+    }
 }
