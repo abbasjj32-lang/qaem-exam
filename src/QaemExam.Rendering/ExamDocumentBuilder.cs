@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using QaemExam.Domain.Models;
 using QaemExam.Domain.Services;
 
@@ -13,7 +12,6 @@ public sealed class ExamDocumentBuilder
 {
     private static readonly Brush Border = new SolidColorBrush(Color.FromRgb(50, 50, 50));
     private static readonly Brush Grey = new SolidColorBrush(Color.FromRgb(225, 225, 225));
-    private static readonly Uri MinistryLogoUri = new("pack://application:,,,/QaemExam.Rendering;component/Assets/EducationMinistry.png", UriKind.Absolute);
 
     public FlowDocument BuildExamDocument(ExamDocument exam)
     {
@@ -242,7 +240,7 @@ public sealed class ExamDocumentBuilder
 
         var logo = new Image
         {
-            Source = new BitmapImage(MinistryLogoUri),
+            Source = MinistryLogoImage.Get(),
             Width = 48,
             Height = 38,
             Stretch = Stretch.Uniform,
