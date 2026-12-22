@@ -97,7 +97,8 @@ public static class RichTextTableEditor
             newRow.Cells.Add(CreateCell(template));
         }
 
-        context.RowGroup.Rows.InsertAfter(context.Row, newRow);
+        var currentRowIndex = context.RowGroup.Rows.IndexOf(context.Row);
+        context.RowGroup.Rows.Insert(currentRowIndex + 1, newRow);
         editor.CaretPosition = newRow.Cells.ElementAt(Math.Min(context.ColumnIndex, newRow.Cells.Count - 1)).ContentStart;
         return true;
     }
