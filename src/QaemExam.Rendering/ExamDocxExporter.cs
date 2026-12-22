@@ -103,8 +103,8 @@ public sealed class ExamDocxExporter
             {
                 Left = (UInt32Value)MmToTwips(exam.Page.LeftMarginMm),
                 Right = (UInt32Value)MmToTwips(exam.Page.RightMarginMm),
-                Top = (UInt32Value)MmToTwips(exam.Page.TopMarginMm),
-                Bottom = (UInt32Value)MmToTwips(exam.Page.BottomMarginMm),
+                Top = (Int32Value)(int)MmToTwips(exam.Page.TopMarginMm),
+                Bottom = (Int32Value)(int)MmToTwips(exam.Page.BottomMarginMm),
                 Header = 300U,
                 Footer = 300U,
                 Gutter = 0U
