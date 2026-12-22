@@ -20,7 +20,11 @@ public sealed class ExamDocxExporter
 {
     private const long EmusPerPixel = 9525;
 
-    public void Export(ExamDocument exam, string path, bool includeAnswerKey = false)
+    public void Export(
+        ExamDocument exam,
+        string path,
+        bool includeAnswerKey = false,
+        Action<Exception>? richContentFallbackLogger = null)
     {
         ArgumentNullException.ThrowIfNull(exam);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -69,7 +73,8 @@ public sealed class ExamDocxExporter
                     exam.Page.QuestionFontSizePt,
                     ref richDrawingId,
                     ref richPictureId,
-                    question.RichContentTableMetadataJson);
+                    question.RichContentTableMetadataJson,
+                    richContentFallbackLogger);
                 if (!richContentLoaded)
                 {
                     bodyCell.Append(CreateParagraph(question.Prompt, exam.Page.PersianFontFamily,
