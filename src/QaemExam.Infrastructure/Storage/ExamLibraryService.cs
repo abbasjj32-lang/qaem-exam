@@ -88,7 +88,7 @@ public sealed class ExamLibraryService
                 FROM Questions
                 WHERE ($subject = '' OR Subject = $subject COLLATE NOCASE)
                   AND ($grade = '' OR Grade = $grade COLLATE NOCASE)
-                  AND ($query = '' OR Prompt LIKE '%' || $query || '%')
+                  AND ($query = '' OR Prompt LIKE '%' || $query || '%' OR Answer LIKE '%' || $query || '%')
                 ORDER BY Subject COLLATE NOCASE, Grade COLLATE NOCASE, ExamTitle COLLATE NOCASE, QuestionNumber;
                 """;
             command.Parameters.AddWithValue("$subject", (subject ?? string.Empty).Trim());
