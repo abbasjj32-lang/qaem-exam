@@ -108,6 +108,7 @@ public sealed class ExamLibraryService
                     QuestionNumber = question.Number,
                     Kind = question.Kind,
                     Prompt = question.Prompt,
+                    Answer = exam.AnswerKey.FirstOrDefault(answer => answer.QuestionNumber == question.Number)?.Answer ?? string.Empty,
                     Marks = question.Marks,
                     Parts = [.. question.Parts],
                     Options = [.. question.Options],
@@ -154,6 +155,7 @@ public sealed class QuestionBankRecord
     public int QuestionNumber { get; set; }
     public QuestionKind Kind { get; set; }
     public string Prompt { get; set; } = "";
+    public string Answer { get; set; } = "";
     public decimal Marks { get; set; }
     public List<string> Parts { get; set; } = [];
     public List<string> Options { get; set; } = [];
