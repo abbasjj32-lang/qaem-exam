@@ -32,10 +32,9 @@ public sealed class ExamLibraryServiceTests
                             new QuestionItem
                             {
                                 Number = 1,
-                                Kind = QuestionKind.Essay,
+                                Kind = QuestionKind.FourImageChoice,
                                 Prompt = "دامنه تابع را تعیین کنید.",
                                 Marks = 2m,
-                                Kind = QuestionKind.FourImageChoice,
                                 ImageOptions =
                                 [
                                     new QuestionImageOption { Label = "الف", ImageBase64 = "iVBORw0KGgo=" },
