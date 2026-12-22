@@ -5,6 +5,7 @@
         Width="1280" Height="820" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         WindowStyle="SingleBorderWindow" ResizeMode="CanResize" SizeToContent="Manual" Closing="MainWindow_Closing"
+        PreviewKeyDown="MainWindow_PreviewKeyDown"
         Background="#F1F4F8"
         FlowDirection="RightToLeft"
         Language="fa-IR"
@@ -95,6 +96,9 @@
                     <Button Content="آزمون جدید" Click="New_Click"/>
                     <Button Content="باز کردن" Click="Open_Click"/>
                     <Button Content="ذخیره" Click="Save_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
+                    <Button Content="تاریخچه نسخه‌ها" Click="History_Click" ToolTip="مشاهده و بازیابی نسخه‌های قبلی"/>
+                    <Button Content="بازگشت" Click="Undo_Click" ToolTip="Ctrl+Z"/>
+                    <Button Content="تکرار" Click="Redo_Click" ToolTip="Ctrl+Y"/>
                     <Separator Width="1" Margin="8,10" Background="#DCE4EC"/>
                     <Button Content="خروجی Word" Click="ExportDocx_Click" Background="#EAF5F4" BorderBrush="#B9DEDB"/>
                     <Button Content="خروجی PDF" Click="ExportPdf_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>

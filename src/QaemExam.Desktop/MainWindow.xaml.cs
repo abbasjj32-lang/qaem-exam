@@ -26,6 +26,8 @@ public partial class MainWindow : Window
     private readonly QexamFileStore _fileStore = new();
     private readonly ExamLibraryService _libraryService = new();
     private readonly QBankFileReader _qbankReader = new();
+    private readonly ExamVersionHistoryStore _versionHistoryStore = new();
+    private readonly ExamDocumentHistory _history = new();
     private QBankBank? _openedBank;
     private readonly DispatcherTimer _autosaveTimer = new();
     private readonly IReadOnlyList<string> _installedFonts;
@@ -41,6 +43,7 @@ public partial class MainWindow : Window
     private bool _autoSaveInProgress;
     private bool _closeRequestedAfterAutoSave;
     private bool _closeAfterSaved;
+    private bool _restoringHistory;
 
     public MainWindow()
     {
@@ -67,6 +70,7 @@ public partial class MainWindow : Window
         RefreshQuestionList(_exam.Sections.SelectMany(section => section.Questions).FirstOrDefault());
         UpdatePreview();
         UpdateMarksStatus();
+        _history.Reset(_exam);
         _readyForEdits = true;
     }
 
@@ -721,6 +725,8 @@ public partial class MainWindow : Window
             PreviewReader.Document = document;
             PreviewModeText.Text = _showAnswerKey ? "پاسخ‌نامه" : "برگه آزمون";
             UpdateMarksStatus();
+            if (_readyForEdits && !_restoringHistory)
+                _history.Capture(_exam);
             if (_readyForEdits)
             {
                 _hasPendingChanges = true;
@@ -761,6 +767,7 @@ public partial class MainWindow : Window
                 return true;
 
             var savedPath = await _libraryService.SaveAutosaveAsync(_exam);
+            await _versionHistoryStore.CreateVersionAsync(_exam, "پیش از تعویض آزمون", force: true);
             _hasPendingChanges = false;
             StatusText.Text = "نسخه فعلی پیش از تعویض سند ذخیره شد: " + Path.GetFileName(savedPath);
             return true;
@@ -792,6 +799,7 @@ public partial class MainWindow : Window
         _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
         _currentFilePath = null;
         _showAnswerKey = false;
+        _history.Reset(_exam);
         LoadEditorFromModel();
         RefreshQuestionList();
         UpdatePreview();
@@ -800,33 +808,90 @@ public partial class MainWindow : Window
 
     private async void Open_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
-        {
-            Title = "باز کردن پرونده آزمون",
-            Filter = "پرونده آزمون قائم (*.qexam)|*.qexam|همه فایل‌ها (*.*)|*.*",
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog(this) != true)
-            return;
-
         if (!await SaveCurrentBeforeSwitchAsync())
             return;
 
         try
         {
-            _exam = await _fileStore.LoadAsync(dialog.FileName);
+            var path = ChooseSavedExam(_libraryService.ListSavedExams());
+            if (path is null)
+                return;
+
+            var loaded = await _fileStore.LoadAsync(path);
+            _autosaveTimer.Stop();
+            _exam = loaded;
+            ExamNumbering.Renumber(_exam);
             _selectedSection = _exam.Sections.FirstOrDefault();
-            _currentFilePath = dialog.FileName;
+            _selectedQuestion = null;
+            _currentFilePath = null;
             _showAnswerKey = false;
+            _history.Reset(_exam);
             LoadEditorFromModel();
             RefreshQuestionList();
             UpdatePreview();
-            StatusText.Text = "پرونده آزمون باز شد.";
+            _autosaveTimer.Stop();
+            _hasPendingChanges = false;
+            StatusText.Text = "آزمون از کتابخانه داخلی باز شد.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show("باز کردن پرونده ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show("باز کردن آزمون ناموفق بود:\n" + ex.Message,
+                "باز کردن آزمون", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private string? ChooseSavedExam(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            MessageBox.Show("هنوز آزمونی در کتابخانه داخلی ذخیره نشده است.",
+                "آزمون‌های من", MessageBoxButton.OK, MessageBoxImage.Information);
+            return null;
+        }
+
+        var list = new ListBox { Margin = new Thickness(10), DisplayMemberPath = "DisplayText" };
+        foreach (var path in paths)
+        {
+            var fileName = Path.GetFileNameWithoutExtension(path);
+            var modified = File.GetLastWriteTime(path);
+            list.Items.Add(new SavedExamChoice(path, fileName.Replace('_', '،'), modified));
+        }
+        list.SelectedIndex = 0;
+
+        var open = new Button
+        {
+            Content = "باز کردن",
+            IsDefault = true,
+            Margin = new Thickness(10, 0, 10, 10),
+            Padding = new Thickness(16, 8, 16, 8)
+        };
+        var panel = new DockPanel();
+        DockPanel.SetDock(open, Dock.Bottom);
+        panel.Children.Add(open);
+        panel.Children.Add(list);
+
+        var window = new Window
+        {
+            Title = "آزمون‌های ذخیره‌شده",
+            Owner = this,
+            Content = panel,
+            Width = 560,
+            Height = 420,
+            FlowDirection = FlowDirection.RightToLeft,
+            FontFamily = FontFamily,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.CanResize
+        };
+        open.Click += (_, _) => window.DialogResult = true;
+        list.MouseDoubleClick += (_, _) => window.DialogResult = true;
+        return window.ShowDialog() == true
+            ? (list.SelectedItem as SavedExamChoice)?.Path
+            : null;
+    }
+
+    private sealed record SavedExamChoice(string Path, string Name, DateTime Modified)
+    {
+        public string DisplayText => $"{Name}  —  {Modified:yyyy/MM/dd  HH:mm}";
     }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -834,32 +899,106 @@ public partial class MainWindow : Window
         CommitQuestionEditor();
         ApplyLetterheadFields();
 
-        if (_currentFilePath is null)
-        {
-            var dialog = new SaveFileDialog
-            {
-                Title = "ذخیره پرونده آزمون",
-                Filter = "پرونده آزمون قائم (*.qexam)|*.qexam",
-                DefaultExt = ".qexam",
-                AddExtension = true,
-                FileName = "آزمون_جدید.qexam"
-            };
-            if (dialog.ShowDialog(this) != true)
-                return;
-            _currentFilePath = dialog.FileName;
-        }
-
         try
         {
-            await _fileStore.SaveAsync(_exam, _currentFilePath);
-            var libraryPath = await _libraryService.SaveAutosaveAsync(_exam);
+            await _libraryService.SaveAutosaveAsync(_exam);
+            await _versionHistoryStore.CreateVersionAsync(_exam, "ذخیره دستی", force: true);
             _autosaveTimer.Stop();
             _hasPendingChanges = false;
-            StatusText.Text = "ذخیره شد؛ نسخه کتابخانه نیز به‌روزرسانی شد: " + Path.GetFileName(libraryPath);
+            StatusText.Text = "آزمون در کتابخانه داخلی ذخیره شد؛ نسخه تاریخچه نیز ثبت شد.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show("ذخیره پرونده ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show("ذخیره آزمون ناموفق بود:\n" + ex.Message,
+                "ذخیره آزمون", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void History_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var versions = await _versionHistoryStore.ListVersionsAsync(_exam.Id);
+            if (versions.Count == 0)
+            {
+                MessageBox.Show("برای این آزمون هنوز نسخه تاریخی ثبت نشده است.",
+                    "تاریخچه نسخه‌ها", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var list = new ListBox { Margin = new Thickness(10), DisplayMemberPath = "DisplayText" };
+            foreach (var version in versions)
+                list.Items.Add(version);
+            list.SelectedIndex = 0;
+
+            var restore = new Button
+            {
+                Content = "بازیابی نسخه انتخاب‌شده",
+                IsDefault = true,
+                Margin = new Thickness(10, 0, 10, 10),
+                Padding = new Thickness(14, 8, 14, 8)
+            };
+            var panel = new DockPanel();
+            DockPanel.SetDock(restore, Dock.Bottom);
+            panel.Children.Add(restore);
+            panel.Children.Add(list);
+
+            var window = new Window
+            {
+                Title = "تاریخچه نسخه‌های آزمون",
+                Owner = this,
+                Content = panel,
+                Width = 620,
+                Height = 440,
+                FlowDirection = FlowDirection.RightToLeft,
+                FontFamily = FontFamily,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            restore.Click += (_, _) => window.DialogResult = true;
+
+            if (window.ShowDialog() != true || list.SelectedItem is not ExamVersionInfo selected)
+                return;
+
+            var confirm = MessageBox.Show(
+                "نسخه انتخاب‌شده بازیابی می‌شود. وضعیت فعلی ابتدا در تاریخچه نگهداری خواهد شد. ادامه می‌دهید؟",
+                "بازیابی نسخه", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes)
+                return;
+
+            await _versionHistoryStore.CreateVersionAsync(_exam, "پیش از بازیابی نسخه", force: true);
+            var restored = await _versionHistoryStore.LoadVersionAsync(_exam.Id, selected.VersionId);
+
+            _autosaveTimer.Stop();
+            _restoringHistory = true;
+            try
+            {
+                _exam = restored;
+                ExamNumbering.Renumber(_exam);
+                _selectedSection = _exam.Sections.FirstOrDefault();
+                _selectedQuestion = null;
+                _currentFilePath = null;
+                _showAnswerKey = false;
+                _history.Reset(_exam);
+                LoadEditorFromModel();
+                RefreshQuestionList();
+                UpdatePreview();
+                await _libraryService.SaveAutosaveAsync(_exam);
+                await _versionHistoryStore.CreateVersionAsync(_exam, "بازیابی نسخه قدیمی", force: true);
+                _history.Reset(_exam);
+                _autosaveTimer.Stop();
+                _hasPendingChanges = false;
+            }
+            finally
+            {
+                _restoringHistory = false;
+            }
+
+            StatusText.Text = "نسخه انتخاب‌شده بازیابی شد؛ نسخه‌های قبلی و وضعیت پیشین محفوظ هستند.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("بازیابی نسخه ناموفق بود:\n" + ex.Message,
+                "تاریخچه نسخه‌ها", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1162,6 +1301,7 @@ public partial class MainWindow : Window
         };
         section.Questions.Add(question);
         _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionNumber = nextNumber, Answer = "", Marks = 0m });
+        ExamNumbering.Renumber(_exam);
         RefreshQuestionList(question);
         _showAnswerKey = false;
         UpdatePreview();
@@ -1178,6 +1318,7 @@ public partial class MainWindow : Window
         section.Questions.Remove(_selectedQuestion);
         _exam.AnswerKey.RemoveAll(answer => answer.QuestionNumber == number);
         _selectedQuestion = null;
+        ExamNumbering.Renumber(_exam);
         RefreshQuestionList();
         UpdatePreview();
         StatusText.Text = "سؤال حذف شد.";
@@ -1247,6 +1388,71 @@ public partial class MainWindow : Window
         UpdatePreview();
     }
 
+
+    private void Undo_Click(object sender, RoutedEventArgs e)
+    {
+        RestoreHistorySnapshot(_history.Undo(_exam), "آخرین تغییر بازگردانده شد.");
+    }
+
+    private void Redo_Click(object sender, RoutedEventArgs e)
+    {
+        RestoreHistorySnapshot(_history.Redo(_exam), "تغییر بازگردانی‌شده دوباره اعمال شد.");
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control)
+            return;
+
+        if (e.Key == Key.Z)
+        {
+            Undo_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Y)
+        {
+            Redo_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+    }
+
+    private void RestoreHistorySnapshot(ExamDocument? restored, string message)
+    {
+        if (restored is null)
+        {
+            StatusText.Text = "تغییری برای بازگردانی وجود ندارد.";
+            return;
+        }
+
+        var selectedNumber = _selectedQuestion?.Number;
+        _autosaveTimer.Stop();
+        _restoringHistory = true;
+        try
+        {
+            _exam = restored;
+            ExamNumbering.Renumber(_exam);
+            _selectedSection = _exam.Sections.FirstOrDefault();
+            _selectedQuestion = selectedNumber.HasValue
+                ? _exam.Sections.SelectMany(section => section.Questions)
+                    .FirstOrDefault(question => question.Number == selectedNumber.Value)
+                : null;
+            if (_selectedQuestion is not null)
+                _selectedSection = _exam.Sections.First(section => section.Questions.Contains(_selectedQuestion));
+
+            LoadEditorFromModel();
+            RefreshQuestionList(_selectedQuestion);
+            UpdatePreview();
+            _hasPendingChanges = true;
+            _autosaveTimer.Stop();
+            _autosaveTimer.Start();
+            StatusText.Text = message;
+        }
+        finally
+        {
+            _restoringHistory = false;
+        }
+    }
+
     private async void AutoSaveTimer_Tick(object? sender, EventArgs e)
     {
         _autosaveTimer.Stop();
@@ -1259,6 +1465,8 @@ public partial class MainWindow : Window
             CommitQuestionEditor();
             ApplyLetterheadFields();
             var path = await _libraryService.SaveAutosaveAsync(_exam);
+            await _versionHistoryStore.CreateVersionAsync(
+                _exam, "ذخیره خودکار", force: false, minimumInterval: TimeSpan.FromMinutes(5));
             _hasPendingChanges = false;
             StatusText.Text = "ذخیره خودکار انجام شد: " + Path.GetFileName(path);
         }
@@ -1304,6 +1512,7 @@ public partial class MainWindow : Window
             CommitQuestionEditor();
             ApplyLetterheadFields();
             await _libraryService.SaveAutosaveAsync(_exam);
+            await _versionHistoryStore.CreateVersionAsync(_exam, "ذخیره هنگام بستن برنامه", force: true);
             _hasPendingChanges = false;
             _closeAfterSaved = true;
             Close();
