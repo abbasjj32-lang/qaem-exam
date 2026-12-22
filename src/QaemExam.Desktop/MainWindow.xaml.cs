@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private readonly ExamDocumentHistory _history = new();
     private QBankBank? _openedBank;
     private readonly DispatcherTimer _autosaveTimer = new();
+    private readonly DispatcherTimer _previewTimer = new();
     private readonly IReadOnlyList<string> _installedFonts;
     private ExamDocument _exam;
     private QuestionItem? _selectedQuestion;
@@ -54,6 +55,12 @@ public partial class MainWindow : Window
 
         _autosaveTimer.Interval = TimeSpan.FromSeconds(3);
         _autosaveTimer.Tick += AutoSaveTimer_Tick;
+        _previewTimer.Interval = TimeSpan.FromMilliseconds(350);
+        _previewTimer.Tick += (_, _) =>
+        {
+            _previewTimer.Stop();
+            UpdatePreview();
+        };
 
         _installedFonts = FontCatalog.GetInstalledFonts();
         _exam = new ExamDocument();
