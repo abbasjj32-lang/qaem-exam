@@ -1,0 +1,272 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+
+namespace QaemExam.Desktop.Services;
+
+/// <summary>
+/// Structural editing helpers for tables embedded in the question RichTextBox.
+/// All operations mutate the editor's existing FlowDocument so the normal autosave,
+/// undo snapshot and preview pipeline continues to capture the changes.
+/// </summary>
+public static class RichTextTableEditor
+{
+    private static readonly Brush DefaultBorder = new SolidColorBrush(Color.FromRgb(155, 170, 185));
+
+    public static bool InsertTable(RichTextBox editor, int rows = 2, int columns = 2)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (rows is < 1 or > 20 || columns is < 1 or > 12)
+            throw new ArgumentOutOfRangeException(nameof(rows), "جدول باید بین ۱ تا ۲۰ ردیف و ۱ تا ۱۲ ستون داشته باشد.");
+
+        editor.Focus();
+        if (!editor.Selection.IsEmpty)
+            editor.Selection.Text = string.Empty;
+
+        var paragraph = editor.CaretPosition.Paragraph
+            ?? editor.Document.Blocks.OfType<Paragraph>().LastOrDefault();
+
+        if (paragraph is null)
+        {
+            paragraph = new Paragraph(new Run(string.Empty))
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right
+            };
+            editor.Document.Blocks.Add(paragraph);
+        }
+
+        var table = new Table
+        {
+            CellSpacing = 0,
+            FlowDirection = FlowDirection.RightToLeft
+        };
+
+        for (var column = 0; column < columns; column++)
+            table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+
+        var group = new TableRowGroup();
+        for (var rowIndex = 0; rowIndex < rows; rowIndex++)
+        {
+            var row = new TableRow();
+            for (var columnIndex = 0; columnIndex < columns; columnIndex++)
+                row.Cells.Add(CreateCell());
+            group.Rows.Add(row);
+        }
+        table.RowGroups.Add(group);
+
+        switch (paragraph.Parent)
+        {
+            case FlowDocument document:
+                document.Blocks.InsertAfter(paragraph, table);
+                break;
+            case TableCell parentCell:
+                parentCell.Blocks.InsertAfter(paragraph, table);
+                break;
+            case Section section:
+                section.Blocks.InsertAfter(paragraph, table);
+                break;
+            case ListItem listItem:
+                listItem.Blocks.InsertAfter(paragraph, table);
+                break;
+            default:
+                editor.Document.Blocks.Add(table);
+                break;
+        }
+
+        editor.CaretPosition = group.Rows.First().Cells.First().ContentStart;
+        return true;
+    }
+
+    public static bool AddRow(RichTextBox editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+
+        var columnCount = Math.Max(context.Table.Columns.Count,
+            context.Table.RowGroups.SelectMany(group => group.Rows).Max(row => row.Cells.Count));
+        columnCount = Math.Max(1, columnCount);
+
+        var newRow = new TableRow();
+        for (var column = 0; column < columnCount; column++)
+        {
+            var template = context.Row.Cells.Cast<TableCell>()
+                .ElementAtOrDefault(Math.Min(column, context.Row.Cells.Count - 1));
+            newRow.Cells.Add(CreateCell(template));
+        }
+
+        context.RowGroup.Rows.InsertAfter(context.Row, newRow);
+        editor.CaretPosition = newRow.Cells.ElementAt(Math.Min(context.ColumnIndex, newRow.Cells.Count - 1)).ContentStart;
+        return true;
+    }
+
+    public static bool DeleteRow(RichTextBox editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+
+        var rows = context.RowGroup.Rows.Cast<TableRow>().ToList();
+        if (rows.Count <= 1)
+        {
+            foreach (var cell in context.Row.Cells)
+                ClearCell(cell);
+            editor.CaretPosition = context.Row.Cells.First().ContentStart;
+            return true;
+        }
+
+        var rowIndex = rows.IndexOf(context.Row);
+        context.RowGroup.Rows.Remove(context.Row);
+        var targetRow = rows.ElementAt(Math.Min(rowIndex, rows.Count - 2));
+        var targetCell = targetRow.Cells.ElementAt(Math.Min(context.ColumnIndex, targetRow.Cells.Count - 1));
+        editor.CaretPosition = targetCell.ContentStart;
+        return true;
+    }
+
+    public static bool AddColumn(RichTextBox editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+
+        context.Table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+        TableCell? selectedCell = null;
+
+        foreach (var row in context.Table.RowGroups.SelectMany(group => group.Rows))
+        {
+            var template = row.Cells.LastOrDefault();
+            var cell = CreateCell(template);
+            row.Cells.Add(cell);
+            if (ReferenceEquals(row, context.Row))
+                selectedCell = cell;
+        }
+
+        if (selectedCell is not null)
+            editor.CaretPosition = selectedCell.ContentStart;
+        return true;
+    }
+
+    public static bool DeleteColumn(RichTextBox editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+
+        var rows = context.Table.RowGroups.SelectMany(group => group.Rows).ToList();
+        var canRemoveColumn = rows.Any(row => row.Cells.Count > 1);
+        if (!canRemoveColumn)
+        {
+            foreach (var row in rows)
+                foreach (var cell in row.Cells)
+                    ClearCell(cell);
+            editor.CaretPosition = context.Cell.ContentStart;
+            return true;
+        }
+
+        foreach (var row in rows)
+        {
+            if (row.Cells.Count <= 1)
+                continue;
+
+            var index = Math.Min(context.ColumnIndex, row.Cells.Count - 1);
+            row.Cells.Remove(row.Cells.ElementAt(index));
+        }
+
+        if (context.Table.Columns.Count > 1)
+        {
+            var columnIndex = Math.Min(context.ColumnIndex, context.Table.Columns.Count - 1);
+            context.Table.Columns.Remove(context.Table.Columns.ElementAt(columnIndex));
+        }
+
+        var targetCell = context.Row.Cells.ElementAt(Math.Min(context.ColumnIndex, context.Row.Cells.Count - 1));
+        editor.CaretPosition = targetCell.ContentStart;
+        return true;
+    }
+
+    public static Table? GetSelectedTable(RichTextBox editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        var pointer = editor.Selection.IsEmpty ? editor.CaretPosition : editor.Selection.Start;
+        var cell = FindAncestor<TableCell>(pointer.Parent);
+        return cell is null ? null : FindAncestor<Table>(cell);
+    }
+
+    private static bool TryGetContext(RichTextBox editor, out TableContext context)
+    {
+        context = default;
+        var pointer = editor.Selection.IsEmpty ? editor.CaretPosition : editor.Selection.Start;
+        var cell = FindAncestor<TableCell>(pointer.Parent);
+        if (cell is null)
+            return false;
+
+        var row = FindAncestor<TableRow>(cell);
+        var rowGroup = FindAncestor<TableRowGroup>(row);
+        var table = FindAncestor<Table>(rowGroup);
+        if (row is null || rowGroup is null || table is null)
+            return false;
+
+        var columnIndex = row.Cells.Cast<TableCell>().TakeWhile(item => !ReferenceEquals(item, cell)).Count();
+        if (columnIndex >= row.Cells.Count)
+            return false;
+
+        context = new TableContext(table, rowGroup, row, cell, columnIndex);
+        return true;
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match)
+                return match;
+
+            current = current switch
+            {
+                FrameworkContentElement contentElement => contentElement.Parent,
+                FrameworkElement element => element.Parent,
+                _ => LogicalTreeHelper.GetParent(current)
+            };
+        }
+
+        return null;
+    }
+
+    private static TableCell CreateCell(TableCell? template = null)
+    {
+        var cell = new TableCell
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            BorderBrush = template?.BorderBrush ?? DefaultBorder,
+            BorderThickness = template?.BorderThickness ?? new Thickness(0.6),
+            Padding = template?.Padding ?? new Thickness(5),
+            Background = template?.Background ?? Brushes.White
+        };
+        cell.Blocks.Add(new Paragraph(new Run(string.Empty))
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Right,
+            Margin = new Thickness(0)
+        });
+        return cell;
+    }
+
+    private static void ClearCell(TableCell cell)
+    {
+        cell.Blocks.Clear();
+        cell.Blocks.Add(new Paragraph(new Run(string.Empty))
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Right,
+            Margin = new Thickness(0)
+        });
+    }
+
+    private readonly record struct TableContext(
+        Table Table,
+        TableRowGroup RowGroup,
+        TableRow Row,
+        TableCell Cell,
+        int ColumnIndex);
+}
