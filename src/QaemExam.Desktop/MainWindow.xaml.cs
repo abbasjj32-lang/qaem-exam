@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private readonly IReadOnlyList<string> _installedFonts;
     private ExamDocument _exam;
     private QuestionItem? _selectedQuestion;
+    private QuestionSection? _selectedSection;
     private string? _currentFilePath;
     private bool _loadingUi;
     private bool _showAnswerKey;
@@ -49,6 +50,7 @@ public partial class MainWindow : Window
         _installedFonts = FontCatalog.GetInstalledFonts();
         _exam = new ExamDocument();
         _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
+        _selectedSection = _exam.Sections[0];
         _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
         FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
 
@@ -215,7 +217,11 @@ public partial class MainWindow : Window
         if (_exam.Sections.Count == 0)
             _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
 
-        return _exam.Sections[0];
+        if (_selectedSection is not null && _exam.Sections.Contains(_selectedSection))
+            return _selectedSection;
+
+        _selectedSection = _exam.Sections[0];
+        return _selectedSection;
     }
 
     private void LoadEditorFromModel()
@@ -255,7 +261,7 @@ public partial class MainWindow : Window
             BottomMarginBox.Text = PersianDigits.ToPersian(_exam.Page.BottomMarginMm.ToString(CultureInfo.InvariantCulture));
             FontFamilyBox.SelectedItem = _exam.Page.PersianFontFamily;
             BodyFontSizeBox.Text = PersianDigits.ToPersian(_exam.Page.BodyFontSizePt.ToString(CultureInfo.InvariantCulture));
-            SectionTitleBox.Text = _exam.Sections.FirstOrDefault()?.Title ?? "بخش اول";
+            SectionTitleBox.Text = GetCurrentSection().Title;
         }
         finally
         {
@@ -308,6 +314,7 @@ public partial class MainWindow : Window
         }
 
         _selectedQuestion = question;
+        _selectedSection = _exam.Sections.FirstOrDefault(section => section.Questions.Contains(question));
         _loadingUi = true;
         try
         {
@@ -562,6 +569,7 @@ public partial class MainWindow : Window
 
         _exam = new ExamDocument();
         _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
+        _selectedSection = _exam.Sections[0];
         _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
         _currentFilePath = null;
         _showAnswerKey = false;
@@ -585,6 +593,7 @@ public partial class MainWindow : Window
         try
         {
             _exam = await _fileStore.LoadAsync(dialog.FileName);
+            _selectedSection = _exam.Sections.FirstOrDefault();
             _currentFilePath = dialog.FileName;
             _showAnswerKey = false;
             LoadEditorFromModel();
@@ -688,6 +697,30 @@ public partial class MainWindow : Window
         LoadSelectedQuestion();
     }
 
+    private void AddSection_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        var section = new QuestionSection { Title = $"بخش {_exam.Sections.Count + 1}" };
+        _exam.Sections.Add(section);
+        _selectedSection = section;
+        _selectedQuestion = null;
+
+        _loadingUi = true;
+        try
+        {
+            QuestionList.SelectedItem = null;
+        }
+        finally
+        {
+            _loadingUi = false;
+        }
+
+        LoadSelectedQuestion();
+        SectionTitleBox.Text = section.Title;
+        UpdatePreview();
+        StatusText.Text = "بخش جدید اضافه شد؛ عنوان آن را می‌توانید تغییر دهید.";
+    }
+
     private void AddQuestion_Click(object sender, RoutedEventArgs e)
     {
         var section = GetCurrentSection();
@@ -737,6 +770,19 @@ public partial class MainWindow : Window
         }
         UpdatePreview();
         StatusText.Text = "تغییرات سؤال ثبت شد.";
+    }
+
+    private void MathSymbol_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            MathSymbolBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+            return;
+
+        QuestionEditor.Focus();
+        QuestionEditor.Selection.Text = item.Tag.ToString();
+        MathSymbolBox.SelectedIndex = 0;
+        UpdatePreview();
     }
 
     private void QuestionEditorLive_TextChanged(object sender, TextChangedEventArgs e)
