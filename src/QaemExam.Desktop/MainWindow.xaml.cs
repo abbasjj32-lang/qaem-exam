@@ -352,7 +352,7 @@ public partial class MainWindow : Window
                     var range = new TextRange(QuestionEditor.Document.ContentStart, QuestionEditor.Document.ContentEnd);
                     range.Load(stream, DataFormats.XamlPackage);
                 }
-                catch (Exception ex) when (ex is FormatException or InvalidDataException or ArgumentException)
+                catch (Exception ex) when (ex is FormatException or InvalidDataException or ArgumentException or XamlParseException)
                 {
                     StatusText.Text = "قالب متن غنی این سؤال قابل بازیابی نبود؛ متن ساده بارگذاری شد.";
                 }
@@ -571,12 +571,31 @@ public partial class MainWindow : Window
                 : new SolidColorBrush(Color.FromRgb(15, 76, 129));
     }
 
-    private void New_Click(object sender, RoutedEventArgs e)
+    private async void New_Click(object sender, RoutedEventArgs e)
     {
-        var answer = MessageBox.Show("یک آزمون جدید ساخته شود؟ تغییرات ذخیره‌نشده از بین می‌رود.",
+        var answer = MessageBox.Show("یک آزمون جدید ساخته شود؟ ابتدا نسخه‌ای از وضعیت فعلی در کتابخانه محلی ذخیره می‌شود.",
             "آزمون جدید", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes)
             return;
+
+        try
+        {
+            _autosaveTimer.Stop();
+            CommitQuestionEditor();
+            ApplyLetterheadFields();
+            if (_hasPendingChanges)
+            {
+                var previousPath = await _libraryService.SaveAutosaveAsync(_exam);
+                StatusText.Text = "نسخه آزمون قبلی ذخیره شد: " + Path.GetFileName(previousPath);
+                _hasPendingChanges = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("ذخیره آزمون قبلی ناموفق بود؛ آزمون جدید ساخته نشد.\n" + ex.Message,
+                "خطای ذخیره‌سازی", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
 
         _exam = new ExamDocument();
         _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
