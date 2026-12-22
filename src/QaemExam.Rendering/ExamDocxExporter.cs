@@ -219,7 +219,7 @@ public sealed class ExamDocxExporter
         double fontSize)
     {
         var visibleOptions = options.Take(4).ToArray();
-        var table = CreateTable([5000, 5000]);
+        var table = CreateTable([4350, 4350]);
 
         for (var rowIndex = 0; rowIndex < 2; rowIndex++)
         {
@@ -299,8 +299,8 @@ public sealed class ExamDocxExporter
             new W.TableWidth { Width = "5000", Type = W.TableWidthUnitValues.Pct },
             new W.TableBorders(
                 new W.TopBorder { Val = W.BorderValues.Single, Size = 4U },
-                new W.BottomBorder { Val = W.BorderValues.Single, Size = 4U },
                 new W.LeftBorder { Val = W.BorderValues.Single, Size = 4U },
+                new W.BottomBorder { Val = W.BorderValues.Single, Size = 4U },
                 new W.RightBorder { Val = W.BorderValues.Single, Size = 4U },
                 new W.InsideHorizontalBorder { Val = W.BorderValues.Single, Size = 4U },
                 new W.InsideVerticalBorder { Val = W.BorderValues.Single, Size = 4U })));
