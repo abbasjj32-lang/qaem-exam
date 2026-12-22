@@ -140,6 +140,15 @@ var
   I: Integer;
 begin
   Result := True;
+
+  // Silent CI/enterprise installs have no visible serial controls. InitializeSetup
+  // has already validated the /SERIAL argument, so do not block on hidden fields.
+  if WizardSilent then
+  begin
+    Result := ActivationAccepted;
+    Exit;
+  end;
+
   if CurPageID <> SerialPage.ID then
     Exit;
 
