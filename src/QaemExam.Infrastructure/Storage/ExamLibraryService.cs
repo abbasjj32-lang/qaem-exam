@@ -42,7 +42,8 @@ public sealed class ExamLibraryService
         var directory = Path.Combine(LibraryRoot, subject, grade);
         Directory.CreateDirectory(directory);
 
-        var fileName = $"{subject}_{grade}_{title}.qexam";
+        var examSuffix = exam.Id.Length >= 8 ? exam.Id[..8] : exam.Id;
+        var fileName = $"{subject}_{grade}_{title}_{examSuffix}.qexam";
         var path = Path.Combine(directory, fileName);
         await _fileStore.SaveAsync(exam, path, cancellationToken);
         await IndexExamAsync(exam, cancellationToken);
