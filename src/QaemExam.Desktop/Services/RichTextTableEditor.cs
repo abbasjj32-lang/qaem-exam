@@ -56,6 +56,7 @@ public static class RichTextTableEditor
             group.Rows.Add(row);
         }
         table.RowGroups.Add(group);
+        ConfigureTablePagination(table);
 
         switch (paragraph.Parent)
         {
@@ -530,6 +531,52 @@ public static class RichTextTableEditor
                         cell.TextAlignment = alignment;
                         ApplyAlignment(cell.Blocks, alignment);
                     }
+                    break;
+            }
+        }
+    }
+
+    public static void ConfigureTablePagination(Table table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        var cells = table.RowGroups.SelectMany(group => group.Rows)
+            .SelectMany(row => row.Cells).ToList();
+
+        for (var index = 0; index < cells.Count; index++)
+        {
+            var cell = cells[index];
+            cell.KeepTogether = true;
+            cell.KeepWithNext = index < cells.Count - 1;
+            foreach (var paragraph in EnumerateParagraphs(cell.Blocks))
+            {
+                paragraph.KeepTogether = true;
+                paragraph.KeepWithNext = index < cells.Count - 1;
+            }
+        }
+    }
+
+    private static IEnumerable<Paragraph> EnumerateParagraphs(BlockCollection blocks)
+    {
+        foreach (var block in blocks)
+        {
+            switch (block)
+            {
+                case Paragraph paragraph:
+                    yield return paragraph;
+                    break;
+                case Section section:
+                    foreach (var nested in EnumerateParagraphs(section.Blocks))
+                        yield return nested;
+                    break;
+                case Table nestedTable:
+                    foreach (var cell in nestedTable.RowGroups.SelectMany(group => group.Rows).SelectMany(row => row.Cells))
+                        foreach (var nested in EnumerateParagraphs(cell.Blocks))
+                            yield return nested;
+                    break;
+                case System.Windows.Documents.List list:
+                    foreach (var item in list.ListItems)
+                        foreach (var nested in EnumerateParagraphs(item.Blocks))
+                            yield return nested;
                     break;
             }
         }
