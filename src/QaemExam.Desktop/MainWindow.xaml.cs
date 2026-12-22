@@ -102,10 +102,32 @@ public partial class MainWindow : Window
         if (AllQuestions.Any())
             throw new InvalidOperationException("A new installation should open a blank exam, not a city-specific sample.");
 
+        VerifyLetterheadLogoPlacement();
         VerifyRichTextTableEditorOperations();
         VerifyRichTextImageEditorOperations();
         VerifyExamTextSearchOperations();
         VerifyExamPreflightOperations();
+    }
+
+    private void VerifyLetterheadLogoPlacement()
+    {
+        var document = _builder.BuildExamDocument(_exam);
+        var header = document.Blocks.OfType<Table>().FirstOrDefault();
+        if (header is null)
+            throw new InvalidOperationException("The exam letterhead table is missing.");
+
+        var rows = header.RowGroups.SelectMany(group => group.Rows).ToArray();
+        if (rows.Length != 1 || rows[0].Cells.Count != 3)
+            throw new InvalidOperationException("The letterhead must be a single aligned row with three information columns.");
+
+        var schoolCell = rows[0].Cells[1];
+        if (!schoolCell.Blocks.OfType<BlockUIContainer>().Any())
+            throw new InvalidOperationException("The Ministry crest is not embedded in the central school/education cell.");
+
+        if (header.RowGroups.SelectMany(group => group.Rows)
+            .SelectMany(row => row.Cells)
+            .Any(cell => cell.ColumnSpan == 3 && cell.Blocks.OfType<BlockUIContainer>().Any()))
+            throw new InvalidOperationException("The Ministry crest must not be rendered as a detached full-width cell.");
     }
 
     private static void VerifyExamPreflightOperations()
