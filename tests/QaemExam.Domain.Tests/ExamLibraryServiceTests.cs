@@ -77,7 +77,13 @@ public sealed class ExamLibraryServiceTests
                 }
             };
             var jsonPath = Path.Combine(legacyDirectory, "question-bank.json");
-            await File.WriteAllTextAsync(jsonPath, System.Text.Json.JsonSerializer.Serialize(legacyRecords));
+            var legacyJsonOptions = new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+            };
+            await File.WriteAllTextAsync(jsonPath,
+                System.Text.Json.JsonSerializer.Serialize(legacyRecords, legacyJsonOptions));
 
             var service = new ExamLibraryService(root);
             var firstSearch = await service.SearchQuestionsAsync("علوم", "پایه نهم", "سقوط");
