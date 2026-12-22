@@ -207,7 +207,12 @@ public partial class App : System.Windows.Application
                     ]
                 };
 
-                new ExamDocxExporter().Export(exam, outputPath, includeAnswerKey: true);
+                new ExamDocxExporter().Export(
+                    exam,
+                    outputPath,
+                    includeAnswerKey: true,
+                    richContentFallbackLogger: exception =>
+                        throw new InvalidDataException("Rich question content fell back during DOCX export.", exception));
 
                 using var archive = ZipFile.OpenRead(outputPath);
                 var documentEntry = archive.GetEntry("word/document.xml")
@@ -217,6 +222,8 @@ public partial class App : System.Windows.Application
 
                 if (!documentXml.Contains("کلید پاسخ", StringComparison.Ordinal))
                     throw new InvalidDataException("DOCX does not contain the appended answer-key section.");
+                if (!documentXml.Contains("سلول قالب‌بندی‌شده", StringComparison.Ordinal))
+                    throw new InvalidDataException("DOCX does not contain the rich table cell content.");
                 if (!documentXml.Contains("w:shd", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:fill=\"E8F2FC\"", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:tcBorders", StringComparison.Ordinal) ||
