@@ -18,7 +18,6 @@ namespace QaemExam.Rendering;
 /// </summary>
 public sealed class ExamDocxExporter
 {
-    private const string PersianFontFallback = "Tahoma";
     private const long EmusPerPixel = 9525;
 
     public void Export(ExamDocument exam, string path, bool includeAnswerKey = false)
@@ -96,7 +95,6 @@ public sealed class ExamDocxExporter
             AddAnswerKey(body, exam);
 
         body.Append(new W.SectionProperties(
-            new W.BiDi(),
             new W.PageSize
             {
                 Width = (UInt32Value)MmToTwips(exam.Page.WidthMm),
@@ -111,7 +109,8 @@ public sealed class ExamDocxExporter
                 Header = 300U,
                 Footer = 300U,
                 Gutter = 0U
-            }));
+            },
+            new W.BiDi()));
 
         mainPart.Document.Save();
     }
@@ -239,8 +238,8 @@ public sealed class ExamDocxExporter
     {
         var table = new W.Table();
         table.AppendChild(new W.TableProperties(
-            new W.TableWidth { Width = "5000", Type = W.TableWidthUnitValues.Pct },
             new W.BiDiVisual(),
+            new W.TableWidth { Width = "5000", Type = W.TableWidthUnitValues.Pct },
             new W.TableBorders(
                 new W.TopBorder { Val = W.BorderValues.Single, Size = 4U },
                 new W.BottomBorder { Val = W.BorderValues.Single, Size = 4U },
@@ -288,12 +287,13 @@ public sealed class ExamDocxExporter
                 HighAnsi = font,
                 EastAsia = font,
                 ComplexScript = font
-            },
-            new W.RightToLeftText(),
-            new W.FontSize { Val = HalfPoints(size) },
-            new W.FontSizeComplexScript { Val = HalfPoints(size) });
+            });
         if (bold)
             runProperties.Append(new W.Bold(), new W.BoldComplexScript());
+        runProperties.Append(
+            new W.FontSize { Val = HalfPoints(size) },
+            new W.FontSizeComplexScript { Val = HalfPoints(size) },
+            new W.RightToLeftText());
 
         var paragraphProperties = new W.ParagraphProperties(
             new W.BiDi(),
@@ -303,16 +303,14 @@ public sealed class ExamDocxExporter
 
         var paragraph = new W.Paragraph(paragraphProperties);
         var lines = (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        foreach (var line in lines)
+        for (var index = 0; index < lines.Length; index++)
         {
             var run = new W.Run(runProperties.CloneNode(true),
-                new W.Text(line) { Space = SpaceProcessingModeValues.Preserve });
+                new W.Text(lines[index]) { Space = SpaceProcessingModeValues.Preserve });
             paragraph.Append(run);
-            if (!ReferenceEquals(line, lines[^1]))
+            if (index < lines.Length - 1)
                 paragraph.Append(new W.Run(new W.Break()));
         }
-        if (lines.Length == 0)
-            paragraph.Append(new W.Run(new W.Text(string.Empty)));
         return paragraph;
     }
 
