@@ -1955,6 +1955,20 @@ public partial class MainWindow : Window
             "مرزهای سلول تغییر کرد.");
     }
 
+    private void ApplyTablePreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (TablePresetBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+        {
+            StatusText.Text = "قالب جدول انتخاب نشده است.";
+            return;
+        }
+
+        ApplyTableOperation(
+            editor => RichTextTableEditor.ApplyTablePreset(editor, item.Tag.ToString()!),
+            "قالب حرفه‌ای روی کل جدول اعمال شد.");
+    }
+
     private void ApplyTableBorder_Click(object sender, RoutedEventArgs e)
     {
         if (TableBorderSideBox.SelectedItem is not ComboBoxItem sideItem ||
