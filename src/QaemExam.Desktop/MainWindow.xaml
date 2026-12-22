@@ -132,20 +132,7 @@
                         <Button Content="چپ" Click="AlignLeft_Click"/>
                         <Separator Width="1" Margin="6,5"/>
                         <Button Content="درج تصویر" Click="InsertImage_Click"/>
-                        <Button Content="تصویر −" Click="ShrinkImage_Click"/>
-                        <Button Content="تصویر +" Click="EnlargeImage_Click"/>
-                        <TextBox x:Name="ImageWidthBox" Width="54" Height="27" Text="180" FlowDirection="LeftToRight"
-                                 VerticalContentAlignment="Center" ToolTip="عرض تصویر بر حسب واحد WPF"/>
-                        <Button Content="اعمال عرض" Click="ApplyImageWidth_Click"/>
-                        <Button Content="تناسب عرض" Click="FitImage_Click"/>
-                        <Button Content="وسط‌چین تصویر" Click="CenterImage_Click"/>
                         <Button Content="جدول ۲×۲" Click="InsertTable_Click"/>
-                        <Button Content="ردیف +" Click="AddTableRow_Click"/>
-                        <Button Content="ردیف −" Click="DeleteTableRow_Click"/>
-                        <Button Content="ستون +" Click="AddTableColumn_Click"/>
-                        <Button Content="ستون −" Click="DeleteTableColumn_Click"/>
-                        <Button Content="ادغام" Click="MergeTableCell_Click"/>
-                        <Button Content="تفکیک" Click="SplitTableCell_Click"/>
                         <ComboBox x:Name="MathSymbolBox" Width="142" ToolTip="درج نماد ریاضی" SelectionChanged="MathSymbol_Changed">
                         <ComboBoxItem Content="نماد ریاضی..." Tag=""/>
                         <ComboBoxItem Content="π" Tag="π"/><ComboBoxItem Content="θ" Tag="θ"/>
@@ -159,9 +146,30 @@
                     </ComboBox>
                     </StackPanel>
                 </ScrollViewer>
-                <Expander Header="تنظیمات پیشرفته جدول" IsExpanded="False" Margin="12,0,12,4">
+                <Expander Header="ابزارهای تکمیلی تصویر و جدول" IsExpanded="False" Margin="12,0,12,4">
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <WrapPanel Margin="4,2" VerticalAlignment="Center">
+                        <StackPanel Margin="4,2">
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBlock Text="تصویر:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="5,0"/>
+                                <Button Content="کوچک‌تر" Click="ShrinkImage_Click"/>
+                                <Button Content="بزرگ‌تر" Click="EnlargeImage_Click"/>
+                                <TextBox x:Name="ImageWidthBox" Width="58" Height="27" Text="180" FlowDirection="LeftToRight"
+                                         VerticalContentAlignment="Center" ToolTip="عرض تصویر بر حسب واحد WPF"/>
+                                <Button Content="اعمال عرض" Click="ApplyImageWidth_Click"/>
+                                <Button Content="تناسب با عرض" Click="FitImage_Click"/>
+                                <Button Content="وسط‌چین تصویر" Click="CenterImage_Click"/>
+                                <Separator Width="1" Margin="8,4"/>
+                                <TextBlock Text="ساختار جدول:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="5,0"/>
+                                <Button Content="ردیف +" Click="AddTableRow_Click"/>
+                                <Button Content="ردیف −" Click="DeleteTableRow_Click"/>
+                                <Button Content="ستون +" Click="AddTableColumn_Click"/>
+                                <Button Content="ستون −" Click="DeleteTableColumn_Click"/>
+                                <Button Content="ادغام سلول" Click="MergeTableCell_Click"/>
+                                <Button Content="تفکیک سلول" Click="SplitTableCell_Click"/>
+                            </WrapPanel>
+                            <Separator Margin="4,5"/>
+                            <WrapPanel Margin="4,2" VerticalAlignment="Center">
+                                
                             <ComboBox x:Name="TableCellAlignmentBox" Width="88" ToolTip="تراز متن سلول" SelectionChanged="TableCellAlignment_Changed">
                         <ComboBoxItem Content="تراز سلول" Tag=""/>
                         <ComboBoxItem Content="راست" Tag="Right"/>
@@ -224,7 +232,9 @@
                     </ComboBox>
                             <Button Content="اعمال خط" Click="ApplyTableBorder_Click" ToolTip="اعمال تنظیمات خط به ضلع انتخاب‌شده"/>
                             <Button Content="قالب جدول" Click="ApplyTablePreset_Click" ToolTip="اعمال قالب حرفه‌ای به کل جدول انتخاب‌شده"/>
-                        </WrapPanel>
+                        
+                            </WrapPanel>
+                        </StackPanel>
                     </ScrollViewer>
                 </Expander>
             </StackPanel>
