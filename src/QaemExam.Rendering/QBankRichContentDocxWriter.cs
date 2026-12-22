@@ -291,12 +291,14 @@ internal static class QBankRichContentDocxWriter
             grid.Append(new W.GridColumn { Width = columnWidth });
         table.Append(grid);
 
-        foreach (var sourceRow in rows)
+        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
         {
+            var sourceRow = rows[rowIndex];
             budget.Consume();
-            var row = new W.TableRow();
-            foreach (var sourceCell in sourceRow.Cells)
+            var row = new W.TableRow(new W.TableRowProperties(new W.CantSplit()));
+            for (var cellIndex = 0; cellIndex < sourceRow.Cells.Count; cellIndex++)
             {
+                var sourceCell = sourceRow.Cells[cellIndex];
                 budget.Consume();
                 var cell = new W.TableCell();
                 cell.Append(CreateTableCellProperties(sourceCell));
@@ -316,8 +318,9 @@ internal static class QBankRichContentDocxWriter
                         TextAlignment.Justify => W.JustificationValues.Both,
                         _ => W.JustificationValues.Right
                     };
-                    foreach (var child in children)
+                    for (var childIndex = 0; childIndex < children.Count; childIndex++)
                     {
+                        var child = children[childIndex];
                         if (child is W.Paragraph paragraph)
                         {
                             var paragraphProperties = paragraph.GetFirstChild<W.ParagraphProperties>();
@@ -327,6 +330,12 @@ internal static class QBankRichContentDocxWriter
                                 paragraph.PrependChild(paragraphProperties);
                             }
                             paragraphProperties.Justification ??= new W.Justification { Val = alignment };
+                            paragraphProperties.KeepLines ??= new W.KeepLines();
+
+                            var isFinalCell = rowIndex == rows.Count - 1 && cellIndex == sourceRow.Cells.Count - 1;
+                            var isFinalBlock = childIndex == children.Count - 1;
+                            if (!(isFinalCell && isFinalBlock))
+                                paragraphProperties.KeepNext ??= new W.KeepNext();
                         }
                         cell.Append(child);
                     }
