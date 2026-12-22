@@ -178,10 +178,11 @@ public sealed class ExamLibraryService
     private async Task<SqliteConnection> OpenDatabaseAsync(CancellationToken cancellationToken)
     {
         await _databaseGate.WaitAsync(cancellationToken);
+        SqliteConnection? connection = null;
         try
         {
             Directory.CreateDirectory(LibraryRoot);
-            SqliteConnection? connection = new(new SqliteConnectionStringBuilder
+            connection = new SqliteConnection(new SqliteConnectionStringBuilder
             {
                 DataSource = DatabasePath,
                 Mode = SqliteOpenMode.ReadWriteCreate,
@@ -222,7 +223,7 @@ public sealed class ExamLibraryService
             }
 
             await MigrateLegacyJsonAsync(connection, cancellationToken);
-            return connection;
+            return connection ?? throw new InvalidOperationException("SQLite connection was not initialized.");
         }
         catch
         {
