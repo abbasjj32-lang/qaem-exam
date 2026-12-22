@@ -94,6 +94,46 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("The blank exam template starts with an invalid mark total.");
         if (AllQuestions.Any())
             throw new InvalidOperationException("A new installation should open a blank exam, not a city-specific sample.");
+
+        VerifyRichTableEditorOperations();
+    }
+
+    private static void VerifyRichTableEditorOperations()
+    {
+        var testEditor = new RichTextBox { FlowDirection = FlowDirection.RightToLeft };
+        var paragraph = new Paragraph(new Run("محل آزمون جدول"))
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Right
+        };
+        testEditor.Document.Blocks.Clear();
+        testEditor.Document.Blocks.Add(paragraph);
+        testEditor.CaretPosition = paragraph.ContentStart;
+
+        if (!RichTextTableEditor.InsertTable(testEditor, 2, 2))
+            throw new InvalidOperationException("The table editor could not insert a table.");
+
+        var table = RichTextTableEditor.GetSelectedTable(testEditor)
+            ?? throw new InvalidOperationException("The inserted table is not reachable from the caret.");
+        var rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
+        if (rows.Count != 2 || rows.Any(row => row.Cells.Count != 2))
+            throw new InvalidOperationException("The inserted table does not have the requested 2×2 shape.");
+
+        if (!RichTextTableEditor.AddRow(testEditor))
+            throw new InvalidOperationException("The table editor could not add a row.");
+        if (!RichTextTableEditor.AddColumn(testEditor))
+            throw new InvalidOperationException("The table editor could not add a column.");
+
+        rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
+        if (rows.Count != 3 || rows.Any(row => row.Cells.Count != 3))
+            throw new InvalidOperationException("The table editor did not add rows and columns consistently.");
+
+        if (!RichTextTableEditor.DeleteColumn(testEditor) || !RichTextTableEditor.DeleteRow(testEditor))
+            throw new InvalidOperationException("The table editor could not remove a row and column.");
+
+        rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
+        if (rows.Count != 2 || rows.Any(row => row.Cells.Count != 2))
+            throw new InvalidOperationException("The table editor did not restore the expected 2×2 shape after deletion.");
     }
 
     public async Task<bool> OfferRestoreLatestAutosaveAsync()
