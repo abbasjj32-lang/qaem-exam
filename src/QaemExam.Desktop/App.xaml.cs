@@ -11,6 +11,12 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        if (e.Args.Any(argument => string.Equals(argument, "--activation-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            Shutdown(ActivationService.IsActivated() ? 0 : 3);
+            return;
+        }
+
         if (e.Args.Any(argument => string.Equals(argument, "--smoke-test", StringComparison.OrdinalIgnoreCase)))
         {
             try
