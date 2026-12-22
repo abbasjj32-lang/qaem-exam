@@ -344,14 +344,21 @@ internal static class QBankRichContentDocxWriter
         if (sourceCell.ColumnSpan > 1)
             properties.Append(new W.GridSpan { Val = sourceCell.ColumnSpan });
 
-        var borderColor = sourceCell.BorderBrush is SolidColorBrush borderBrush
+        var defaultBorderColor = sourceCell.BorderBrush is SolidColorBrush borderBrush
             ? ToHexColor(borderBrush.Color)
             : "9BAAB9";
+        var borderMetadata = TableCellBorderMetadataStore.TryRead(sourceCell.Tag, out var savedBorders)
+            ? savedBorders
+            : new TableCellBorderMetadata(
+                TableCellBorderMetadataStore.CreateDefault(sourceCell.BorderThickness.Top, defaultBorderColor),
+                TableCellBorderMetadataStore.CreateDefault(sourceCell.BorderThickness.Right, defaultBorderColor),
+                TableCellBorderMetadataStore.CreateDefault(sourceCell.BorderThickness.Bottom, defaultBorderColor),
+                TableCellBorderMetadataStore.CreateDefault(sourceCell.BorderThickness.Left, defaultBorderColor));
         properties.Append(new W.TableCellBorders(
-            CreateCellBorder<W.TopBorder>(sourceCell.BorderThickness.Top, borderColor),
-            CreateCellBorder<W.LeftBorder>(sourceCell.BorderThickness.Left, borderColor),
-            CreateCellBorder<W.BottomBorder>(sourceCell.BorderThickness.Bottom, borderColor),
-            CreateCellBorder<W.RightBorder>(sourceCell.BorderThickness.Right, borderColor)));
+            CreateCellBorder<W.TopBorder>(borderMetadata.Top),
+            CreateCellBorder<W.LeftBorder>(borderMetadata.Left),
+            CreateCellBorder<W.BottomBorder>(borderMetadata.Bottom),
+            CreateCellBorder<W.RightBorder>(borderMetadata.Right)));
 
         if (sourceCell.Background is SolidColorBrush background && background.Color.A > 0)
         {
@@ -373,16 +380,23 @@ internal static class QBankRichContentDocxWriter
         return properties;
     }
 
-    private static TBorder CreateCellBorder<TBorder>(double thickness, string color)
+    private static TBorder CreateCellBorder<TBorder>(TableCellBorderEdge edge)
         where TBorder : W.BorderType, new()
     {
-        var visible = double.IsFinite(thickness) && thickness > 0;
-        var size = visible ? (uint)Math.Clamp(Math.Round(thickness * 6d), 1d, 96d) : 0U;
+        var visible = edge.Style != "none" && edge.Width > 0;
+        var value = edge.Style switch
+        {
+            "double" => W.BorderValues.Double,
+            "triple" => (W.BorderValues)Enum.Parse(typeof(W.BorderValues), "Triple", ignoreCase: true),
+            "none" => W.BorderValues.Nil,
+            _ => W.BorderValues.Single
+        };
+        var size = visible ? (uint)Math.Clamp(Math.Round(edge.Width * 6d), 1d, 96d) : 0U;
         return new TBorder
         {
-            Val = visible ? W.BorderValues.Single : W.BorderValues.Nil,
+            Val = visible ? value : W.BorderValues.Nil,
             Size = size,
-            Color = color
+            Color = edge.Color
         };
     }
 
