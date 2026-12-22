@@ -876,8 +876,8 @@ public partial class MainWindow : Window
                     ? _builder.BuildExamWithAnswerKeyDocument(_exam)
                     : _builder.BuildExamDocument(_exam);
             _pdfExporter.Export(document, dialog.FileName,
-                _exam.Page.WidthMm, _exam.Page.HeightMm, dpi: 180);
-            StatusText.Text = "فایل PDF آماده چاپ با موفقیت صادر شد.";
+                _exam.Page.WidthMm, _exam.Page.HeightMm, dpi: 240);
+            StatusText.Text = "PDF آماده چاپ صادر شد؛ متن این نسخه تصویرمحور است و برای ویرایش از خروجی Word استفاده کنید.";
         }
         catch (Exception exception)
         {
