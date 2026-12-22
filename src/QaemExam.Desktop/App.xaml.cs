@@ -109,9 +109,11 @@ public partial class App : System.Windows.Application
                 var richDocument = new FlowDocument { FlowDirection = FlowDirection.RightToLeft };
                 var richTable = new Table { CellSpacing = 0, FlowDirection = FlowDirection.RightToLeft };
                 richTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+                richTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
                 var richRow = new TableRow();
                 var richCell = new TableCell
                 {
+                    ColumnSpan = 2,
                     FlowDirection = FlowDirection.RightToLeft,
                     TextAlignment = TextAlignment.Center,
                     Background = new SolidColorBrush(Color.FromRgb(232, 242, 252)),
@@ -191,6 +193,9 @@ public partial class App : System.Windows.Application
                     !documentXml.Contains("w:tcBorders", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:tcMar", StringComparison.Ordinal))
                     throw new InvalidDataException("DOCX does not preserve rich table cell shading, borders and padding.");
+                if (!documentXml.Contains("w:gridSpan", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:val=\"2\"", StringComparison.Ordinal))
+                    throw new InvalidDataException("DOCX does not preserve a horizontally merged table cell.");
                 var embeddedImages = archive.Entries
                     .Where(entry => entry.FullName.Contains("media/", StringComparison.OrdinalIgnoreCase))
                     .Select(entry => entry.FullName)
