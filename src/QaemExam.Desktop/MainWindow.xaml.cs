@@ -95,7 +95,7 @@ public partial class MainWindow : Window
         if (AllQuestions.Any())
             throw new InvalidOperationException("A new installation should open a blank exam, not a city-specific sample.");
 
-        VerifyRichTableEditorOperations();
+        VerifyRichTextTableEditorOperations();
         VerifyRichTextImageEditorOperations();
     }
 
