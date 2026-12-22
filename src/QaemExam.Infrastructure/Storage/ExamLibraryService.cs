@@ -112,6 +112,11 @@ public sealed class ExamLibraryService
                     Marks = question.Marks,
                     Parts = [.. question.Parts],
                     Options = [.. question.Options],
+                    ImageOptions = question.ImageOptions.Select(option => new QuestionImageOption
+                    {
+                        Label = option.Label,
+                        ImageBase64 = option.ImageBase64
+                    }).ToList(),
                     RichContentPackageBase64 = question.RichContentPackageBase64
                 });
             }
@@ -159,5 +164,6 @@ public sealed class QuestionBankRecord
     public decimal Marks { get; set; }
     public List<string> Parts { get; set; } = [];
     public List<string> Options { get; set; } = [];
+    public List<QuestionImageOption> ImageOptions { get; set; } = [];
     public string? RichContentPackageBase64 { get; set; }
 }
