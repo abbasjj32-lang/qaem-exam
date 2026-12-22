@@ -15,7 +15,7 @@ namespace QaemExam.Rendering;
 /// </summary>
 public sealed class FlowDocumentPdfExporter
 {
-    private const int DefaultDpi = 180;
+    private const int DefaultDpi = 240;
 
     public void Export(
         FlowDocument document,
