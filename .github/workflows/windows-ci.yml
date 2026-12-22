@@ -45,6 +45,14 @@ jobs:
           if ($process.ExitCode -ne 0) {
             throw "Editable DOCX export smoke test failed with exit code $($process.ExitCode)."
           }
+      - name: Smoke test direct PDF export
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "artifacts/win-x64/QaemExam.exe"
+          $process = Start-Process -FilePath $exe -ArgumentList "--pdf-smoke-test" -PassThru -Wait -WindowStyle Hidden
+          if ($process.ExitCode -ne 0) {
+            throw "Direct PDF export smoke test failed with exit code $($process.ExitCode)."
+          }
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build branded Windows installer
