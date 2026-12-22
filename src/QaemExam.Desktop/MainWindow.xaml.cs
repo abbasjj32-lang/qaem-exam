@@ -589,7 +589,8 @@ public partial class MainWindow : Window
             _selectedQuestion.RichContentPackageBase64 = null;
         }
 
-        if (PersianDigits.TryParseMark(QuestionMarksBox.Text, out var marks))
+        if (PersianDigits.TryParseMark(QuestionMarksBox.Text, out var marks) &&
+            MarkCalculator.IsValidQuestionMark(marks))
         {
             _selectedQuestion.Marks = marks;
             var answer = _exam.AnswerKey.FirstOrDefault(item => item.QuestionNumber == _selectedQuestion.Number);
@@ -1064,6 +1065,7 @@ public partial class MainWindow : Window
             Answer = record.Answer,
             Marks = record.Marks
         });
+        RenumberQuestionsAndAnswerKey();
         _showAnswerKey = false;
         RefreshQuestionList(question);
         UpdatePreview();
@@ -1087,6 +1089,7 @@ public partial class MainWindow : Window
         };
         section.Questions.Add(question);
         _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionNumber = nextNumber, Answer = "", Marks = 1m });
+        RenumberQuestionsAndAnswerKey();
         RefreshQuestionList(question);
         _showAnswerKey = false;
         UpdatePreview();
@@ -1102,18 +1105,47 @@ public partial class MainWindow : Window
         var number = _selectedQuestion.Number;
         section.Questions.Remove(_selectedQuestion);
         _exam.AnswerKey.RemoveAll(answer => answer.QuestionNumber == number);
+        RenumberQuestionsAndAnswerKey();
         _selectedQuestion = null;
         RefreshQuestionList();
         UpdatePreview();
         StatusText.Text = "سؤال حذف شد.";
     }
 
+    private void RenumberQuestionsAndAnswerKey()
+    {
+        var numberMap = new Dictionary<int, int>();
+        var nextNumber = 1;
+
+        foreach (var question in AllQuestions)
+        {
+            var previousNumber = question.Number;
+            question.Number = nextNumber;
+            numberMap.TryAdd(previousNumber, nextNumber);
+            nextNumber++;
+        }
+
+        foreach (var answer in _exam.AnswerKey)
+        {
+            if (numberMap.TryGetValue(answer.QuestionNumber, out var newNumber))
+                answer.QuestionNumber = newNumber;
+        }
+
+        _exam.AnswerKey = _exam.AnswerKey
+            .GroupBy(answer => answer.QuestionNumber)
+            .Select(group => group.First())
+            .OrderBy(answer => answer.QuestionNumber)
+            .ToList();
+    }
+
     private void ApplyQuestion_Click(object sender, RoutedEventArgs e)
     {
         CommitQuestionEditor();
-        if (_selectedQuestion is not null && !PersianDigits.TryParseMark(QuestionMarksBox.Text, out _))
+        if (_selectedQuestion is not null &&
+            (!PersianDigits.TryParseMark(QuestionMarksBox.Text, out var mark) ||
+             !MarkCalculator.IsValidQuestionMark(mark)))
         {
-            MessageBox.Show("بارم سؤال را به‌صورت عدد معتبر وارد کنید؛ برای نیم نمره از ۰/۵ استفاده کنید.",
+            MessageBox.Show("بارم سؤال باید عددی غیرمنفی و مضرب ۰٫۲۵ باشد؛ مانند ۰٫۲۵، ۰٫۵ یا ۱.",
                 "بارم نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -1255,9 +1287,10 @@ public partial class MainWindow : Window
     {
         if (_loadingUi || _selectedQuestion is null)
             return;
-        if (!PersianDigits.TryParseMark(QuestionMarksBox.Text, out var mark) || mark < 0)
+        if (!PersianDigits.TryParseMark(QuestionMarksBox.Text, out var mark) ||
+            !MarkCalculator.IsValidQuestionMark(mark))
         {
-            StatusText.Text = "بارم سؤال معتبر نیست.";
+            StatusText.Text = "بارم باید غیرمنفی و مضرب ۰٫۲۵ باشد.";
             return;
         }
         _selectedQuestion.Marks = mark;
@@ -1302,9 +1335,10 @@ public partial class MainWindow : Window
     {
         if (_loadingUi)
             return;
-        if (!PersianDigits.TryParseMark(TotalMarksBox.Text, out var total) || total <= 0)
+        if (!PersianDigits.TryParseMark(TotalMarksBox.Text, out var total) ||
+            !MarkCalculator.IsValidExamTotal(total))
         {
-            StatusText.Text = "نمره کل باید عددی بزرگ‌تر از صفر باشد.";
+            StatusText.Text = "نمره کل باید مثبت و مضرب ۰٫۲۵ باشد.";
             return;
         }
         _exam.TotalMarks = total;
