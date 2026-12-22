@@ -34,7 +34,13 @@ public sealed class ExamLibraryServiceTests
                                 Number = 1,
                                 Kind = QuestionKind.Essay,
                                 Prompt = "دامنه تابع را تعیین کنید.",
-                                Marks = 2m
+                                Marks = 2m,
+                                Kind = QuestionKind.FourImageChoice,
+                                ImageOptions =
+                                [
+                                    new QuestionImageOption { Label = "الف", ImageBase64 = "iVBORw0KGgo=" },
+                                    new QuestionImageOption { Label = "ب", ImageBase64 = "AQID" }
+                                ]
                             }
                         ]
                     }
@@ -57,6 +63,9 @@ public sealed class ExamLibraryServiceTests
             Assert.Equal(exam.Id, results[0].ExamId);
             Assert.Equal("دامنه تابع را تعیین کنید.", results[0].Prompt);
             Assert.Equal("مجموعه اعداد حقیقی", results[0].Answer);
+            Assert.Equal(QuestionKind.FourImageChoice, results[0].Kind);
+            Assert.Equal(2, results[0].ImageOptions.Count);
+            Assert.Equal("AQID", results[0].ImageOptions[1].ImageBase64);
         }
         finally
         {
