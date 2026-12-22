@@ -167,7 +167,7 @@ public sealed class ExamDocxExporter
         }
         catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException)
         {
-            // The Word export remains usable if an image codec is unavailable.
+            throw new InvalidOperationException("The Ministry crest could not be embedded in the Word document.", exception);
         }
 
         if (exam.Letterhead.ShowBismillah)
