@@ -222,6 +222,14 @@ public partial class MainWindow : Window
             savedCellBorders.Bottom.Style != "single")
             throw new InvalidOperationException("The table editor did not store independent per-edge border settings.");
 
+        if (!RichTextTableEditor.ApplyTablePreset(testEditor, "answer") ||
+            styledCell.Background is not SolidColorBrush answerHeader ||
+            answerHeader.Color != Color.FromRgb(230, 243, 233) ||
+            styledCell.TextAlignment != TextAlignment.Center ||
+            !TableCellBorderMetadataStore.TryRead(styledCell.Tag, out var presetBorders) ||
+            presetBorders.Top.Color != "6F9475")
+            throw new InvalidOperationException("The answer-key table preset was not applied to the full table.");
+
         if (!RichTextTableEditor.MergeWithNextCell(testEditor))
             throw new InvalidOperationException("The table editor could not merge the selected cell with its neighbor.");
         if (rows[0].Cells.Count != 1 || rows[0].Cells[0].ColumnSpan != 2)
