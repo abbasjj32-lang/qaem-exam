@@ -41,8 +41,11 @@ jobs:
         shell: pwsh
         run: |
           $exe = Resolve-Path "artifacts/win-x64/QaemExam.exe"
+          $diagnostics = Join-Path $env:TEMP "QaemExam-docx-smoke-error.txt"
+          Remove-Item $diagnostics -Force -ErrorAction SilentlyContinue
           $process = Start-Process -FilePath $exe -ArgumentList "--docx-smoke-test" -PassThru -Wait -WindowStyle Hidden
           if ($process.ExitCode -ne 0) {
+            if (Test-Path $diagnostics) { Get-Content $diagnostics }
             throw "Editable DOCX export smoke test failed with exit code $($process.ExitCode)."
           }
       - name: Smoke test direct PDF export
