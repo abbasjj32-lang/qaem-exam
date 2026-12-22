@@ -401,7 +401,7 @@ internal static class QBankRichContentDocxWriter
         var value = edge.Style switch
         {
             "double" => W.BorderValues.Double,
-            "triple" => (W.BorderValues)Enum.Parse(typeof(W.BorderValues), "Triple", ignoreCase: true),
+            "triple" => W.BorderValues.Triple,
             "none" => W.BorderValues.Nil,
             _ => W.BorderValues.Single
         };
