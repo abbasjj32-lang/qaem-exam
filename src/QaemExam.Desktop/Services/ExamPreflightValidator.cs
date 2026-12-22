@@ -51,7 +51,8 @@ public static class ExamPreflightValidator
 
                 var hasPrompt = !string.IsNullOrWhiteSpace(question.Prompt);
                 var hasImageOption = question.ImageOptions.Any(option => !string.IsNullOrWhiteSpace(option.ImageBase64));
-                var hasRichContent = !string.IsNullOrWhiteSpace(question.RichContentPackageBase64);
+                var hasRichContent = !string.IsNullOrWhiteSpace(question.RichContentPackageBase64) &&
+                    IsValidRichContentPackage(question.RichContentPackageBase64);
                 if (!hasPrompt && !hasImageOption && !hasRichContent)
                     issues.Add(new(PreflightSeverity.Error,
                         $"متن یا محتوای سؤال {question.Number} خالی است.",
@@ -113,6 +114,28 @@ public static class ExamPreflightValidator
         }
 
         return issues;
+    }
+
+    private static bool IsValidRichContentPackage(string? base64)
+    {
+        if (string.IsNullOrWhiteSpace(base64))
+            return false;
+
+        try
+        {
+            var bytes = Convert.FromBase64String(base64);
+            using var stream = new MemoryStream(bytes);
+            var document = new FlowDocument();
+            new TextRange(document.ContentStart, document.ContentEnd).Load(stream, DataFormats.XamlPackage);
+            return new TextRange(document.ContentStart, document.ContentEnd).Text
+                .Any(character => !char.IsWhiteSpace(character)) ||
+                document.Blocks.OfType<Table>().Any(table =>
+                    table.RowGroups.SelectMany(group => group.Rows).Any(row => row.Cells.Count > 0));
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidOperationException or XamlParseException)
+        {
+            return false;
+        }
     }
 
     private static bool IsValidImage(string base64)
