@@ -7,6 +7,49 @@ namespace QaemExam.Domain.Tests;
 public sealed class ExamLibraryServiceTests
 {
     [Fact]
+    public async Task FindLatestAutosave_ReturnsMostRecentlyChangedExam()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"qaem-library-latest-{Guid.NewGuid():N}");
+        try
+        {
+            var service = new ExamLibraryService(root);
+            var first = new ExamDocument
+            {
+                Letterhead = new LetterheadSettings
+                {
+                    SubjectName = "ریاضی",
+                    GradeAndTerm = "پایه دهم",
+                    ExamTitle = "آزمون اول"
+                },
+                Sections = [new QuestionSection { Title = "اول" }]
+            };
+            var firstPath = await service.SaveAutosaveAsync(first);
+            File.SetLastWriteTimeUtc(firstPath, DateTime.UtcNow.AddMinutes(-10));
+
+            var second = new ExamDocument
+            {
+                Letterhead = new LetterheadSettings
+                {
+                    SubjectName = "علوم",
+                    GradeAndTerm = "پایه نهم",
+                    ExamTitle = "آزمون دوم"
+                },
+                Sections = [new QuestionSection { Title = "دوم" }]
+            };
+            var secondPath = await service.SaveAutosaveAsync(second);
+
+            var latest = await service.FindLatestAutosavePathAsync();
+
+            Assert.Equal(Path.GetFullPath(secondPath), latest);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task SearchQuestions_ImportsLegacyJsonIndexIntoSqliteOnce()
     {
         var root = Path.Combine(Path.GetTempPath(), $"qaem-library-migration-{Guid.NewGuid():N}");
