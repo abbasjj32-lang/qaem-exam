@@ -81,7 +81,14 @@ jobs:
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
 
           $version = "0.2.0"
-          if ($env:RELEASE_BRANCH -match '^release/(0\.[0-9]+\.[0-9]+-beta\.[0-9]+)      - name: Install and verify machine-bound activation
+          if ($env:RELEASE_BRANCH -match '^release/(0\.[0-9]+\.[0-9]+-beta\.[0-9]+)$') {
+            $version = $Matches[1]
+          }
+          $versionDefine = '/DMyAppVersion="' + $version + '"'
+          & $compiler $versionDefine "installer\QaemExam.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+          if (!(Test-Path "artifacts/QaemExam-Setup.exe")) { throw "Setup executable was not produced." }
+      - name: Install and verify machine-bound activation
         shell: pwsh
         env:
           QAEM_TEST_SERIAL: ${{ secrets.QAEM_TEST_SERIAL }}
@@ -183,118 +190,6 @@ jobs:
           - Activation validation: $activationNote
 
           This is a prerelease build, not a production-ready licensing release. The current installer still uses a shared product-key verifier; unique signed customer licences and recovery are not implemented. Review docs/IMPLEMENTATION_STATUS.md and docs/AI_HANDOFF.md for remaining limitations before distribution.
-          "@
-          $notesPath = Join-Path $env:RUNNER_TEMP "release-notes.md"
-          Set-Content -Path $notesPath -Value $notes -Encoding utf8
-
-          gh release view $tag --repo $env:REPOSITORY *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $installer --repo $env:REPOSITORY --clobber
-          } else {
-            gh release create $tag $installer --repo $env:REPOSITORY --target $env:RELEASE_SHA --title "QaemExam $tag — Windows x64 Beta" --prerelease --notes-file $notesPath
-          }
-) {
-            $version = $Matches[1]
-          }
-          $versionDefine = '/DMyAppVersion="' + $version + '"'
-          & $compiler $versionDefine "installer\QaemExam.iss"
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
-          if (!(Test-Path "artifacts/QaemExam-Setup.exe")) { throw "Setup executable was not produced." }
-      - name: Install and verify machine-bound activation
-        shell: pwsh
-        env:
-          QAEM_TEST_SERIAL: ${{ secrets.QAEM_TEST_SERIAL }}
-        run: |
-          function Wait-ProcessWithTimeout($Process, [int]$TimeoutMilliseconds, [string]$LogPath, [string]$ActionName) {
-            if (!$Process.WaitForExit($TimeoutMilliseconds)) {
-              Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue
-              if (Test-Path $LogPath) { Get-Content $LogPath }
-              throw "$ActionName timed out after $TimeoutMilliseconds ms."
-            }
-            return $Process.ExitCode
-          }
-
-          if ([string]::IsNullOrWhiteSpace($env:QAEM_TEST_SERIAL)) {
-            Write-Host "::warning::QAEM_TEST_SERIAL secret is not configured; install/activation validation is skipped."
-            exit 0
-          }
-
-          $setup = (Resolve-Path "artifacts/QaemExam-Setup.exe").Path
-          $invalidDir = Join-Path $env:RUNNER_TEMP "QaemExam-InvalidSerial"
-          $invalidLog = Join-Path $env:RUNNER_TEMP "Qaem-setup-invalid.log"
-          $invalidArguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LOG=$invalidLog", "/DIR=$invalidDir", "/SERIAL=0000000000000000")
-          $invalidProcess = Start-Process -FilePath $setup -ArgumentList $invalidArguments -PassThru -WindowStyle Hidden
-          $invalidExitCode = Wait-ProcessWithTimeout $invalidProcess 60000 $invalidLog "Invalid-key rejection test"
-          if ($invalidExitCode -eq 0) {
-            if (Test-Path $invalidLog) { Get-Content $invalidLog }
-            throw "Silent installation unexpectedly accepted an invalid product key."
-          }
-
-          $installDir = Join-Path $env:RUNNER_TEMP "QaemExam-ActivationTest"
-          $installLog = Join-Path $env:RUNNER_TEMP "Qaem-setup-valid.log"
-          $arguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LOG=$installLog", "/DIR=$installDir", "/SERIAL=$env:QAEM_TEST_SERIAL")
-          $installProcess = Start-Process -FilePath $setup -ArgumentList $arguments -PassThru -WindowStyle Hidden
-          $installExitCode = Wait-ProcessWithTimeout $installProcess 180000 $installLog "Valid-key installation"
-          if ($installExitCode -ne 0) {
-            if (Test-Path $installLog) { Get-Content $installLog }
-            throw "Silent installation failed with exit code $installExitCode."
-          }
-
-          $installedExe = Join-Path $installDir "QaemExam.exe"
-          if (!(Test-Path $installedExe)) { throw "Installed executable was not found: $installedExe" }
-          $activationProcess = Start-Process -FilePath $installedExe -ArgumentList "--activation-test" -PassThru -WindowStyle Hidden
-          $activationExitCode = Wait-ProcessWithTimeout $activationProcess 30000 $installLog "Installed activation check"
-          if ($activationExitCode -ne 0) { throw "Installed activation validation failed with exit code $activationExitCode." }
-
-          $badCopyDir = Join-Path $env:RUNNER_TEMP "QaemExam-Copied"
-          New-Item -ItemType Directory -Force -Path $badCopyDir | Out-Null
-          Copy-Item -Path (Join-Path $installDir "*") -Destination $badCopyDir -Recurse -Force
-          $badCopyExe = Join-Path $badCopyDir "QaemExam.exe"
-          $copyProcess = Start-Process -FilePath $badCopyExe -ArgumentList "--activation-test" -PassThru -WindowStyle Hidden
-          $copyExitCode = Wait-ProcessWithTimeout $copyProcess 30000 $installLog "Copied-executable rejection test"
-          if ($copyExitCode -eq 0) { throw "Activation unexpectedly succeeded outside the registered install directory." }
-
-          $uninstaller = Join-Path $installDir "unins000.exe"
-          if (Test-Path $uninstaller) {
-            $uninstallLog = Join-Path $env:RUNNER_TEMP "Qaem-uninstall.log"
-            $removeProcess = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$uninstallLog") -PassThru -WindowStyle Hidden
-            $removeExitCode = Wait-ProcessWithTimeout $removeProcess 60000 $uninstallLog "Silent uninstall"
-            if ($removeExitCode -ne 0) {
-              if (Test-Path $uninstallLog) { Get-Content $uninstallLog }
-              throw "Silent uninstall failed with exit code $removeExitCode."
-            }
-          }
-          if (Test-Path "HKLM:\SOFTWARE\QaemSystem\QaemExam") { throw "Uninstall did not remove the activation registry key." }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: QaemExam-Setup
-          path: artifacts/QaemExam-Setup.exe
-          retention-days: 30
-      - name: Publish verified Windows beta release
-        if: startsWith(github.ref, 'refs/heads/release/')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_BRANCH: ${{ github.ref_name }}
-          RELEASE_SHA: ${{ github.sha }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          $installer = (Resolve-Path "artifacts/QaemExam-Setup.exe").Path
-          $version = $env:RELEASE_BRANCH -replace '^release/', ''
-          if ($version -notmatch '^0\.[0-9]+\.[0-9]+-beta\.[0-9]+$') {
-            throw "Release branch must use release/0.x.y-beta.n naming. Got: $($env:RELEASE_BRANCH)"
-          }
-
-          $tag = "v$version"
-          $notes = @"
-          ## QaemExam Windows beta
-
-          - Source commit: $($env:RELEASE_SHA)
-          - Platform: Windows x64
-          - Package: self-contained installer
-          - Validation: unit tests, WPF startup, DOCX/PDF smoke tests, installer build and machine-bound activation checks passed.
-
-          This is a prerelease build. Review the repository implementation-status and security notes before production use.
           "@
           $notesPath = Join-Path $env:RUNNER_TEMP "release-notes.md"
           Set-Content -Path $notesPath -Value $notes -Encoding utf8
