@@ -140,26 +140,74 @@ public sealed class ExamDocumentBuilder
     {
         ArgumentNullException.ThrowIfNull(exam);
         var document = CreateDocument(exam);
-        document.Blocks.Add(new Paragraph(new Run($"پاسخ‌نامه آزمون {exam.Title}"))
+        var answers = exam.AnswerKey
+            .Where(item => !string.IsNullOrWhiteSpace(item.Answer))
+            .OrderBy(item => item.QuestionNumber)
+            .ToList();
+
+        if (answers.Count == 0)
+            return document;
+
+        document.Blocks.Add(new Paragraph(new Run("کلید پاسخ"))
         {
             TextAlignment = TextAlignment.Center,
             FlowDirection = FlowDirection.RightToLeft,
             FontWeight = FontWeights.Bold,
-            FontSize = 16,
-            Margin = new Thickness(0, 0, 0, 8)
+            FontSize = 14,
+            Margin = new Thickness(0, 0, 0, 2)
         });
-
-        var table = CreateTable([11, 160, 9]);
-        AddRow(table, "ردیف", "پاسخ صحیح", "بارم", Grey, true);
-        foreach (var answer in exam.AnswerKey.OrderBy(item => item.QuestionNumber))
+        if (!string.IsNullOrWhiteSpace(exam.Title))
         {
-            AddRow(table,
-                PersianDigits.ToPersian(answer.QuestionNumber.ToString()),
-                answer.Answer,
-                PersianDigits.FormatMark(answer.Marks));
+            document.Blocks.Add(new Paragraph(new Run($"آزمون: {exam.Title}"))
+            {
+                TextAlignment = TextAlignment.Center,
+                FlowDirection = FlowDirection.RightToLeft,
+                FontSize = 8,
+                Margin = new Thickness(0, 0, 0, 5)
+            });
         }
 
-        AddRow(table, "جمع نمرات", "", PersianDigits.FormatMark(exam.TotalMarks), Grey, true);
+        var rows = (int)Math.Ceiling(answers.Count / 3d);
+        var pageHeightPoints = (exam.Page.HeightMm - exam.Page.TopMarginMm - exam.Page.BottomMarginMm) * 72d / 25.4d;
+        var availablePoints = Math.Max(120d, pageHeightPoints - 42d);
+        var keyFontPt = Math.Clamp(availablePoints / Math.Max(1d, rows * 1.55d), 5.5d, 10d);
+        var contentWidthMm = exam.Page.WidthMm - exam.Page.LeftMarginMm - exam.Page.RightMarginMm;
+        var columnWidthMm = contentWidthMm / 3d;
+        var table = CreateTable([columnWidthMm, columnWidthMm, columnWidthMm]);
+
+        for (var rowIndex = 0; rowIndex < rows; rowIndex++)
+        {
+            var row = new TableRow();
+            for (var columnIndex = 0; columnIndex < 3; columnIndex++)
+            {
+                var index = rowIndex * 3 + columnIndex;
+                var cell = new TableCell
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    BorderBrush = Border,
+                    BorderThickness = new Thickness(0.35),
+                    Padding = new Thickness(1, 0, 1, 0),
+                    Background = Brushes.White,
+                    TextAlignment = TextAlignment.Right
+                };
+
+                var text = index < answers.Count
+                    ? $"{PersianDigits.ToPersian(answers[index].QuestionNumber.ToString())}- {answers[index].Answer.Trim()}"
+                    : string.Empty;
+                var paragraph = new Paragraph(new Run(text))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    FontSize = keyFontPt * 96d / 72d,
+                    Margin = new Thickness(0),
+                    LineHeight = keyFontPt * 96d / 72d * 1.08d
+                };
+                cell.Blocks.Add(paragraph);
+                row.Cells.Add(cell);
+            }
+            table.RowGroups[0].Rows.Add(row);
+        }
+
         document.Blocks.Add(table);
         return document;
     }

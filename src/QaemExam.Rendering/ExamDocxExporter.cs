@@ -13,8 +13,8 @@ using PIC = DocumentFormat.OpenXml.Drawing.Pictures;
 namespace QaemExam.Rendering;
 
 /// <summary>
-/// Creates a real editable Word document. Text, tables and page settings are native Word elements.
-/// The WPF rich-content XAML is intentionally flattened to readable plain text in this first exporter.
+/// Creates an editable Word document with native tables, text, images and page settings.
+/// Question rich-content packages are projected into editable Word elements where supported.
 /// </summary>
 public sealed class ExamDocxExporter
 {
@@ -294,23 +294,53 @@ public sealed class ExamDocxExporter
 
     private static void AddAnswerKey(W.Body body, ExamDocument exam)
     {
-        body.Append(CreateParagraph("پاسخ‌نامه آزمون", exam.Page.PersianFontFamily, 16, true,
-            W.JustificationValues.Center, pageBreakBefore: true));
+        var answers = exam.AnswerKey
+            .Where(item => !string.IsNullOrWhiteSpace(item.Answer))
+            .OrderBy(item => item.QuestionNumber)
+            .ToList();
+        if (answers.Count == 0)
+            return;
 
-        var table = CreateTable([700, 8700, 900]);
-        AddTableRow(table, ["ردیف", "پاسخ صحیح", "بارم"], exam.Page.PersianFontFamily, true, true);
-        foreach (var answer in exam.AnswerKey.OrderBy(item => item.QuestionNumber))
+        body.Append(CreateParagraph("کلید پاسخ", exam.Page.PersianFontFamily, 14, true,
+            W.JustificationValues.Center, pageBreakBefore: true));
+        if (!string.IsNullOrWhiteSpace(exam.Title))
+            body.Append(CreateParagraph("آزمون: " + exam.Title, exam.Page.PersianFontFamily, 8, false,
+                W.JustificationValues.Center));
+
+        var rows = (int)Math.Ceiling(answers.Count / 3d);
+        var pageHeightPoints = (exam.Page.HeightMm - exam.Page.TopMarginMm - exam.Page.BottomMarginMm) * 72d / 25.4d;
+        var availablePoints = Math.Max(120d, pageHeightPoints - 42d);
+        var keyFontSize = Math.Clamp(availablePoints / Math.Max(1d, rows * 1.55d), 5.5d, 10d);
+
+        var table = CreateTable([3000, 3000, 3000]);
+        var tableWidth = table.GetFirstChild<W.TableProperties>()?.GetFirstChild<W.TableWidth>();
+        if (tableWidth is not null)
         {
-            AddTableRow(table,
-                [
-                    PersianDigits.ToPersian(answer.QuestionNumber.ToString()),
-                    answer.Answer,
-                    PersianDigits.FormatMark(answer.Marks)
-                ],
-                exam.Page.PersianFontFamily, false, false);
+            tableWidth.Width = "10000";
+            tableWidth.Type = W.TableWidthUnitValues.Pct;
         }
-        AddTableRow(table, ["", "جمع نمرات", PersianDigits.FormatMark(exam.TotalMarks)],
-            exam.Page.PersianFontFamily, true, true);
+
+        for (var rowIndex = 0; rowIndex < rows; rowIndex++)
+        {
+            var row = new W.TableRow();
+            for (var columnIndex = 0; columnIndex < 3; columnIndex++)
+            {
+                var index = rowIndex * 3 + columnIndex;
+                var cellText = index < answers.Count
+                    ? PersianDigits.ToPersian(answers[index].QuestionNumber.ToString()) + "- " + answers[index].Answer.Trim()
+                    : string.Empty;
+                var cell = CreateTextCell(cellText, exam.Page.PersianFontFamily, keyFontSize,
+                    false, W.JustificationValues.Right);
+                var cellProperties = cell.GetFirstChild<W.TableCellProperties>();
+                cellProperties?.Append(new W.TableCellMargin(
+                    new W.TopMargin { Width = "0", Type = W.TableWidthUnitValues.Dxa },
+                    new W.BottomMargin { Width = "0", Type = W.TableWidthUnitValues.Dxa },
+                    new W.LeftMargin { Width = "35", Type = W.TableWidthUnitValues.Dxa },
+                    new W.RightMargin { Width = "35", Type = W.TableWidthUnitValues.Dxa }));
+                row.Append(cell);
+            }
+            table.Append(row);
+        }
         body.Append(table);
     }
 
