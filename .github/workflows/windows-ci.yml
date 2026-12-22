@@ -53,6 +53,10 @@ jobs:
           QAEM_TEST_SERIAL: D0B4D47A4635E923
         run: |
           $setup = Resolve-Path "artifacts/QaemExam-Setup.exe"
+          $invalidArguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SERIAL=0000000000000000")
+          $invalidInstall = Start-Process -FilePath $setup -ArgumentList $invalidArguments -PassThru -Wait
+          if ($invalidInstall.ExitCode -eq 0) { throw "Silent installation unexpectedly accepted an invalid product key." }
+
           $arguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SERIAL=$env:QAEM_TEST_SERIAL")
           $install = Start-Process -FilePath $setup -ArgumentList $arguments -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw "Silent installation failed with exit code $($install.ExitCode)." }
