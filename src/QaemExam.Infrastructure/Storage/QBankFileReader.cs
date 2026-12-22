@@ -344,7 +344,10 @@ public sealed class QBankFileReader
         var index = 0;
         foreach (var option in options.EnumerateArray())
         {
-            var label = OptionLabel(index++, language);
+            var fallbackLabel = OptionLabel(index++, language);
+            var label = OptionalString(option, "caption");
+            if (string.IsNullOrWhiteSpace(label))
+                label = fallbackLabel;
             var imageBase64 = (string?)null;
             var assetId = OptionalString(option, "assetId");
             if (!string.IsNullOrWhiteSpace(assetId) && assets.TryGetValue(assetId, out var asset) &&
@@ -368,6 +371,11 @@ public sealed class QBankFileReader
             case "true_false":
                 if (!TryProperty(key, "value", out var value) || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                     return string.Empty;
+                var truthLanguage = OptionalString(question, "language") ?? "fa-IR";
+                if (truthLanguage.StartsWith("ar", StringComparison.OrdinalIgnoreCase))
+                    return value.GetBoolean() ? "صحيح" : "خطأ";
+                if (truthLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+                    return value.GetBoolean() ? "True" : "False";
                 return value.GetBoolean() ? "درست" : "نادرست";
 
             case "multiple_choice":
@@ -380,9 +388,16 @@ public sealed class QBankFileReader
                     .Any(id => string.Equals(id.GetString(), item.Id, StringComparison.OrdinalIgnoreCase)))
                     .Select(item => item.Index)
                     .ToList();
-                return correctIndexes.Count == 0
-                    ? string.Empty
-                    : "گزینه " + string.Join("، ", correctIndexes.Select(number => PersianDigits.ToPersian(number.ToString())));
+                if (correctIndexes.Count == 0)
+                    return string.Empty;
+                var optionLanguage = OptionalString(question, "language") ?? "fa-IR";
+                var optionPrefix = optionLanguage.StartsWith("ar", StringComparison.OrdinalIgnoreCase)
+                    ? "الخيار "
+                    : optionLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase)
+                        ? "Option "
+                        : "گزینه ";
+                return optionPrefix + string.Join(optionLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? ", " : "، ",
+                    correctIndexes.Select(number => LocalizedOptionNumber(number, optionLanguage)));
 
             case "fill_blank":
                 if (!TryProperty(key, "blanks", out var blanks) || blanks.ValueKind != JsonValueKind.Array)
@@ -410,16 +425,30 @@ public sealed class QBankFileReader
                     return string.Empty;
                 var leftIds = left.EnumerateArray().Select((item, index) => (Id: OptionalString(item, "id"), Index: index)).ToList();
                 var rightIds = right.EnumerateArray().Select((item, index) => (Id: OptionalString(item, "id"), Index: index)).ToList();
+                var pairsList = pairs.EnumerateArray().ToList();
+                if (pairsList.Count != leftIds.Count)
+                    return string.Empty;
+
+                var usedLeft = new HashSet<string>(StringComparer.Ordinal);
+                var usedRight = new HashSet<string>(StringComparer.Ordinal);
                 var matches = new List<string>();
-                foreach (var pair in pairs.EnumerateArray())
+                var matchingLanguage = OptionalString(question, "language") ?? "fa-IR";
+                foreach (var pair in pairsList)
                 {
                     var leftId = OptionalString(pair, "leftItemId");
                     var rightId = OptionalString(pair, "rightItemId");
-                    var leftIndex = leftIds.FirstOrDefault(item => item.Id == leftId).Index;
-                    var rightIndex = rightIds.FirstOrDefault(item => item.Id == rightId).Index;
-                    matches.Add($"{OptionLabel(leftIndex, OptionalString(question, "language") ?? "fa-IR")} = {OptionLabel(rightIndex, OptionalString(question, "language") ?? "fa-IR")}");
+                    if (string.IsNullOrWhiteSpace(leftId) || string.IsNullOrWhiteSpace(rightId) ||
+                        !usedLeft.Add(leftId) || !usedRight.Add(rightId))
+                        return string.Empty;
+
+                    var leftMatch = leftIds.FirstOrDefault(item => string.Equals(item.Id, leftId, StringComparison.Ordinal));
+                    var rightMatch = rightIds.FirstOrDefault(item => string.Equals(item.Id, rightId, StringComparison.Ordinal));
+                    if (leftMatch.Id is null || rightMatch.Id is null)
+                        return string.Empty;
+
+                    matches.Add($"{OptionLabel(leftMatch.Index, matchingLanguage)} = {OptionLabel(rightMatch.Index, matchingLanguage)}");
                 }
-                return string.Join("، ", matches);
+                return string.Join(matchingLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? ", " : "، ", matches);
 
             case "descriptive":
             case "short_answer":
@@ -554,6 +583,15 @@ public sealed class QBankFileReader
             return index <= labels.Length ? labels[index - 1] : ToArabicDigits(index);
         }
         return ((char)('A' + Math.Min(index - 1, 25))).ToString();
+    }
+
+    private static string LocalizedOptionNumber(int value, string language)
+    {
+        if (language.StartsWith("fa", StringComparison.OrdinalIgnoreCase))
+            return PersianDigits.ToPersian(value.ToString());
+        if (language.StartsWith("ar", StringComparison.OrdinalIgnoreCase))
+            return ToArabicDigits(value);
+        return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static string ToArabicDigits(int value) => string.Concat(value.ToString().Select(character =>

@@ -65,6 +65,7 @@ public enum QuestionKind { MultipleChoice, TrueFalse, Matching, FillInTheBlank, 
 public sealed class QuestionItem
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Language { get; set; } = "fa-IR";
     public int Number { get; set; }
     public QuestionKind Kind { get; set; }
     public string Prompt { get; set; } = "";

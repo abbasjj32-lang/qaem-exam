@@ -1214,14 +1214,15 @@ public partial class MainWindow : Window
         }
 
         var subject = BankSubjectBox.Text.Trim();
-        var grade = BankGradeBox.Text.Trim();
+        var gradeTokens = BankGradeBox.Text
+            .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var query = BankSearchBox.Text.Trim();
         var results = _openedBank.Questions
             .Where(record =>
                 (string.IsNullOrWhiteSpace(subject) || record.Subject.Contains(subject, StringComparison.CurrentCultureIgnoreCase)) &&
-                (string.IsNullOrWhiteSpace(grade) ||
-                 record.Grade.Contains(grade, StringComparison.CurrentCultureIgnoreCase) ||
-                 record.Term.Contains(grade, StringComparison.CurrentCultureIgnoreCase)) &&
+                (gradeTokens.Length == 0 || gradeTokens.All(token =>
+                    record.Grade.Contains(token, StringComparison.CurrentCultureIgnoreCase) ||
+                    record.Term.Contains(token, StringComparison.CurrentCultureIgnoreCase))) &&
                 (string.IsNullOrWhiteSpace(query) ||
                  record.Prompt.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
                  record.Options.Any(option => option.Contains(query, StringComparison.CurrentCultureIgnoreCase)) ||
@@ -1261,6 +1262,7 @@ public partial class MainWindow : Window
             {
                 Number = nextNumber,
                 Kind = record.Kind,
+                Language = record.Language,
                 Prompt = record.Prompt,
                 Marks = 0m,
                 Parts = [.. record.Parts],

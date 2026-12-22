@@ -328,28 +328,53 @@ internal static class QBankRichContentDocxWriter
         ref uint pictureId,
         ConversionBudget budget)
     {
-        var paragraphs = new List<OpenXmlElement>();
+        var result = new List<OpenXmlElement>();
         foreach (var item in source.ListItems)
         {
+            var isFirstParagraph = true;
             foreach (var block in item.Blocks)
             {
                 budget.Consume();
-                if (block is Paragraph paragraph)
+                switch (block)
                 {
-                    var converted = ConvertParagraph(paragraph, mainPart, fallbackFont, fallbackFontSizePt,
-                        ref drawingId, ref pictureId, budget);
-                    converted.InsertAt(new W.Run(new W.Text("• ") { Space = SpaceProcessingModeValues.Preserve }), 1);
-                    paragraphs.Add(converted);
-                }
-                else
-                {
-                    paragraphs.AddRange(ConvertBlocks(item.Blocks, mainPart, fallbackFont, fallbackFontSizePt,
-                        ref drawingId, ref pictureId, budget));
-                    break;
+                    case Paragraph paragraph:
+                        var converted = ConvertParagraph(paragraph, mainPart, fallbackFont, fallbackFontSizePt,
+                            ref drawingId, ref pictureId, budget);
+                        if (isFirstParagraph)
+                        {
+                            converted.InsertAt(new W.Run(new W.Text("• ")
+                            {
+                                Space = SpaceProcessingModeValues.Preserve
+                            }), 1);
+                            isFirstParagraph = false;
+                        }
+                        result.Add(converted);
+                        break;
+                    case System.Windows.Documents.Table table:
+                        result.Add(ConvertTable(table, mainPart, fallbackFont, fallbackFontSizePt,
+                            ref drawingId, ref pictureId, budget));
+                        isFirstParagraph = false;
+                        break;
+                    case System.Windows.Documents.List nestedList:
+                        result.AddRange(ConvertList(nestedList, mainPart, fallbackFont, fallbackFontSizePt,
+                            ref drawingId, ref pictureId, budget));
+                        isFirstParagraph = false;
+                        break;
+                    case Section section:
+                        result.AddRange(ConvertBlocks(section.Blocks, mainPart, fallbackFont, fallbackFontSizePt,
+                            ref drawingId, ref pictureId, budget));
+                        isFirstParagraph = false;
+                        break;
+                    case BlockUIContainer blockContainer when blockContainer.Child is Image image:
+                        var imageRun = ConvertImage(image, mainPart, ref drawingId, ref pictureId);
+                        if (imageRun is not null)
+                            result.Add(new W.Paragraph(imageRun));
+                        isFirstParagraph = false;
+                        break;
                 }
             }
         }
-        return paragraphs;
+        return result;
     }
 
     private static W.Run? ConvertImage(
@@ -377,7 +402,9 @@ internal static class QBankRichContentDocxWriter
         var height = double.IsFinite(image.Height) && image.Height > 0
             ? image.Height
             : bitmap.PixelHeight;
-        var scale = Math.Min(1d, 440d / Math.Max(1d, width));
+        var scale = Math.Min(1d, Math.Min(
+            440d / Math.Max(1d, width),
+            720d / Math.Max(1d, height)));
         width = Math.Max(1d, width * scale);
         height = Math.Max(1d, height * scale);
         var cx = checked((long)Math.Round(width * EmusPerDip));
