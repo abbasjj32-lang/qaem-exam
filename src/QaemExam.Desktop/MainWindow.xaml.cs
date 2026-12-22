@@ -1588,6 +1588,110 @@ public partial class MainWindow : Window
     }
 
 
+    private void FindReplace_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Window
+        {
+            Title = "جست‌وجو و جایگزینی در کل آزمون",
+            Owner = this,
+            Width = 480,
+            Height = 310,
+            MinWidth = 420,
+            MinHeight = 280,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.CanResize,
+            FlowDirection = FlowDirection.RightToLeft,
+            FontFamily = FontFamily
+        };
+
+        var root = new StackPanel { Margin = new Thickness(18) };
+        root.Children.Add(new TextBlock { Text = "عبارت مورد جست‌وجو", Margin = new Thickness(0, 0, 0, 5) });
+        var searchBox = new TextBox
+        {
+            Height = 34,
+            Margin = new Thickness(0, 0, 0, 12),
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Right
+        };
+        root.Children.Add(searchBox);
+        root.Children.Add(new TextBlock { Text = "جایگزین با", Margin = new Thickness(0, 0, 0, 5) });
+        var replacementBox = new TextBox
+        {
+            Height = 34,
+            Margin = new Thickness(0, 0, 0, 8),
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Right
+        };
+        root.Children.Add(replacementBox);
+        var matchCase = new CheckBox
+        {
+            Content = "تمایز حروف بزرگ و کوچک انگلیسی",
+            Margin = new Thickness(0, 2, 0, 8)
+        };
+        root.Children.Add(matchCase);
+        var resultText = new TextBlock
+        {
+            Text = "جست‌وجو در سربرگ، سؤال‌ها، جدول‌ها، گزینه‌ها و کلید پاسخ انجام می‌شود.",
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.FromRgb(90, 105, 120)),
+            Margin = new Thickness(0, 4, 0, 12)
+        };
+        root.Children.Add(resultText);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        var replaceButton = new Button
+        {
+            Content = "جایگزینی در کل آزمون",
+            MinWidth = 150,
+            IsDefault = true
+        };
+        var closeButton = new Button
+        {
+            Content = "بستن",
+            MinWidth = 80,
+            IsCancel = true
+        };
+        closeButton.Click += (_, _) => dialog.Close();
+        replaceButton.Click += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(searchBox.Text))
+            {
+                resultText.Text = "عبارت جست‌وجو را وارد کنید.";
+                searchBox.Focus();
+                return;
+            }
+
+            try
+            {
+                CommitQuestionEditor();
+                var count = ExamTextSearchService.ReplaceAll(
+                    _exam, searchBox.Text, replacementBox.Text, matchCase.IsChecked == true);
+
+                if (count > 0)
+                {
+                    LoadEditorFromModel();
+                    RefreshQuestionList(_selectedQuestion);
+                    UpdatePreview();
+                    StatusText.Text = $"{PersianDigits.ToPersian(count.ToString(CultureInfo.InvariantCulture))} مورد در کل آزمون جایگزین شد.";
+                    resultText.Text = $"{PersianDigits.ToPersian(count.ToString(CultureInfo.InvariantCulture))} مورد جایگزین شد. تغییرات در آزمون ثبت و ذخیره خودکار فعال شد.";
+                }
+                else
+                {
+                    resultText.Text = "موردی مطابق عبارت جست‌وجو پیدا نشد.";
+                }
+            }
+            catch (Exception exception)
+            {
+                resultText.Text = "جایگزینی انجام نشد: " + exception.Message;
+            }
+        };
+        actions.Children.Add(replaceButton);
+        actions.Children.Add(closeButton);
+        root.Children.Add(actions);
+        dialog.Content = root;
+        dialog.ShowDialog();
+    }
+
     private void Undo_Click(object sender, RoutedEventArgs e)
     {
         RestoreHistorySnapshot(_history.Undo(_exam), "آخرین تغییر بازگردانده شد.");
