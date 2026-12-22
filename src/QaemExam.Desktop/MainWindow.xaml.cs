@@ -21,6 +21,7 @@ namespace QaemExam.Desktop;
 public partial class MainWindow : Window
 {
     private readonly ExamDocumentBuilder _builder = new();
+    private readonly ExamDocxExporter _docxExporter = new();
     private readonly QexamFileStore _fileStore = new();
     private readonly ExamLibraryService _libraryService = new();
     private readonly DispatcherTimer _autosaveTimer = new();
@@ -843,6 +844,38 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show("ذخیره پرونده ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ExportDocx_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        ApplyLetterheadFields();
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "خروجی Word قابل ویرایش",
+            Filter = "سند Word (*.docx)|*.docx",
+            DefaultExt = ".docx",
+            AddExtension = true,
+            FileName = string.IsNullOrWhiteSpace(_exam.Letterhead.ExamTitle)
+                ? "آزمون.docx"
+                : _exam.Letterhead.ExamTitle + ".docx",
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            _docxExporter.Export(_exam, dialog.FileName, IncludeAnswerKeyCheck.IsChecked == true);
+            StatusText.Text = "سند Word قابل ویرایش با موفقیت صادر شد.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("ساخت فایل Word ناموفق بود:\n" + exception.Message,
+                "خروجی Word", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
