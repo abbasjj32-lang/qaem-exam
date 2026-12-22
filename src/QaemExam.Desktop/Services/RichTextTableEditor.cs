@@ -194,6 +194,7 @@ public static class RichTextTableEditor
             return false;
 
         context.Cell.TextAlignment = alignment;
+        ApplyAlignment(context.Cell.Blocks, alignment);
         return true;
     }
 
@@ -324,6 +325,34 @@ public static class RichTextTableEditor
             Margin = new Thickness(0)
         });
         return cell;
+    }
+
+    private static void ApplyAlignment(BlockCollection blocks, TextAlignment alignment)
+    {
+        foreach (var block in blocks)
+        {
+            switch (block)
+            {
+                case Paragraph paragraph:
+                    paragraph.TextAlignment = alignment;
+                    break;
+                case Section section:
+                    ApplyAlignment(section.Blocks, alignment);
+                    break;
+                case System.Windows.Documents.List list:
+                    foreach (var item in list.ListItems)
+                        ApplyAlignment(item.Blocks, alignment);
+                    break;
+                case Table nestedTable:
+                    foreach (var cell in nestedTable.RowGroups.SelectMany(group => group.Rows)
+                                 .SelectMany(row => row.Cells))
+                    {
+                        cell.TextAlignment = alignment;
+                        ApplyAlignment(cell.Blocks, alignment);
+                    }
+                    break;
+            }
+        }
     }
 
     private static void ClearCell(TableCell cell)
