@@ -37,8 +37,6 @@ jobs:
           if ($process.ExitCode -ne 0) {
             throw "QaemExam WPF startup smoke test failed with exit code $($process.ExitCode)."
           }
-      - name: Package portable archive
-        run: Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/QaemExam-win-x64.zip -Force
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build branded Windows installer
@@ -48,10 +46,9 @@ jobs:
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
           & $compiler "installer\QaemExam.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+          if (!(Test-Path "artifacts/QaemExam-Setup.exe")) { throw "Setup executable was not produced." }
       - uses: actions/upload-artifact@v4
         with:
-          name: QaemExam-Windows-build
-          path: |
-            artifacts/QaemExam-win-x64.zip
-            artifacts/QaemExam-Setup.exe
+          name: QaemExam-Setup
+          path: artifacts/QaemExam-Setup.exe
           retention-days: 30
