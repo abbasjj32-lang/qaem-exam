@@ -2,7 +2,7 @@
 #define MyAppVersion "0.2.0"
 #define MyAppPublisher "QaemSystem"
 #define MyAppExeName "QaemExam.exe"
-#define ProductKeyHash "5EB015653A5FE316FD3307E30ADFC9ECF35A112755B63DB312595658E6FCC599"
+#define ProductKeyHash "1A98678F27FF92DC2A5FF21002223183D0B1BC0DA27ED7542DBA5EF430758B72"
 
 [Setup]
 AppId={{8E4C126A-8E0C-4CB1-AB0C-4B7E7C8B22D2}
@@ -11,7 +11,7 @@ AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf64}\QaemSystem\QaemExam
 DefaultGroupName={#MyAppName}
-ArchitecturesAllowed=x64
+ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64
 MinVersion=10.0
 PrivilegesRequired=admin
