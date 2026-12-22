@@ -292,6 +292,10 @@ public partial class MainWindow : Window
         styledTable.RowGroups.Add(styledGroup);
         styledTableEditor.Document.Blocks.Clear();
         styledTableEditor.Document.Blocks.Add(styledTable);
+        var borderSidecar = TableCellBorderMetadataStore.Capture(styledTableEditor.Document);
+        if (string.IsNullOrWhiteSpace(borderSidecar))
+            throw new InvalidOperationException("Table border metadata sidecar was not generated.");
+
         using var tablePackage = new MemoryStream();
         new TextRange(styledTableEditor.Document.ContentStart, styledTableEditor.Document.ContentEnd)
             .Save(tablePackage, DataFormats.XamlPackage);
@@ -299,6 +303,7 @@ public partial class MainWindow : Window
         var restoredTableDocument = new FlowDocument();
         new TextRange(restoredTableDocument.ContentStart, restoredTableDocument.ContentEnd)
             .Load(tablePackage, DataFormats.XamlPackage);
+        TableCellBorderMetadataStore.Apply(restoredTableDocument, borderSidecar);
         var restoredCell = restoredTableDocument.Blocks.OfType<Table>().Single()
             .RowGroups.Single().Rows.Single().Cells.Single();
         if (!TableCellBorderMetadataStore.TryRead(restoredCell.Tag, out var restoredBorderMetadata) ||
@@ -713,6 +718,7 @@ public partial class MainWindow : Window
                     using var stream = new MemoryStream(bytes);
                     var range = new TextRange(QuestionEditor.Document.ContentStart, QuestionEditor.Document.ContentEnd);
                     range.Load(stream, DataFormats.XamlPackage);
+                    TableCellBorderMetadataStore.Apply(QuestionEditor.Document, question.RichContentTableMetadataJson);
                 }
                 catch (Exception ex) when (ex is FormatException or InvalidDataException or ArgumentException or XamlParseException)
                 {
@@ -898,10 +904,12 @@ public partial class MainWindow : Window
             using var stream = new MemoryStream();
             range.Save(stream, DataFormats.XamlPackage);
             _selectedQuestion.RichContentPackageBase64 = Convert.ToBase64String(stream.ToArray());
+            _selectedQuestion.RichContentTableMetadataJson = TableCellBorderMetadataStore.Capture(QuestionEditor.Document);
         }
         catch (InvalidOperationException)
         {
             _selectedQuestion.RichContentPackageBase64 = null;
+            _selectedQuestion.RichContentTableMetadataJson = null;
         }
 
         if (PersianDigits.TryParseMark(QuestionMarksBox.Text, out var marks))

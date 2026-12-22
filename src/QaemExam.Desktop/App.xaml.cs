@@ -136,6 +136,7 @@ public partial class App : System.Windows.Application
                 richGroup.Rows.Add(richRow);
                 richTable.RowGroups.Add(richGroup);
                 richDocument.Blocks.Add(richTable);
+                var richTableMetadataJson = TableCellBorderMetadataStore.Capture(richDocument);
                 using var richStream = new MemoryStream();
                 new TextRange(richDocument.ContentStart, richDocument.ContentEnd).Save(richStream, DataFormats.XamlPackage);
                 var richContentPackageBase64 = Convert.ToBase64String(richStream.ToArray());
@@ -166,6 +167,7 @@ public partial class App : System.Windows.Application
                                     Prompt = "گزینه صحیح را انتخاب کنید.",
                                     Marks = 2m,
                                     RichContentPackageBase64 = richContentPackageBase64,
+                                    RichContentTableMetadataJson = richTableMetadataJson,
                                     ImageOptions =
                                     [
                                         new QuestionImageOption { Label = "الف", ImageBase64 = imageBase64 },

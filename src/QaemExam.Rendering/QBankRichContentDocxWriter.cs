@@ -31,7 +31,8 @@ internal static class QBankRichContentDocxWriter
         string fallbackFont,
         double fallbackFontSizePt,
         ref uint drawingId,
-        ref uint pictureId)
+        ref uint pictureId,
+        string? tableBorderMetadataJson = null)
     {
         if (string.IsNullOrWhiteSpace(packageBase64))
             return false;
@@ -47,6 +48,7 @@ internal static class QBankRichContentDocxWriter
             };
             var range = new TextRange(flow.ContentStart, flow.ContentEnd);
             range.Load(stream, DataFormats.XamlPackage);
+            TableCellBorderMetadataStore.Apply(flow, tableBorderMetadataJson);
 
             var converted = ConvertBlocks(flow.Blocks, mainPart, fallbackFont, fallbackFontSizePt,
                 ref drawingId, ref pictureId, new ConversionBudget());

@@ -247,6 +247,7 @@ public sealed class ExamDocumentBuilder
                 };
                 var range = new TextRange(richDocument.ContentStart, richDocument.ContentEnd);
                 range.Load(stream, DataFormats.XamlPackage);
+                TableCellBorderMetadataStore.Apply(richDocument, question.RichContentTableMetadataJson);
 
                 var blocks = richDocument.Blocks.ToList();
                 foreach (var block in blocks)

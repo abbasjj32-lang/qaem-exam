@@ -73,6 +73,7 @@ public sealed class QuestionItem
     public List<string> Options { get; set; } = [];
     public List<QuestionImageOption> ImageOptions { get; set; } = [];
     public string? RichContentPackageBase64 { get; set; }
+    public string? RichContentTableMetadataJson { get; set; }
     public string? SourceQBankId { get; set; }
     public string? SourceQBankQuestionId { get; set; }
     public string? SourceQBankQuestionJson { get; set; }

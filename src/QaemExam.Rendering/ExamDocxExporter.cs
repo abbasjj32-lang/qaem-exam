@@ -68,7 +68,8 @@ public sealed class ExamDocxExporter
                     exam.Page.PersianFontFamily,
                     exam.Page.QuestionFontSizePt,
                     ref richDrawingId,
-                    ref richPictureId);
+                    ref richPictureId,
+                    question.RichContentTableMetadataJson);
                 if (!richContentLoaded)
                 {
                     bodyCell.Append(CreateParagraph(question.Prompt, exam.Page.PersianFontFamily,
