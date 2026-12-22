@@ -64,6 +64,7 @@ public enum QuestionKind { MultipleChoice, TrueFalse, Matching, FillInTheBlank, 
 
 public sealed class QuestionItem
 {
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public int Number { get; set; }
     public QuestionKind Kind { get; set; }
     public string Prompt { get; set; } = "";
@@ -86,6 +87,7 @@ public sealed class QuestionImageOption
 
 public sealed class AnswerKeyEntry
 {
+    public string? QuestionId { get; set; }
     public int QuestionNumber { get; set; }
     public string Answer { get; set; } = "";
     public decimal Marks { get; set; }

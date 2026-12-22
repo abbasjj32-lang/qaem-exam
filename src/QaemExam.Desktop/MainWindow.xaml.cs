@@ -116,6 +116,8 @@ public partial class MainWindow : Window
 
             _autosaveTimer.Stop();
             _exam = await _fileStore.LoadAsync(latestPath);
+            ExamNumbering.Renumber(_exam);
+            _history.Reset(_exam);
             _selectedSection = _exam.Sections.FirstOrDefault();
             _selectedQuestion = null;
             _currentFilePath = null;
@@ -415,7 +417,7 @@ public partial class MainWindow : Window
             QuestionMarksBox.Text = PersianDigits.FormatMark(question.Marks);
             QuestionPartsBox.Text = string.Join(Environment.NewLine, question.Parts);
             QuestionOptionsBox.Text = string.Join(Environment.NewLine, question.Options);
-            AnswerTextBox.Text = _exam.AnswerKey.FirstOrDefault(answer => answer.QuestionNumber == question.Number)?.Answer ?? string.Empty;
+            AnswerTextBox.Text = FindAnswerEntry(question)?.Answer ?? string.Empty;
             QuestionKindBox.SelectedIndex = FindQuestionKindIndex(question.Kind);
             EnsureImageOptionSlots(question);
             UpdateImageOptionPreviews(question);
@@ -598,7 +600,7 @@ public partial class MainWindow : Window
         if (PersianDigits.TryParseMark(QuestionMarksBox.Text, out var marks))
         {
             _selectedQuestion.Marks = marks;
-            var answer = _exam.AnswerKey.FirstOrDefault(item => item.QuestionNumber == _selectedQuestion.Number);
+            var answer = FindAnswerEntry(_selectedQuestion);
             if (answer is not null)
                 answer.Marks = marks;
         }
@@ -613,18 +615,32 @@ public partial class MainWindow : Window
             .ToList();
     }
 
+    private AnswerKeyEntry? FindAnswerEntry(QuestionItem question)
+    {
+        return _exam.AnswerKey.FirstOrDefault(answer =>
+                   string.Equals(answer.QuestionId, question.Id, StringComparison.Ordinal))
+            ?? _exam.AnswerKey.FirstOrDefault(answer =>
+                   string.IsNullOrWhiteSpace(answer.QuestionId) && answer.QuestionNumber == question.Number);
+    }
+
     private AnswerKeyEntry GetOrCreateAnswerEntry(QuestionItem question)
     {
-        var entry = _exam.AnswerKey.FirstOrDefault(answer => answer.QuestionNumber == question.Number);
+        var entry = FindAnswerEntry(question);
         if (entry is null)
         {
             entry = new AnswerKeyEntry
             {
+                QuestionId = question.Id,
                 QuestionNumber = question.Number,
                 Answer = string.Empty,
                 Marks = question.Marks
             };
             _exam.AnswerKey.Add(entry);
+        }
+        else
+        {
+            entry.QuestionId = question.Id;
+            entry.QuestionNumber = question.Number;
         }
         return entry;
     }
@@ -1267,6 +1283,7 @@ public partial class MainWindow : Window
             section.Questions.Add(question);
             _exam.AnswerKey.Add(new AnswerKeyEntry
             {
+                QuestionId = question.Id,
                 QuestionNumber = nextNumber,
                 Answer = record.Answer,
                 Marks = 0m
@@ -1300,7 +1317,7 @@ public partial class MainWindow : Window
             Marks = 0m
         };
         section.Questions.Add(question);
-        _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionNumber = nextNumber, Answer = "", Marks = 0m });
+        _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionId = question.Id, QuestionNumber = nextNumber, Answer = "", Marks = 0m });
         ExamNumbering.Renumber(_exam);
         RefreshQuestionList(question);
         _showAnswerKey = false;
@@ -1315,8 +1332,11 @@ public partial class MainWindow : Window
 
         var section = GetCurrentSection();
         var number = _selectedQuestion.Number;
+        var questionId = _selectedQuestion.Id;
         section.Questions.Remove(_selectedQuestion);
-        _exam.AnswerKey.RemoveAll(answer => answer.QuestionNumber == number);
+        _exam.AnswerKey.RemoveAll(answer =>
+            string.Equals(answer.QuestionId, questionId, StringComparison.Ordinal) ||
+            (string.IsNullOrWhiteSpace(answer.QuestionId) && answer.QuestionNumber == number));
         _selectedQuestion = null;
         ExamNumbering.Renumber(_exam);
         RefreshQuestionList();
@@ -1404,6 +1424,11 @@ public partial class MainWindow : Window
         if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control)
             return;
 
+        // Let the focused WPF text editor undo/redo its own current typing operation first.
+        if (Keyboard.FocusedElement is TextBoxBase textEditor &&
+            ((e.Key == Key.Z && textEditor.CanUndo) || (e.Key == Key.Y && textEditor.CanRedo)))
+            return;
+
         if (e.Key == Key.Z)
         {
             Undo_Click(this, new RoutedEventArgs());
@@ -1424,7 +1449,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var selectedNumber = _selectedQuestion?.Number;
+        var selectedQuestionId = _selectedQuestion?.Id;
         _autosaveTimer.Stop();
         _restoringHistory = true;
         try
@@ -1432,10 +1457,10 @@ public partial class MainWindow : Window
             _exam = restored;
             ExamNumbering.Renumber(_exam);
             _selectedSection = _exam.Sections.FirstOrDefault();
-            _selectedQuestion = selectedNumber.HasValue
-                ? _exam.Sections.SelectMany(section => section.Questions)
-                    .FirstOrDefault(question => question.Number == selectedNumber.Value)
-                : null;
+            _selectedQuestion = string.IsNullOrWhiteSpace(selectedQuestionId)
+                ? null
+                : _exam.Sections.SelectMany(section => section.Questions)
+                    .FirstOrDefault(question => string.Equals(question.Id, selectedQuestionId, StringComparison.Ordinal));
             if (_selectedQuestion is not null)
                 _selectedSection = _exam.Sections.First(section => section.Questions.Contains(_selectedQuestion));
 
@@ -1545,7 +1570,7 @@ public partial class MainWindow : Window
             return;
         }
         _selectedQuestion.Marks = mark;
-        var answer = _exam.AnswerKey.FirstOrDefault(item => item.QuestionNumber == _selectedQuestion.Number);
+        var answer = FindAnswerEntry(_selectedQuestion);
         if (answer is not null)
             answer.Marks = mark;
         UpdatePreview();

@@ -62,6 +62,8 @@ public sealed class ExamVersionHistoryStore
             Directory.CreateDirectory(examDirectory);
             var versions = await ReadIndexAsync(examDirectory, cancellationToken);
             var latest = versions.OrderByDescending(item => item.CreatedUtc).FirstOrDefault();
+            if (latest is not null && now <= latest.CreatedUtc)
+                now = latest.CreatedUtc.AddTicks(1);
 
             // Do not create duplicates when repeated autosave/manual-save operations have no content change.
             if (latest?.ContentHash == contentHash)
@@ -159,6 +161,12 @@ public sealed class ExamVersionHistoryStore
             var exam = await _fileStore.LoadAsync(path, cancellationToken);
             if (!string.Equals(exam.Id, examId, StringComparison.Ordinal))
                 throw new InvalidDataException("شناسه آزمون در نسخه ذخیره‌شده با شناسه پوشه تاریخچه یکسان نیست.");
+
+            var serialized = JsonSerializer.SerializeToUtf8Bytes(exam, JsonOptions);
+            var actualHash = Convert.ToHexString(SHA256.HashData(serialized)).ToLowerInvariant();
+            if (!string.Equals(actualHash, version.ContentHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("محتوای نسخه بازیابی‌شده با اثر انگشت ثبت‌شده مطابقت ندارد.");
+
             return exam;
         }
         finally
