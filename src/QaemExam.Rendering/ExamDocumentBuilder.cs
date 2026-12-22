@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Markup;
 using QaemExam.Domain.Models;
 using QaemExam.Domain.Services;
@@ -178,13 +179,18 @@ public sealed class ExamDocumentBuilder
 
     private static void AddQuestionContent(TableCell cell, QuestionItem question, double fontSizePt)
     {
+        var richContentLoaded = false;
         if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
         {
             try
             {
                 var bytes = Convert.FromBase64String(question.RichContentPackageBase64);
                 using var stream = new MemoryStream(bytes);
-                var richDocument = new FlowDocument { FlowDirection = FlowDirection.RightToLeft, Language = XmlLanguage.GetLanguage("fa-IR") };
+                var richDocument = new FlowDocument
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    Language = XmlLanguage.GetLanguage("fa-IR")
+                };
                 var range = new TextRange(richDocument.ContentStart, richDocument.ContentEnd);
                 range.Load(stream, DataFormats.XamlPackage);
 
@@ -196,22 +202,25 @@ public sealed class ExamDocumentBuilder
                     cell.Blocks.Add(block);
                 }
 
-                if (blocks.Count > 0)
-                    return;
+                richContentLoaded = blocks.Any(block => block is not Paragraph paragraph ||
+                    !string.IsNullOrWhiteSpace(new TextRange(paragraph.ContentStart, paragraph.ContentEnd).Text));
             }
-            catch (Exception ex) when (ex is FormatException or InvalidDataException or ArgumentException or System.Windows.Markup.XamlParseException)
+            catch (Exception exception) when (exception is FormatException or InvalidDataException or ArgumentException or System.Windows.Markup.XamlParseException)
             {
                 // A damaged or incompatible rich-text package falls back to the plain prompt.
             }
         }
 
-        cell.Blocks.Add(new Paragraph(new Run(question.Prompt ?? string.Empty))
+        if (!richContentLoaded)
         {
-            FlowDirection = FlowDirection.RightToLeft,
-            TextAlignment = TextAlignment.Right,
-            FontSize = fontSizePt * 96d / 72d,
-            Margin = new Thickness(1, 2, 1, 2)
-        });
+            cell.Blocks.Add(new Paragraph(new Run(question.Prompt ?? string.Empty))
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right,
+                FontSize = fontSizePt * 96d / 72d,
+                Margin = new Thickness(1, 2, 1, 2)
+            });
+        }
 
         foreach (var part in question.Parts)
         {
@@ -232,6 +241,87 @@ public sealed class ExamDocumentBuilder
                 Margin = new Thickness(1, 2, 1, 2)
             });
         }
+
+        AddImageOptions(cell, question.ImageOptions);
+    }
+
+    private static void AddImageOptions(TableCell parent, IReadOnlyList<QuestionImageOption>? options)
+    {
+        if (options is null || options.All(option => string.IsNullOrWhiteSpace(option.ImageBase64)))
+            return;
+
+        var table = CreateTable([80, 80]);
+        for (var startIndex = 0; startIndex < 4; startIndex += 2)
+        {
+            var row = new TableRow();
+            for (var column = 0; column < 2; column++)
+            {
+                var index = startIndex + column;
+                var option = index < options.Count
+                    ? options[index]
+                    : new QuestionImageOption { Label = index switch { 0 => "الف", 1 => "ب", 2 => "ج", _ => "د" } };
+
+                var optionCell = new TableCell
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Center,
+                    BorderBrush = Border,
+                    BorderThickness = new Thickness(0.5),
+                    Padding = new Thickness(3),
+                    Background = Brushes.White
+                };
+
+                if (!string.IsNullOrWhiteSpace(option.ImageBase64))
+                {
+                    try
+                    {
+                        var imageBytes = Convert.FromBase64String(option.ImageBase64);
+                        using var imageStream = new MemoryStream(imageBytes);
+                        var bitmap = new BitmapImage();
+                        bitmap.BeginInit();
+                        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                        bitmap.StreamSource = imageStream;
+                        bitmap.EndInit();
+                        bitmap.Freeze();
+
+                        var image = new Image
+                        {
+                            Source = bitmap,
+                            MaxWidth = 250,
+                            MaxHeight = 115,
+                            Stretch = Stretch.Uniform,
+                            HorizontalAlignment = HorizontalAlignment.Center
+                        };
+                        optionCell.Blocks.Add(new BlockUIContainer(image)
+                        {
+                            TextAlignment = TextAlignment.Center,
+                            Margin = new Thickness(1, 2, 1, 2)
+                        });
+                    }
+                    catch (Exception exception) when (exception is FormatException or InvalidDataException or ArgumentException or NotSupportedException)
+                    {
+                        optionCell.Blocks.Add(new Paragraph(new Run("تصویر قابل نمایش نیست"))
+                        {
+                            FlowDirection = FlowDirection.RightToLeft,
+                            TextAlignment = TextAlignment.Center,
+                            Foreground = Brushes.DarkRed
+                        });
+                    }
+                }
+
+                optionCell.Blocks.Add(new Paragraph(new Run($"گزینه {option.Label}"))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Center,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(1, 1, 1, 2)
+                });
+                row.Cells.Add(optionCell);
+            }
+            table.RowGroups[0].Rows.Add(row);
+        }
+
+        parent.Blocks.Add(table);
     }
 
     private static FlowDocument CreateDocument(ExamDocument exam) => new()
