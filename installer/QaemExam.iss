@@ -2,7 +2,7 @@
 #define MyAppVersion "0.2.0"
 #define MyAppPublisher "QaemSystem"
 #define MyAppExeName "QaemExam.exe"
-#define ProductKeyHash "1A98678F27FF92DC2A5FF21002223183D0B1BC0DA27ED7542DBA5EF430758B72"
+#define ProductKeyHash "921E0EEAF35F9C088346622AC9D60C5AB777C2BF4A81E033F8136391CD9D1F55"
 
 [Setup]
 AppId={{8E4C126A-8E0C-4CB1-AB0C-4B7E7C8B22D2}
@@ -72,10 +72,8 @@ begin
       '۸', '٨': Result := Result + '8';
       '۹', '٩': Result := Result + '9';
     else
-      if ((C >= '0') and (C <= '9')) or
-         ((C >= 'A') and (C <= 'Z')) or
-         ((C >= 'a') and (C <= 'z')) then
-        Result := UpperCase(Result + C);
+      if (C >= '0') and (C <= '9') then
+        Result := Result + C;
     end;
   end;
 end;
