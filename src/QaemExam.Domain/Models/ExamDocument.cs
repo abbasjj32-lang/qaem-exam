@@ -70,7 +70,14 @@ public sealed class QuestionItem
     public decimal Marks { get; set; }
     public List<string> Parts { get; set; } = [];
     public List<string> Options { get; set; } = [];
+    public List<QuestionImageOption> ImageOptions { get; set; } = [];
     public string? RichContentPackageBase64 { get; set; }
+}
+
+public sealed class QuestionImageOption
+{
+    public string Label { get; set; } = "";
+    public string? ImageBase64 { get; set; }
 }
 
 public sealed class AnswerKeyEntry
