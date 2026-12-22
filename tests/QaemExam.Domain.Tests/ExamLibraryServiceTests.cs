@@ -7,6 +7,53 @@ namespace QaemExam.Domain.Tests;
 public sealed class ExamLibraryServiceTests
 {
     [Fact]
+    public async Task SearchQuestions_ImportsLegacyJsonIndexIntoSqliteOnce()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"qaem-library-migration-{Guid.NewGuid():N}");
+        try
+        {
+            var legacyDirectory = Path.Combine(root, "علوم", "پایه نهم");
+            Directory.CreateDirectory(legacyDirectory);
+            var legacyRecords = new[]
+            {
+                new QuestionBankRecord
+                {
+                    ExamId = "legacy-exam",
+                    ExamTitle = "آزمون علوم",
+                    Subject = "علوم",
+                    Grade = "پایه نهم",
+                    SectionTitle = "فیزیک",
+                    QuestionNumber = 3,
+                    Kind = QuestionKind.ShortAnswer,
+                    Prompt = "چرا اجسام سقوط می‌کنند؟",
+                    Answer = "به دلیل گرانش",
+                    Marks = 1.5m,
+                    Parts = ["الف"],
+                    Options = ["گزینه یک"],
+                    ImageOptions = [new QuestionImageOption { Label = "الف", ImageBase64 = "AA==" }]
+                }
+            };
+            var jsonPath = Path.Combine(legacyDirectory, "question-bank.json");
+            await File.WriteAllTextAsync(jsonPath, System.Text.Json.JsonSerializer.Serialize(legacyRecords));
+
+            var service = new ExamLibraryService(root);
+            var firstSearch = await service.SearchQuestionsAsync("علوم", "پایه نهم", "سقوط");
+            var secondSearch = await service.SearchQuestionsAsync("علوم", "پایه نهم", "گرانش");
+
+            Assert.True(File.Exists(service.DatabasePath));
+            Assert.Single(firstSearch);
+            Assert.Single(secondSearch);
+            Assert.Equal("به دلیل گرانش", secondSearch[0].Answer);
+            Assert.Equal("AA==", secondSearch[0].ImageOptions[0].ImageBase64);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task SaveAutosave_CreatesExamFileAndSearchableQuestionBank()
     {
         var root = Path.Combine(Path.GetTempPath(), $"qaem-library-{Guid.NewGuid():N}");
@@ -57,7 +104,7 @@ public sealed class ExamLibraryServiceTests
             var results = await service.SearchQuestionsAsync("ریاضی", "پایه دهم", "دامنه تابع");
 
             Assert.True(File.Exists(savedPath));
-            Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(savedPath)!, "question-bank.json")));
+            Assert.True(File.Exists(service.DatabasePath));
             Assert.Single(results);
             Assert.Equal(exam.Id, results[0].ExamId);
             Assert.Equal("دامنه تابع را تعیین کنید.", results[0].Prompt);
