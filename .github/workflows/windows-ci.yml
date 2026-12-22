@@ -37,6 +37,14 @@ jobs:
           if ($process.ExitCode -ne 0) {
             throw "QaemExam WPF startup smoke test failed with exit code $($process.ExitCode)."
           }
+      - name: Smoke test editable DOCX export and embedded images
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "artifacts/win-x64/QaemExam.exe"
+          $process = Start-Process -FilePath $exe -ArgumentList "--docx-smoke-test" -PassThru -Wait -WindowStyle Hidden
+          if ($process.ExitCode -ne 0) {
+            throw "Editable DOCX export smoke test failed with exit code $($process.ExitCode)."
+          }
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build branded Windows installer
