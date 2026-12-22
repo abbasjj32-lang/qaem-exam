@@ -187,6 +187,65 @@ public static class RichTextTableEditor
         return true;
     }
 
+    public static bool MergeWithNextCell(RichTextBox editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context) || !IsSimpleGrid(context.Table))
+            return false;
+        if (context.ColumnIndex >= context.Row.Cells.Count - 1)
+            return false;
+
+        var nextCell = context.Row.Cells[context.ColumnIndex + 1];
+        if (nextCell.RowSpan != 1 || nextCell.ColumnSpan != 1)
+            return false;
+
+        if (context.Cell.Blocks.Count == 1 &&
+            context.Cell.Blocks.FirstBlock is Paragraph paragraph &&
+            string.IsNullOrWhiteSpace(new TextRange(paragraph.ContentStart, paragraph.ContentEnd).Text))
+            context.Cell.Blocks.Clear();
+
+        foreach (var block in nextCell.Blocks.ToList())
+        {
+            nextCell.Blocks.Remove(block);
+            context.Cell.Blocks.Add(block);
+        }
+
+        context.Cell.ColumnSpan = 2;
+        context.Row.Cells.RemoveAt(context.ColumnIndex + 1);
+        editor.CaretPosition = context.Cell.ContentStart;
+        return true;
+    }
+
+    public static bool SplitCell(RichTextBox editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+
+        var span = context.Cell.ColumnSpan;
+        if (span <= 1 || context.Cell.RowSpan != 1)
+            return false;
+
+        var rows = context.Table.RowGroups.SelectMany(group => group.Rows).ToList();
+        if (rows.Any(row => row.Cells.Any(cell => cell.RowSpan != 1)) ||
+            context.Row.Cells.Cast<TableCell>().Sum(cell => cell.ColumnSpan) != context.Table.Columns.Count)
+            return false;
+
+        var insertAt = context.Row.Cells.IndexOf(context.Cell) + 1;
+        var styleTemplate = context.Cell;
+        context.Cell.ColumnSpan = 1;
+
+        for (var index = 1; index < span; index++)
+        {
+            var newCell = CreateCell(styleTemplate);
+            newCell.TextAlignment = styleTemplate.TextAlignment;
+            context.Row.Cells.Insert(insertAt++, newCell);
+        }
+
+        editor.CaretPosition = context.Cell.ContentStart;
+        return true;
+    }
+
     public static bool SetSelectedCellAlignment(RichTextBox editor, TextAlignment alignment)
     {
         ArgumentNullException.ThrowIfNull(editor);
@@ -316,7 +375,8 @@ public static class RichTextTableEditor
             BorderBrush = template?.BorderBrush ?? DefaultBorder,
             BorderThickness = template?.BorderThickness ?? new Thickness(0.6),
             Padding = template?.Padding ?? new Thickness(5),
-            Background = template?.Background ?? Brushes.White
+            Background = template?.Background ?? Brushes.White,
+            TextAlignment = template?.TextAlignment ?? TextAlignment.Right
         };
         cell.Blocks.Add(new Paragraph(new Run(string.Empty))
         {
