@@ -506,8 +506,7 @@ public static class RichTextTableEditor
             Padding = template?.Padding ?? new Thickness(5),
             Background = template?.Background ?? Brushes.White,
             Tag = template?.Tag,
-            TextAlignment = template?.TextAlignment ?? TextAlignment.Right,
-            KeepTogether = true
+            TextAlignment = template?.TextAlignment ?? TextAlignment.Right
         };
         cell.Blocks.Add(new Paragraph(new Run(string.Empty))
         {
@@ -555,16 +554,11 @@ public static class RichTextTableEditor
         for (var index = 0; index < cells.Count; index++)
         {
             var cell = cells[index];
-            var isLastCell = index == cells.Count - 1;
-            cell.KeepTogether = true;
-            cell.KeepWithNext = !isLastCell;
-
             var paragraphs = EnumerateParagraphs(cell.Blocks).ToList();
             for (var paragraphIndex = 0; paragraphIndex < paragraphs.Count; paragraphIndex++)
             {
                 paragraphs[paragraphIndex].KeepTogether = true;
-                paragraphs[paragraphIndex].KeepWithNext =
-                    paragraphIndex < paragraphs.Count - 1 || !isLastCell;
+                paragraphs[paragraphIndex].KeepWithNext = paragraphIndex < paragraphs.Count - 1;
             }
         }
     }
