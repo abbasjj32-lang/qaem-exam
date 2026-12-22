@@ -189,6 +189,7 @@ public sealed class ExamLibraryService
                 DataSource = DatabasePath,
                 Mode = SqliteOpenMode.ReadWriteCreate,
                 Cache = SqliteCacheMode.Shared,
+                Pooling = false,
                 DefaultTimeout = 30
             }.ToString());
             await connection.OpenAsync(cancellationToken);
