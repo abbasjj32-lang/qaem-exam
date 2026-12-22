@@ -10,7 +10,7 @@ public static class ActivationService
     private const string RegistryPath = @"SOFTWARE\QaemSystem\QaemExam";
     // SHA-256 of the initial master key after removing separators.
     // The raw product key is intentionally not stored in the repository.
-    private const string InitialKeyHash = "1A98678F27FF92DC2A5FF21002223183D0B1BC0DA27ED7542DBA5EF430758B72";
+    private const string InitialKeyHash = "921E0EEAF35F9C088346622AC9D60C5AB777C2BF4A81E033F8136391CD9D1F55";
 
     public static bool IsActivated()
     {
