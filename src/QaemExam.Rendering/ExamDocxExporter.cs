@@ -38,6 +38,8 @@ public sealed class ExamDocxExporter
 
         var questionsTable = CreateTable([700, 8700, 900]);
         AddTableRow(questionsTable, ["ردیف", "سؤالات", "بارم"], exam.Page.PersianFontFamily, true, true);
+        uint richDrawingId = 1000;
+        uint richPictureId = 1000;
         foreach (var section in exam.Sections)
         {
             var sectionRow = new W.TableRow();
@@ -59,8 +61,19 @@ public sealed class ExamDocxExporter
                     Width = "8700",
                     Type = W.TableWidthUnitValues.Dxa
                 }));
-                bodyCell.Append(CreateParagraph(question.Prompt, exam.Page.PersianFontFamily,
-                    exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
+                var richContentLoaded = QBankRichContentDocxWriter.TryAppend(
+                    bodyCell,
+                    mainPart,
+                    question.RichContentPackageBase64,
+                    exam.Page.PersianFontFamily,
+                    exam.Page.QuestionFontSizePt,
+                    ref richDrawingId,
+                    ref richPictureId);
+                if (!richContentLoaded)
+                {
+                    bodyCell.Append(CreateParagraph(question.Prompt, exam.Page.PersianFontFamily,
+                        exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
+                }
 
                 foreach (var part in question.Parts)
                     bodyCell.Append(CreateParagraph(part, exam.Page.PersianFontFamily,
