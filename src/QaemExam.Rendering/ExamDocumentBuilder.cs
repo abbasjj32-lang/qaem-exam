@@ -109,7 +109,7 @@ public sealed class ExamDocumentBuilder
         var totalLabel = CreateCell("جمع نمرات", TextAlignment.Center, Grey, true);
         totalLabel.ColumnSpan = 2;
         totalRow.Cells.Add(totalLabel);
-        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(exam.TotalMarks), TextAlignment.Center, Grey, true));
+        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam)), TextAlignment.Center, Grey, true));
         questionsTable.RowGroups[0].Rows.Add(totalRow);
         document.Blocks.Add(questionsTable);
 
