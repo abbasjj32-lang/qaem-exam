@@ -119,7 +119,12 @@ public partial class App : System.Windows.Application
                     Background = new SolidColorBrush(Color.FromRgb(232, 242, 252)),
                     BorderBrush = Brushes.SlateGray,
                     BorderThickness = new Thickness(0, 0.8, 0, 0.8),
-                    Padding = new Thickness(8)
+                    Padding = new Thickness(8),
+                    Tag = TableCellBorderMetadataStore.Write(new TableCellBorderMetadata(
+                        new TableCellBorderEdge("double", "C43D3D", 1.2),
+                        new TableCellBorderEdge("triple", "2F6FAD", 2),
+                        new TableCellBorderEdge("single", "222222", 0.8),
+                        new TableCellBorderEdge("none", "9BAAB9", 0)))
                 };
                 richCell.Blocks.Add(new Paragraph(new Run("سلول قالب‌بندی‌شده"))
                 {
@@ -191,8 +196,13 @@ public partial class App : System.Windows.Application
                 if (!documentXml.Contains("w:shd", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:fill=\"E8F2FC\"", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:tcBorders", StringComparison.Ordinal) ||
-                    !documentXml.Contains("w:tcMar", StringComparison.Ordinal))
-                    throw new InvalidDataException("DOCX does not preserve rich table cell shading, borders and padding.");
+                    !documentXml.Contains("w:tcMar", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:val=\"double\"", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:val=\"triple\"", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:color=\"C43D3D\"", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:color=\"2F6FAD\"", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:val=\"nil\"", StringComparison.Ordinal))
+                    throw new InvalidDataException("DOCX does not preserve per-edge border styles/colors, shading and padding.");
                 if (!documentXml.Contains("w:gridSpan", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:val=\"2\"", StringComparison.Ordinal))
                     throw new InvalidDataException("DOCX does not preserve a horizontally merged table cell.");
