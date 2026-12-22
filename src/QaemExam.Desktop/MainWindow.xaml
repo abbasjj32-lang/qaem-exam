@@ -126,6 +126,12 @@
                     <Button Content="چپ" Click="AlignLeft_Click"/>
                     <Separator/>
                     <Button Content="تصویر" Click="InsertImage_Click"/>
+                    <Separator/>
+                    <Button Content="جدول ۲×۲" Click="InsertTable_Click" ToolTip="درج جدول دو ردیف و دو ستون در محل نشانگر"/>
+                    <Button Content="ردیف +" Click="AddTableRow_Click" ToolTip="افزودن ردیف بعد از ردیف جاری"/>
+                    <Button Content="ردیف −" Click="DeleteTableRow_Click" ToolTip="حذف ردیف جاری"/>
+                    <Button Content="ستون +" Click="AddTableColumn_Click" ToolTip="افزودن ستون به جدول"/>
+                    <Button Content="ستون −" Click="DeleteTableColumn_Click" ToolTip="حذف ستون محل نشانگر"/>
                     <ComboBox x:Name="MathSymbolBox" Width="142" ToolTip="درج نماد ریاضی" SelectionChanged="MathSymbol_Changed">
                         <ComboBoxItem Content="نماد ریاضی..." Tag=""/>
                         <ComboBoxItem Content="π" Tag="π"/><ComboBoxItem Content="θ" Tag="θ"/>
