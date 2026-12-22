@@ -32,7 +32,8 @@ internal static class QBankRichContentDocxWriter
         double fallbackFontSizePt,
         ref uint drawingId,
         ref uint pictureId,
-        string? tableBorderMetadataJson = null)
+        string? tableBorderMetadataJson = null,
+        Action<Exception>? onFallback = null)
     {
         if (string.IsNullOrWhiteSpace(packageBase64))
             return false;
@@ -64,6 +65,8 @@ internal static class QBankRichContentDocxWriter
                                            IOException or NotSupportedException)
         {
             // A damaged/unsupported rich package falls back to the question's plain prompt.
+            // Callers may record a precise diagnostic rather than silently losing rich content.
+            onFallback?.Invoke(exception);
             return false;
         }
     }
