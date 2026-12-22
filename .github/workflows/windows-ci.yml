@@ -52,26 +52,35 @@ jobs:
         env:
           QAEM_TEST_SERIAL: 7284916035821746
         run: |
-          $setup = Resolve-Path "artifacts/QaemExam-Setup.exe"
-          $invalidArguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SERIAL=0000000000000000")
-          $invalidInstall = Start-Process -FilePath $setup -ArgumentList $invalidArguments -PassThru -Wait
+          $setup = (Resolve-Path "artifacts/QaemExam-Setup.exe").Path
+          $invalidDir = Join-Path $env:RUNNER_TEMP "QaemExam-InvalidSerial"
+          $invalidArguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=$invalidDir", "/SERIAL=0000000000000000")
+          $invalidInstall = Start-Process -FilePath $setup -ArgumentList $invalidArguments -PassThru -Wait -WindowStyle Hidden
           if ($invalidInstall.ExitCode -eq 0) { throw "Silent installation unexpectedly accepted an invalid product key." }
 
-          $arguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SERIAL=$env:QAEM_TEST_SERIAL")
-          $install = Start-Process -FilePath $setup -ArgumentList $arguments -PassThru -Wait
+          $installDir = Join-Path $env:RUNNER_TEMP "QaemExam-ActivationTest"
+          $arguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=$installDir", "/SERIAL=$env:QAEM_TEST_SERIAL")
+          $install = Start-Process -FilePath $setup -ArgumentList $arguments -PassThru -Wait -WindowStyle Hidden
           if ($install.ExitCode -ne 0) { throw "Silent installation failed with exit code $($install.ExitCode)." }
 
-          $installedExe = Join-Path $env:ProgramFiles "QaemSystem\QaemExam\QaemExam.exe"
+          $installedExe = Join-Path $installDir "QaemExam.exe"
           if (!(Test-Path $installedExe)) { throw "Installed executable was not found: $installedExe" }
           $activation = Start-Process -FilePath $installedExe -ArgumentList "--activation-test" -PassThru -Wait -WindowStyle Hidden
           if ($activation.ExitCode -ne 0) { throw "Installed activation validation failed with exit code $($activation.ExitCode)." }
 
           $badCopyDir = Join-Path $env:RUNNER_TEMP "QaemExam-Copied"
           New-Item -ItemType Directory -Force -Path $badCopyDir | Out-Null
+          Copy-Item -Path (Join-Path $installDir "*") -Destination $badCopyDir -Recurse -Force
           $badCopyExe = Join-Path $badCopyDir "QaemExam.exe"
-          Copy-Item $installedExe $badCopyExe -Force
           $copied = Start-Process -FilePath $badCopyExe -ArgumentList "--activation-test" -PassThru -Wait -WindowStyle Hidden
           if ($copied.ExitCode -eq 0) { throw "Activation unexpectedly succeeded outside the registered install directory." }
+
+          $uninstaller = Join-Path $installDir "unins000.exe"
+          if (Test-Path $uninstaller) {
+            $remove = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -PassThru -Wait -WindowStyle Hidden
+            if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed." }
+          }
+          if (Test-Path "HKLM:\SOFTWARE\QaemSystem\QaemExam") { throw "Uninstall did not remove the activation registry key." }
       - uses: actions/upload-artifact@v4
         with:
           name: QaemExam-Setup
