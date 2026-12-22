@@ -96,9 +96,59 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("A new installation should open a blank exam, not a city-specific sample.");
 
         VerifyRichTableEditorOperations();
+        VerifyRichTextImageEditorOperations();
     }
 
-    private static void VerifyRichTableEditorOperations()
+    private static void VerifyRichTextImageEditorOperations()
+    {
+        var editor = new RichTextBox { FlowDirection = FlowDirection.RightToLeft, Width = 480 };
+        var paragraph = new Paragraph { FlowDirection = FlowDirection.RightToLeft };
+        var source = MinistryLogoImage.Get();
+        var image = new System.Windows.Controls.Image
+        {
+            Source = source,
+            Width = 120,
+            Height = 120 * source.Height / source.Width,
+            Stretch = Stretch.Uniform
+        };
+        var container = new InlineUIContainer(image);
+        paragraph.Inlines.Add(container);
+        editor.Document.Blocks.Clear();
+        editor.Document.Blocks.Add(paragraph);
+        editor.CaretPosition = container.ElementStart;
+
+        if (!RichTextImageEditor.TryFindSelectedImage(editor, out var selected, out var selectedParagraph) ||
+            !ReferenceEquals(selected, image) || !ReferenceEquals(selectedParagraph, paragraph))
+            throw new InvalidOperationException("The selected inline image could not be located.");
+
+        var initialRatio = image.Width / image.Height;
+        if (!RichTextImageEditor.ResizeSelectedImage(editor, 1.2) ||
+            Math.Abs(image.Width - 144) > 0.1 ||
+            Math.Abs(image.Width / image.Height - initialRatio) > 0.001)
+            throw new InvalidOperationException("Image resizing did not preserve the aspect ratio.");
+
+        if (!RichTextImageEditor.SetSelectedImageAlignment(editor, TextAlignment.Center) ||
+            paragraph.TextAlignment != TextAlignment.Center)
+            throw new InvalidOperationException("Image paragraph alignment could not be changed.");
+
+        if (!RichTextImageEditor.FitSelectedImageToEditorWidth(editor) ||
+            image.Width > 440 || image.Width < 64 ||
+            Math.Abs(image.Width / image.Height - initialRatio) > 0.001)
+            throw new InvalidOperationException("Image fit-to-width did not respect the editor width or aspect ratio.");
+
+        using var package = new MemoryStream();
+        new TextRange(editor.Document.ContentStart, editor.Document.ContentEnd).Save(package, DataFormats.XamlPackage);
+        package.Position = 0;
+        var restored = new FlowDocument();
+        new TextRange(restored.ContentStart, restored.ContentEnd).Load(package, DataFormats.XamlPackage);
+        var restoredParagraph = restored.Blocks.OfType<Paragraph>().Single();
+        var restoredImage = restoredParagraph.Inlines.OfType<InlineUIContainer>().Single().Child as System.Windows.Controls.Image;
+        if (restoredImage is null || Math.Abs(restoredImage.Width - image.Width) > 0.1 ||
+            restoredParagraph.TextAlignment != TextAlignment.Center)
+            throw new InvalidOperationException("Image size and alignment were not preserved by the question content package.");
+    }
+
+    private static void VerifyRichTextTableEditorOperations()
     {
         var testEditor = new RichTextBox { FlowDirection = FlowDirection.RightToLeft };
         var paragraph = new Paragraph(new Run("محل آزمون جدول"))
@@ -1970,6 +2020,12 @@ public partial class MainWindow : Window
 
     private void InsertImage_Click(object sender, RoutedEventArgs e)
     {
+        if (_selectedQuestion is null)
+        {
+            StatusText.Text = "ابتدا یک سؤال را انتخاب کنید تا تصویر درون همان سؤال درج شود.";
+            return;
+        }
+
         var dialog = new OpenFileDialog
         {
             Title = "انتخاب تصویر سؤال",
