@@ -198,9 +198,19 @@ public static class ExamTextSearchService
         if (text.Length == 0)
             return 0;
 
-        var options = RegexOptions.CultureInvariant | (matchCase ? RegexOptions.None : RegexOptions.IgnoreCase);
-        var matches = Regex.Matches(text, Regex.Escape(search), options).Cast<Match>().ToList();
-        if (matches.Count == 0)
+        var comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        var matchStarts = new List<int>();
+        var searchOffset = 0;
+        while (searchOffset <= text.Length - search.Length)
+        {
+            var matchIndex = text.IndexOf(search, searchOffset, comparison);
+            if (matchIndex < 0)
+                break;
+            matchStarts.Add(matchIndex);
+            searchOffset = matchIndex + search.Length;
+        }
+
+        if (matchStarts.Count == 0)
             return 0;
 
         var starts = new int[runs.Count];
@@ -211,13 +221,14 @@ public static class ExamTextSearchService
             cursor += runs[index].Text.Length;
         }
 
-        for (var matchIndex = matches.Count - 1; matchIndex >= 0; matchIndex--)
+        for (var matchIndex = matchStarts.Count - 1; matchIndex >= 0; matchIndex--)
         {
-            var match = matches[matchIndex];
-            var startRunIndex = FindRunIndex(starts, runs, match.Index);
-            var endRunIndex = FindRunIndex(starts, runs, match.Index + match.Length - 1);
-            var startOffset = match.Index - starts[startRunIndex];
-            var endOffset = match.Index + match.Length - starts[endRunIndex];
+            var start = matchStarts[matchIndex];
+            var end = start + search.Length;
+            var startRunIndex = FindRunIndex(starts, runs, start);
+            var endRunIndex = FindRunIndex(starts, runs, end - 1);
+            var startOffset = start - starts[startRunIndex];
+            var endOffset = end - starts[endRunIndex];
 
             if (startRunIndex == endRunIndex)
             {
@@ -234,7 +245,7 @@ public static class ExamTextSearchService
                 runs[runIndex].Text = string.Empty;
         }
 
-        return matches.Count;
+        return matchStarts.Count;
     }
 
     private static int FindRunIndex(IReadOnlyList<int> starts, IReadOnlyList<Run> runs, int offset)
