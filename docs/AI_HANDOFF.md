@@ -116,11 +116,14 @@
 - خروجی Word، جدول‌های قالب‌بندی‌شده را به ساختار native منتقل می‌کند؛ MathML/LaTeX native و SVG vector هنوز کامل نیستند. PDF فعلی تصویرمحور است.
 - artifact آخرین CI با نام `QaemExam-Setup` و شناسه `17557368659` در run فوق بارگذاری شده است؛ retention محدود CI جایگزین Release asset دائمی نیست.
 
-## برنامه بستن تحویل
+## نتیجه تحویل و استقرار بتای ۰٫۲٫۰ — انجام‌شده در ۲۲ دسامبر ۲۰۲۶
 
-1. مستندات وضعیت و README را با آخرین وضعیت بتا و محدودیت‌های واقعی هماهنگ کن.
-2. اجرای Windows CI برای آخرین commit شاخه و تمام تست‌ها را بررسی کن.
-3. PR تجمیعی از `feature/rich-table-editor` به `main` بساز؛ قبل از merge، اختلاف با main و تست‌های موفق را بررسی کن.
-4. پس از merge، شاخه `release/0.2.0-beta.1` را از commit main ایجاد کن. Windows workflow باید artifact نصب‌کننده را بسازد و Release prerelease با tag `v0.2.0-beta.1` به همراه installer ایجاد کند.
-5. بعد از ساخت Release، URL دقیق Release و asset آن را از GitHub API بررسی و README را با لینک واقعی به‌روز کن.
-6. انتشار پایدار انجام نشود تا کلیدهای یکتای امضاشده، آزمون نصب/فعال‌سازی واقعی، بازبینی امنیت مخزن/لایسنس و تست دستی دستگاه/چاپگر انجام شوند.
+- PR شماره ۶ با موفقیت به `main` ادغام شد؛ commit تجمیعی `ba6bda131ea929df580480a848b1b093ba4d323a` است.
+- شاخه `release/0.2.0-beta.1` ساخته شد و GitHub Release پیش‌انتشار `v0.2.0-beta.1` همراه نصب‌کننده Windows x64 منتشر شد: https://github.com/abbasjj32-lang/qaem-exam/releases/tag/v0.2.0-beta.1
+- نصب‌کننده مستقیم: https://github.com/abbasjj32-lang/qaem-exam/releases/download/v0.2.0-beta.1/QaemExam-Setup.exe
+- اندازه asset برابر 46,902,577 بایت و SHA-256 برابر `0fb892fed08237bfd5374e04a4d475ac99ef6dd2f952e5336303ed74717e4c3e` است.
+- CI روی main موفق: https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51087964581
+- CI انتشار و بارگذاری Release موفق: https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51088131028
+- ۳۲ تست واحد موفق و smoke testهای WPF startup/RTL/logo، DOCX، PDF، Inno Setup و artifact upload موفق شدند.
+- Secret خصوصی `QAEM_TEST_SERIAL` تنظیم نشده بود؛ آزمون نصب/فعال‌سازی skip شده و در release notes به‌صورت `NOT RUN` ثبت شده است. این یک نتیجه موفق محسوب نمی‌شود.
+- این نسخه فقط بتای پیش‌انتشار است؛ انتشار پایدار تجاری نیازمند کلیدهای مجوز امضاشده و یکتا، آزمون فعال‌سازی واقعی، تکمیل فرمول native/SVG/PDF متن‌محور و تست دستی دستگاه/چاپگر است.
