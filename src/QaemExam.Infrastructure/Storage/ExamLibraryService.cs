@@ -6,8 +6,8 @@ using QaemExam.Domain.Models;
 namespace QaemExam.Infrastructure.Storage;
 
 /// <summary>
-/// Stores local autosave copies and a searchable SQLite question bank.
-/// Older per-folder JSON question indexes are imported on first database access.
+/// Stores local autosave copies for the exam editor.
+/// Legacy SQLite index methods remain only for backward compatibility; current bank UI reads .qbank packages read-only.
 /// </summary>
 public sealed class ExamLibraryService
 {
@@ -47,7 +47,7 @@ public sealed class ExamLibraryService
         var fileName = $"{subject}_{grade}_{title}_{examSuffix}.qexam";
         var path = Path.Combine(directory, fileName);
         await _fileStore.SaveAsync(exam, path, cancellationToken);
-        await IndexExamAsync(exam, cancellationToken);
+        // Question-bank data is read from immutable .qbank packages; exam autosave must not mutate a bank.
         return path;
     }
 

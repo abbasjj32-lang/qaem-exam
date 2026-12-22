@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     private readonly FlowDocumentPdfExporter _pdfExporter = new();
     private readonly QexamFileStore _fileStore = new();
     private readonly ExamLibraryService _libraryService = new();
+    private readonly QBankFileReader _qbankReader = new();
+    private QBankBank? _openedBank;
     private readonly DispatcherTimer _autosaveTimer = new();
     private readonly IReadOnlyList<string> _installedFonts;
     private ExamDocument _exam;
@@ -1011,63 +1013,157 @@ public partial class MainWindow : Window
         StatusText.Text = "بخش جدید اضافه شد؛ عنوان آن را می‌توانید تغییر دهید.";
     }
 
-    private async void SearchBank_Click(object sender, RoutedEventArgs e)
+    private async void OpenQBank_Click(object sender, RoutedEventArgs e)
     {
+        var dialog = new OpenFileDialog
+        {
+            Title = "فراخوانی فایل بانک سؤال قائم",
+            Filter = "بانک سؤال قائم (*.qbank)|*.qbank",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
         try
         {
-            var results = await _libraryService.SearchQuestionsAsync(
-                BankSubjectBox.Text,
-                BankGradeBox.Text,
-                BankSearchBox.Text);
-            BankQuestionList.ItemsSource = results;
-            StatusText.Text = results.Count == 0
-                ? "سؤالی با این معیارها در کتابخانه محلی پیدا نشد."
-                : $"{PersianDigits.ToPersian(results.Count.ToString())} سؤال در بانک محلی پیدا شد.";
+            var bank = await _qbankReader.OpenAsync(dialog.FileName);
+            _openedBank = bank;
+            BankSubjectBox.Text = bank.Subject;
+            BankGradeBox.Text = string.Join(" / ", new[] { bank.Grade, bank.Term }
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+            BankSearchBox.Clear();
+            BankInfoText.Text = bank.Name + " — " + Path.GetFileName(dialog.FileName);
+            SearchBank_Click(this, new RoutedEventArgs());
+            StatusText.Text = "بانک «" + bank.Name + "» با " +
+                PersianDigits.ToPersian(bank.Questions.Count.ToString()) + " سؤال فقط‌خواندنی باز شد.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show("جست‌وجو در بانک سؤال ناموفق بود:\n" + ex.Message,
-                "بانک سؤال", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _openedBank = null;
+            BankQuestionList.ItemsSource = null;
+            BankInfoText.Text = "هیچ بانکی باز نیست.";
+            MessageBox.Show("باز کردن بانک سؤال ناموفق بود:\n" + ex.Message,
+                "بانک سؤال قائم", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
-    private void AddBankQuestion_Click(object sender, RoutedEventArgs e)
+    private void SearchBank_Click(object sender, RoutedEventArgs e)
     {
-        if (BankQuestionList.SelectedItem is not QuestionBankRecord record)
+        if (_openedBank is null)
         {
-            MessageBox.Show("ابتدا یک سؤال از نتایج جست‌وجو انتخاب کنید.",
+            MessageBox.Show("ابتدا فایل بانک سؤال با پسوند .qbank را فراخوانی کنید.",
                 "بانک سؤال", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
-        var number = AllQuestions.Select(question => question.Number).DefaultIfEmpty(0).Max() + 1;
-        var question = new QuestionItem
-        {
-            Number = number,
-            Kind = record.Kind,
-            Prompt = record.Prompt,
-            Marks = 0m,
-            Parts = [.. record.Parts],
-            Options = [.. record.Options],
-            RichContentPackageBase64 = record.RichContentPackageBase64,
-            ImageOptions = record.ImageOptions.Select(option => new QuestionImageOption
-            {
-                Label = option.Label,
-                ImageBase64 = option.ImageBase64
-            }).ToList()
-        };
+        var subject = BankSubjectBox.Text.Trim();
+        var grade = BankGradeBox.Text.Trim();
+        var query = BankSearchBox.Text.Trim();
+        var results = _openedBank.Questions
+            .Where(record =>
+                (string.IsNullOrWhiteSpace(subject) || record.Subject.Contains(subject, StringComparison.CurrentCultureIgnoreCase)) &&
+                (string.IsNullOrWhiteSpace(grade) ||
+                 record.Grade.Contains(grade, StringComparison.CurrentCultureIgnoreCase) ||
+                 record.Term.Contains(grade, StringComparison.CurrentCultureIgnoreCase)) &&
+                (string.IsNullOrWhiteSpace(query) ||
+                 record.Prompt.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                 record.Options.Any(option => option.Contains(query, StringComparison.CurrentCultureIgnoreCase)) ||
+                 record.GroupTitle.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
+            .ToList();
 
-        GetCurrentSection().Questions.Add(question);
-        _exam.AnswerKey.Add(new AnswerKeyEntry
+        BankQuestionList.ItemsSource = null;
+        BankQuestionList.ItemsSource = results;
+        StatusText.Text = results.Count == 0
+            ? "سؤالی با این معیارها در فایل بانک پیدا نشد."
+            : PersianDigits.ToPersian(results.Count.ToString()) + " سؤال از بانک فقط‌خواندنی پیدا شد.";
+    }
+
+    private void ClearBankSelection_Click(object sender, RoutedEventArgs e)
+    {
+        BankQuestionList.SelectedItems.Clear();
+        StatusText.Text = "انتخاب سؤال‌های بانک پاک شد؛ خود فایل بانک تغییری نکرده است.";
+    }
+
+    private void AddBankQuestion_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = BankQuestionList.SelectedItems.Cast<QBankQuestionRecord>().ToList();
+        if (selected.Count == 0)
         {
-            QuestionNumber = number,
-            Answer = record.Answer,
-            Marks = 0m
-        });
+            MessageBox.Show("ابتدا یک یا چند سؤال از فهرست بانک انتخاب کنید.",
+                "بانک سؤال", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var section = GetCurrentSection();
+        var nextNumber = AllQuestions.Select(question => question.Number).DefaultIfEmpty(0).Max() + 1;
+        QuestionItem? lastAdded = null;
+
+        foreach (var record in selected)
+        {
+            var question = new QuestionItem
+            {
+                Number = nextNumber,
+                Kind = record.Kind,
+                Prompt = record.Prompt,
+                Marks = 0m,
+                Parts = [.. record.Parts],
+                Options = [.. record.Options],
+                ImageOptions = record.ImageOptions.Select(option => new QuestionImageOption
+                {
+                    Label = option.Label,
+                    ImageBase64 = option.ImageBase64
+                }).ToList(),
+                SourceQBankId = record.BankId,
+                SourceQBankQuestionId = record.Id,
+                SourceQBankQuestionJson = record.RawQuestionJson,
+                SourceQBankAssetsBase64 = new Dictionary<string, string>(record.AssetBase64ById, StringComparer.OrdinalIgnoreCase),
+                RichContentPackageBase64 = CreatePlainTextPackage(record.Prompt)
+            };
+
+            section.Questions.Add(question);
+            _exam.AnswerKey.Add(new AnswerKeyEntry
+            {
+                QuestionNumber = nextNumber,
+                Answer = record.Answer,
+                Marks = 0m
+            });
+            lastAdded = question;
+            nextNumber++;
+        }
+
+        ExamNumbering.Renumber(_exam);
         _showAnswerKey = false;
-        RefreshQuestionList(question);
+        RefreshQuestionList(lastAdded);
         UpdatePreview();
-        StatusText.Text = "سؤال از بانک محلی به آزمون جاری افزوده شد.";
+        BankQuestionList.SelectedItems.Clear();
+        StatusText.Text = PersianDigits.ToPersian(selected.Count.ToString()) +
+            " سؤال به‌صورت نسخه مستقل از بانک وارد آزمون شد؛ بانک اصلی بدون تغییر باقی ماند.";
+    }
+
+    private string CreatePlainTextPackage(string text)
+    {
+        var document = new FlowDocument
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            Language = XmlLanguage.GetLanguage("fa-IR"),
+            FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
+            FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d
+        };
+        var lines = (text ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        foreach (var line in lines)
+        {
+            document.Blocks.Add(new Paragraph(new Run(line))
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right
+            });
+        }
+
+        using var stream = new MemoryStream();
+        var range = new TextRange(document.ContentStart, document.ContentEnd);
+        range.Save(stream, DataFormats.XamlPackage);
+        return Convert.ToBase64String(stream.ToArray());
     }
 
     private void AddQuestion_Click(object sender, RoutedEventArgs e)
