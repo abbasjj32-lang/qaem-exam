@@ -117,8 +117,37 @@ public sealed class ExamDocxExporter
     private static void AddLetterhead(W.Body body, MainDocumentPart mainPart, ExamDocument exam)
     {
         var table = CreateTable([3400, 3400, 3400]);
-        var row = new W.TableRow();
 
+        // Row 1: the Ministry crest alone, centered across the complete letterhead.
+        var logoRow = new W.TableRow();
+        var logoCell = new W.TableCell();
+        logoCell.Append(new W.TableCellProperties(
+            new W.TableCellWidth { Width = "10200", Type = W.TableWidthUnitValues.Dxa },
+            new W.GridSpan { Val = 3 },
+            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center }));
+        try
+        {
+            var bitmap = MinistryLogoImage.Get();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var png = new MemoryStream();
+            encoder.Save(png);
+            png.Position = 0;
+
+            var imagePart = mainPart.AddImagePart(ImagePartType.Png);
+            imagePart.FeedData(png);
+            var relationshipId = mainPart.GetIdOfPart(imagePart);
+            logoCell.Append(CreatePictureParagraph(relationshipId, 48, 38, 1U, 0U));
+        }
+        catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException)
+        {
+            throw new InvalidOperationException("The Ministry crest could not be embedded in the Word document.", exception);
+        }
+        logoRow.Append(logoCell);
+        table.Append(logoRow);
+
+        // Row 2: all three information columns start beneath the logo row.
+        var detailsRow = new W.TableRow();
         var studentLines = new List<string>
         {
             exam.Letterhead.StudentNameLabel,
@@ -143,43 +172,24 @@ public sealed class ExamDocxExporter
                 ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
         if (!studentCell.Elements<W.Paragraph>().Any())
             studentCell.Append(new W.Paragraph());
-        row.Append(studentCell);
+        detailsRow.Append(studentCell);
 
-        var ministryCell = new W.TableCell();
-        ministryCell.Append(new W.TableCellProperties(new W.TableCellWidth
+        var ministryTextCell = new W.TableCell();
+        ministryTextCell.Append(new W.TableCellProperties(new W.TableCellWidth
         {
             Width = "3400",
             Type = W.TableWidthUnitValues.Dxa
         }));
-        try
-        {
-            var bitmap = MinistryLogoImage.Get();
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            using var png = new MemoryStream();
-            encoder.Save(png);
-            png.Position = 0;
-
-            var imagePart = mainPart.AddImagePart(ImagePartType.Png);
-            imagePart.FeedData(png);
-            var relationshipId = mainPart.GetIdOfPart(imagePart);
-            ministryCell.Append(CreatePictureParagraph(relationshipId, 48, 38, 1U, 0U));
-        }
-        catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException)
-        {
-            throw new InvalidOperationException("The Ministry crest could not be embedded in the Word document.", exception);
-        }
-
         if (exam.Letterhead.ShowBismillah)
-            ministryCell.Append(CreateParagraph("بسمه تعالی", exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
+            ministryTextCell.Append(CreateParagraph("بسمه تعالی", exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
         foreach (var line in new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName })
         {
             if (!string.IsNullOrWhiteSpace(line))
-                ministryCell.Append(CreateParagraph(line, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
+                ministryTextCell.Append(CreateParagraph(line, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
         }
-        if (!ministryCell.Elements<W.Paragraph>().Any())
-            ministryCell.Append(new W.Paragraph());
-        row.Append(ministryCell);
+        if (!ministryTextCell.Elements<W.Paragraph>().Any())
+            ministryTextCell.Append(new W.Paragraph());
+        detailsRow.Append(ministryTextCell);
 
         var examLines = new List<string>();
         if (!string.IsNullOrWhiteSpace(exam.Letterhead.ExamTitle))
@@ -205,9 +215,9 @@ public sealed class ExamDocxExporter
                 ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
         if (!examCell.Elements<W.Paragraph>().Any())
             examCell.Append(new W.Paragraph());
-        row.Append(examCell);
+        detailsRow.Append(examCell);
 
-        table.Append(row);
+        table.Append(detailsRow);
         body.Append(table);
     }
 

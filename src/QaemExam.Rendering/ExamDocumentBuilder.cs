@@ -20,10 +20,15 @@ public sealed class ExamDocumentBuilder
         ArgumentNullException.ThrowIfNull(exam);
         var document = CreateDocument(exam);
 
-        // The crest is deliberately the first item in the centre column; no text is placed above it.
-        // In RTL order: student fields on the right, ministry/school in the centre, exam details on the left.
+        // The Ministry crest occupies its own centered top row. All three information
+        // columns begin together on the next row, below the crest.
         var letterhead = CreateTable([57, 66, 57]);
-        var headerRow = new TableRow();
+        var logoRow = new TableRow();
+        var logoCell = CreateMinistryLogoCell();
+        logoCell.ColumnSpan = 3;
+        logoCell.Padding = new Thickness(4);
+        logoRow.Cells.Add(logoCell);
+        letterhead.RowGroups[0].Rows.Add(logoRow);
 
         var studentLines = new List<string>
         {
@@ -51,20 +56,21 @@ public sealed class ExamDocumentBuilder
         if (!string.IsNullOrWhiteSpace(formattedDate))
             examLines.Add($"تاریخ: {formattedDate}");
 
-        headerRow.Cells.Add(CreateCell(
+        var detailsRow = new TableRow();
+        detailsRow.Cells.Add(CreateCell(
             string.Join("\n", studentLines.Where(line => !string.IsNullOrWhiteSpace(line))),
             ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
-        headerRow.Cells.Add(CreateMinistryCell(
+        detailsRow.Cells.Add(CreateMinistryTextCell(
             string.Join("\n", new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName }
                 .Where(line => !string.IsNullOrWhiteSpace(line))),
             exam.Letterhead.ShowBismillah));
-        headerRow.Cells.Add(CreateCell(
+        detailsRow.Cells.Add(CreateCell(
             string.Join("\n", examLines),
             ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
-        foreach (var cell in headerRow.Cells)
+        foreach (var cell in detailsRow.Cells)
             cell.Padding = new Thickness(4);
 
-        letterhead.RowGroups[0].Rows.Add(headerRow);
+        letterhead.RowGroups[0].Rows.Add(detailsRow);
         document.Blocks.Add(letterhead);
 
         document.Blocks.Add(new Paragraph(new Run("برگه آزمون"))
@@ -363,7 +369,7 @@ public sealed class ExamDocumentBuilder
             _ => TextAlignment.Right
         };
 
-    private static TableCell CreateMinistryCell(string text, bool showBismillah)
+    private static TableCell CreateMinistryLogoCell()
     {
         var cell = new TableCell
         {
@@ -384,6 +390,20 @@ public sealed class ExamDocumentBuilder
             HorizontalAlignment = HorizontalAlignment.Center
         };
         cell.Blocks.Add(new BlockUIContainer(logo) { TextAlignment = TextAlignment.Center });
+        return cell;
+    }
+
+    private static TableCell CreateMinistryTextCell(string text, bool showBismillah)
+    {
+        var cell = new TableCell
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            BorderBrush = Border,
+            BorderThickness = new Thickness(0.6),
+            Padding = new Thickness(3),
+            Background = Brushes.White,
+            TextAlignment = TextAlignment.Center
+        };
 
         if (showBismillah)
         {
@@ -406,6 +426,10 @@ public sealed class ExamDocumentBuilder
                 Margin = new Thickness(1, 2, 1, 2)
             });
         }
+
+        if (cell.Blocks.Count == 0)
+            cell.Blocks.Add(new Paragraph());
+
         return cell;
     }
 

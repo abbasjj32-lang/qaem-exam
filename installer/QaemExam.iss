@@ -1,6 +1,6 @@
-#define MyAppName "آزمون‌ساز قائم"
+#define MyAppName "Qaem Exam Maker"
 #define MyAppVersion "0.2.0"
-#define MyAppPublisher "QaemSystem"
+#define MyAppPublisher "Qaem System"
 #define MyAppExeName "QaemExam.exe"
 #define ProductKeyHash "921E0EEAF35F9C088346622AC9D60C5AB777C2BF4A81E033F8136391CD9D1F55"
 
@@ -29,10 +29,10 @@ VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} installer
 
 [Languages]
-Name: "persian"; MessagesFile: "Farsi.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "ایجاد میانبر روی دسکتاپ"; GroupDescription: "میانبرها:"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
 
 [Files]
 Source: "..\artifacts\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -106,17 +106,24 @@ begin
   end;
 end;
 
+procedure SerialBoxKeyPress(Sender: TObject; var Key: Char);
+begin
+  if (Key = #8) or ((Key >= '0') and (Key <= '9')) then
+    Exit;
+  Key := #0;
+end;
+
 procedure InitializeWizard;
 var
   I: Integer;
   L: TNewStaticText;
 begin
-  SerialPage := CreateCustomPage(wpWelcome, 'فعال‌سازی آزمون‌ساز قائم',
-    'سریال محصول را در چهار کادر وارد کنید. این مجوز به همین رایانه متصل می‌شود.');
+  SerialPage := CreateCustomPage(wpWelcome, 'Product Activation',
+    'Enter your 16-digit product key. The license will be bound to this computer.');
 
   L := TNewStaticText.Create(SerialPage);
   L.Parent := SerialPage.Surface;
-  L.Caption := 'کد محصول ۱۶ رقمی:';
+  L.Caption := 'Product key (16 digits):';
   L.Left := 0;
   L.Top := ScaleY(18);
   L.Width := SerialPage.SurfaceWidth;
@@ -125,12 +132,13 @@ begin
   begin
     SerialBoxes[I] := TNewEdit.Create(SerialPage);
     SerialBoxes[I].Parent := SerialPage.Surface;
-    SerialBoxes[I].Left := ScaleX(8) + I * (ScaleX(72) + ScaleX(8));
+    SerialBoxes[I].Left := ScaleX(8) + I * (ScaleX(84) + ScaleX(10));
     SerialBoxes[I].Top := ScaleY(52);
-    SerialBoxes[I].Width := ScaleX(72);
+    SerialBoxes[I].Width := ScaleX(84);
     SerialBoxes[I].MaxLength := 4;
-    SerialBoxes[I].CharCase := ecUpperCase;
+    SerialBoxes[I].Font.Name := 'Consolas';
     SerialBoxes[I].Font.Size := 14;
+    SerialBoxes[I].OnKeyPress := @SerialBoxKeyPress;
   end;
 end;
 
@@ -158,14 +166,14 @@ begin
 
   if Length(KeyText) <> 16 then
   begin
-    MsgBox('سریال باید دقیقاً ۱۶ رقم باشد.', mbError, MB_OK);
+    MsgBox('The product key must contain exactly 16 digits.', mbError, MB_OK);
     Result := False;
     Exit;
   end;
 
   if not IsValidProductKey(KeyText) then
   begin
-    MsgBox('سریال محصول معتبر نیست.', mbError, MB_OK);
+    MsgBox('The product key is not valid.', mbError, MB_OK);
     Result := False;
     Exit;
   end;
@@ -180,15 +188,15 @@ begin
   if CurStep = ssPostInstall then
   begin
     if not ActivationAccepted then
-      RaiseException('فعال‌سازی معتبر پیش از نصب ثبت نشده است.');
+      RaiseException('A valid product activation was not completed before installation.');
 
     if not RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\Cryptography',
       'MachineGuid', MachineId) then
-      RaiseException('شناسه سخت‌افزاری ویندوز قابل خواندن نیست.');
+      RaiseException('The Windows machine identifier could not be read.');
 
     if not RegWriteStringValue(HKLM64, 'SOFTWARE\QaemSystem\QaemExam',
       'MachineBinding', GetSHA256OfString(MachineId)) then
-      RaiseException('ثبت مجوز در رجیستری ویندوز ناموفق بود.');
+      RaiseException('The license could not be written to the Windows registry.');
 
     if not RegWriteStringValue(HKLM64, 'SOFTWARE\QaemSystem\QaemExam',
       'ActivationProof', GetSHA256OfString(MachineId + '|' + '{#ProductKeyHash}')) then
