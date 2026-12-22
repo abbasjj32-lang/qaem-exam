@@ -247,6 +247,55 @@ public static class RichTextTableEditor
         return true;
     }
 
+    public static bool ApplyTablePreset(RichTextBox editor, string preset)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        var table = GetSelectedTable(editor);
+        if (table is null)
+            return false;
+
+        var rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
+        if (rows.Count == 0)
+            return false;
+
+        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+        {
+            foreach (var cell in rows[rowIndex].Cells)
+            {
+                var isHeader = rowIndex == 0;
+                var shade = preset switch
+                {
+                    "comparison" => isHeader
+                        ? "#E9EDF2"
+                        : rowIndex % 2 == 0 ? "#F5F8FB" : "#FFFFFF",
+                    "answer" => isHeader ? "#E6F3E9" : rowIndex % 2 == 0 ? "#F4FAF5" : "#FFFFFF",
+                    "science" => isHeader ? "#E8F0E8" : "#FFFFFF",
+                    _ => isHeader ? "#E8F2FC" : "#FFFFFF"
+                };
+
+                cell.Background = new SolidColorBrush(Color.FromRgb(
+                    Convert.ToByte(shade.Substring(1, 2), 16),
+                    Convert.ToByte(shade.Substring(3, 2), 16),
+                    Convert.ToByte(shade.Substring(5, 2), 16)));
+                cell.Padding = new Thickness(isHeader ? 6 : 5);
+                cell.TextAlignment = isHeader ? TextAlignment.Center : TextAlignment.Right;
+                ApplyAlignment(cell.Blocks, cell.TextAlignment);
+
+                var style = preset == "science" && isHeader ? "double" : "single";
+                var color = preset switch
+                {
+                    "answer" => "#6F9475",
+                    "science" => "#6F8272",
+                    "comparison" => "#929EAA",
+                    _ => "#8399AF"
+                };
+                SetCellBorder(cell, "all", style, color, isHeader && style == "double" ? 1.2 : 0.8);
+            }
+        }
+
+        return true;
+    }
+
     public static bool SetSelectedCellAlignment(RichTextBox editor, TextAlignment alignment)
     {
         ArgumentNullException.ThrowIfNull(editor);
