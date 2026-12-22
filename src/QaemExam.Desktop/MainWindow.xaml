@@ -96,6 +96,7 @@
                     <Button Content="باز کردن" Click="Open_Click"/>
                     <Button Content="ذخیره" Click="Save_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
                     <Separator Width="1" Margin="8,10" Background="#DCE4EC"/>
+                    <Button Content="خروجی Word" Click="ExportDocx_Click" Background="#EAF5F4" BorderBrush="#B9DEDB"/>
                     <Button Content="چاپ / PDF" Click="Print_Click"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
