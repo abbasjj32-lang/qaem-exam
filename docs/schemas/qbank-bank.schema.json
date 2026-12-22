@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qaim.example/schemas/qbank/1.0/bank.schema.json",
+  "title": "Qaim QBank 1.0 data",
+  "description": "Structured content for a Qaim question bank. Question marks are deliberately prohibited.",
+  "type": "object",
+  "required": ["schemaVersion", "bankId", "questions"],
+  "properties": {
+    "schemaVersion": { "type": "string", "pattern": "^1\\.[0-9]+\\.[0-9]+$" },
+    "bankId": { "type": "string", "format": "uuid" },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string", "maxLength": 120 },
+        "grade": { "type": "string", "maxLength": 80 },
+        "term": { "type": "string", "maxLength": 80 },
+        "defaultLanguage": { "type": "string", "maxLength": 35 }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "questionType": { "type": "string", "maxLength": 40 },
+          "questionIds": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "format": "uuid" }
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/question" }
+    }
+  },
+  "$defs": {
+    "directional": {
+      "type": "object",
+      "properties": {
+        "language": { "type": "string", "maxLength": 35 },
+        "direction": { "enum": ["ltr", "rtl"] }
+      }
+    },
+    "content": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/block" }
+    },
+    "block": {
+      "allOf": [
+        { "$ref": "#/$defs/directional" },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["paragraph", "mathBlock", "image", "table", "list"] },
+            "children": { "type": "array", "items": { "$ref": "#/$defs/inline" } },
+            "latex": { "type": "string", "maxLength": 20000 },
+            "mathml": { "type": "string", "maxLength": 20000 },
+            "assetId": { "type": "string", "format": "uuid" },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["cells"],
+                "properties": {
+                  "cells": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "language": { "type": "string", "maxLength": 35 },
+                        "direction": { "enum": ["ltr", "rtl"] },
+                        "content": { "$ref": "#/$defs/content" }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "items": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/content" }
+            }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "type": { "const": "paragraph" } }, "required": ["type"] },
+              "then": { "properties": { "children": { "type": "array" } } }
+            },
+            {
+              "if": { "properties": { "type": { "const": "mathBlock" } }, "required": ["type"] },
+              "then": { "anyOf": [{ "required": ["latex"] }, { "required": ["mathml"] }] }
+            },
+            {
+              "if": { "properties": { "type": { "const": "image" } }, "required": ["type"] },
+              "then": { "required": ["assetId"] }
+            },
+            {
+              "if": { "properties": { "type": { "const": "table" } }, "required": ["type"] },
+              "then": { "required": ["rows"] }
+            },
+            {
+              "if": { "properties": { "type": { "const": "list" } }, "required": ["type"] },
+              "then": { "required": ["items"] }
+            }
+          ]
+        }
+      ]
+    },
+    "inline": {
+      "allOf": [
+        { "$ref": "#/$defs/directional" },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["text", "math", "blank", "lineBreak", "image"] },
+            "text": { "type": "string", "maxLength": 100000 },
+            "marks": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "enum": ["bold", "italic", "underline", "subscript", "superscript", "code"] }
+            },
+            "latex": { "type": "string", "maxLength": 20000 },
+            "mathml": { "type": "string", "maxLength": 20000 },
+            "minWidth": { "type": "number", "minimum": 10, "maximum": 360 },
+            "assetId": { "type": "string", "format": "uuid" }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "type": { "const": "text" } }, "required": ["type"] },
+              "then": { "required": ["text"] }
+            },
+            {
+              "if": { "properties": { "type": { "const": "math" } }, "required": ["type"] },
+              "then": { "anyOf": [{ "required": ["latex"] }, { "required": ["mathml"] }] }
+            },
+            {
+              "if": { "properties": { "type": { "const": "image" } }, "required": ["type"] },
+              "then": { "required": ["assetId"] }
+            }
+          ]
+        }
+      ]
+    },
+    "question": {
+      "type": "object",
+      "required": ["id", "type", "content"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "type": { "enum": ["true_false", "multiple_choice", "image_choice", "fill_blank", "matching", "descriptive", "short_answer"] },
+        "language": { "type": "string", "maxLength": 35 },
+        "content": { "$ref": "#/$defs/content" },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "caption": { "type": "string", "maxLength": 2000 },
+              "content": { "$ref": "#/$defs/content" },
+              "assetId": { "type": "string", "format": "uuid" }
+            }
+          }
+        },
+        "leftItems": { "$ref": "#/$defs/items" },
+        "rightItems": { "$ref": "#/$defs/items" },
+        "answerKey": { "$ref": "#/$defs/answerKey" }
+      },
+      "not": { "required": ["marks"] }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "content": { "$ref": "#/$defs/content" }
+        }
+      }
+    },
+    "answerKey": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["true_false", "multiple_choice", "image_choice", "fill_blank", "matching", "descriptive", "short_answer"] },
+        "value": { "type": "boolean" },
+        "correctOptionIds": { "type": "array", "uniqueItems": true, "items": { "type": "string", "format": "uuid" } },
+        "blanks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "acceptedAnswers": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "pairs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["leftItemId", "rightItemId"],
+            "properties": {
+              "leftItemId": { "type": "string", "format": "uuid" },
+              "rightItemId": { "type": "string", "format": "uuid" }
+            }
+          }
+        },
+        "content": { "$ref": "#/$defs/content" },
+        "explanation": { "$ref": "#/$defs/content" }
+      }
+    }
+  }
+}
