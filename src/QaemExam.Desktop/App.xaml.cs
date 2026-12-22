@@ -154,7 +154,7 @@ public partial class App : System.Windows.Application
                 using var xmlReader = new StreamReader(documentEntry.Open(), Encoding.UTF8);
                 var documentXml = xmlReader.ReadToEnd();
 
-                if (!documentXml.Contains("پاسخ‌نامه آزمون", StringComparison.Ordinal))
+                if (!documentXml.Contains("کلید پاسخ", StringComparison.Ordinal))
                     throw new InvalidDataException("DOCX does not contain the appended answer-key section.");
                 var embeddedImages = archive.Entries
                     .Where(entry => entry.FullName.Contains("media/", StringComparison.OrdinalIgnoreCase))
