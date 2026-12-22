@@ -349,7 +349,7 @@ public static class QBankRichContentRenderer
     {
         var list = new System.Windows.Documents.List
         {
-            MarkerStyle = ListMarkerStyle.Disc,
+            MarkerStyle = TextMarkerStyle.Disc,
             Margin = new Thickness(14, 2, 0, 5),
             FlowDirection = FlowDirection.RightToLeft
         };
