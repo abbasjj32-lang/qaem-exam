@@ -126,7 +126,7 @@ public static class ExamTextSearchService
     private static int ReplaceBlocks(BlockCollection blocks, string search, string replacement, bool matchCase)
     {
         var count = 0;
-        foreach (var block in blocks)
+        foreach (var block in blocks.ToList())
         {
             switch (block)
             {
@@ -140,11 +140,11 @@ public static class ExamTextSearchService
                     count += ReplaceBlocks(section.Blocks, search, replacement, matchCase);
                     break;
                 case System.Windows.Documents.List list:
-                    foreach (var item in list.ListItems)
+                    foreach (var item in list.ListItems.ToList())
                         count += ReplaceBlocks(item.Blocks, search, replacement, matchCase);
                     break;
                 case Table table:
-                    foreach (var cell in table.RowGroups.SelectMany(group => group.Rows).SelectMany(row => row.Cells))
+                    foreach (var cell in table.RowGroups.ToList().SelectMany(group => group.Rows.ToList()).SelectMany(row => row.Cells.ToList()).ToList())
                         count += ReplaceBlocks(cell.Blocks, search, replacement, matchCase);
                     break;
             }
