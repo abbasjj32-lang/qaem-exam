@@ -1183,6 +1183,7 @@ public partial class MainWindow : Window
         };
         section.Questions.Add(question);
         _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionNumber = nextNumber, Answer = "", Marks = 0m });
+        ExamNumbering.Renumber(_exam);
         RefreshQuestionList(question);
         _showAnswerKey = false;
         UpdatePreview();
@@ -1198,6 +1199,7 @@ public partial class MainWindow : Window
         var number = _selectedQuestion.Number;
         section.Questions.Remove(_selectedQuestion);
         _exam.AnswerKey.RemoveAll(answer => answer.QuestionNumber == number);
+        ExamNumbering.Renumber(_exam);
         _selectedQuestion = null;
         RefreshQuestionList();
         UpdatePreview();
