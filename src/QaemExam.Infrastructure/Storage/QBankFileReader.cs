@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using QaemExam.Domain.Models;
+using QaemExam.Domain.Services;
 
 namespace QaemExam.Infrastructure.Storage;
 
@@ -391,9 +392,9 @@ public sealed class QBankFileReader
                 {
                     if (TryProperty(blank, "acceptedAnswers", out var values) && values.ValueKind == JsonValueKind.Array)
                     {
-                        foreach (var value in values.EnumerateArray())
+                        foreach (var acceptedItem in values.EnumerateArray())
                         {
-                            var acceptedValue = value.GetString() ?? string.Empty;
+                            var acceptedValue = acceptedItem.GetString() ?? string.Empty;
                             if (!string.IsNullOrWhiteSpace(acceptedValue))
                                 accepted.Add(acceptedValue);
                         }
