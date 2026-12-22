@@ -204,7 +204,14 @@ public partial class App : System.Windows.Application
                     !documentXml.Contains("w:color=\"C43D3D\"", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:color=\"2F6FAD\"", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:val=\"nil\"", StringComparison.Ordinal))
-                    throw new InvalidDataException("DOCX does not preserve per-edge border styles/colors, shading and padding.");
+                {
+                    var tableCellProperties = string.Join(" || ",
+                        System.Text.RegularExpressions.Regex.Matches(documentXml, "<w:tcPr.*?</w:tcPr>")
+                            .Select(match => match.Value).Take(8));
+                    throw new InvalidDataException(
+                        "DOCX does not preserve per-edge border styles/colors, shading and padding. " +
+                        "Cell properties: " + tableCellProperties);
+                }
                 if (!documentXml.Contains("w:gridSpan", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:val=\"2\"", StringComparison.Ordinal))
                     throw new InvalidDataException("DOCX does not preserve a horizontally merged table cell.");
