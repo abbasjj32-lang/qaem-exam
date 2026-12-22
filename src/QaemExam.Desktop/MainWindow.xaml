@@ -57,8 +57,9 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="72"/>
             <RowDefinition Height="58"/>
+            <RowDefinition Height="42"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="30"/>
+            <RowDefinition Height="36"/>
         </Grid.RowDefinitions>
 
         <!-- Brand header -->
@@ -106,8 +107,36 @@
             </DockPanel>
         </Border>
 
+        <!-- Word-like quick formatting and insertion ribbon -->
+        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E0E7EF" BorderThickness="0,0,0,1">
+            <ToolBarTray IsLocked="True" FlowDirection="RightToLeft" Margin="6,0">
+                <ToolBar>
+                    <Button Content="B" FontWeight="Bold" Width="34" Click="Bold_Click" ToolTip="درشت"/>
+                    <Button Content="I" FontStyle="Italic" Width="34" Click="Italic_Click" ToolTip="مورب"/>
+                    <Button Content="U" Width="34" Click="Underline_Click" ToolTip="زیرخط"/>
+                    <Separator/>
+                    <Button Content="راست" Click="AlignRight_Click"/>
+                    <Button Content="وسط" Click="AlignCenter_Click"/>
+                    <Button Content="چپ" Click="AlignLeft_Click"/>
+                    <Separator/>
+                    <Button Content="تصویر" Click="InsertImage_Click"/>
+                    <ComboBox x:Name="MathSymbolBox" Width="142" ToolTip="درج نماد ریاضی" SelectionChanged="MathSymbol_Changed">
+                        <ComboBoxItem Content="نماد ریاضی..." Tag=""/>
+                        <ComboBoxItem Content="π" Tag="π"/><ComboBoxItem Content="θ" Tag="θ"/>
+                        <ComboBoxItem Content="α" Tag="α"/><ComboBoxItem Content="β" Tag="β"/>
+                        <ComboBoxItem Content="√" Tag="√"/><ComboBoxItem Content="∑" Tag="∑"/>
+                        <ComboBoxItem Content="∫" Tag="∫"/><ComboBoxItem Content="∞" Tag="∞"/>
+                        <ComboBoxItem Content="≤" Tag="≤"/><ComboBoxItem Content="≥" Tag="≥"/>
+                        <ComboBoxItem Content="≠" Tag="≠"/><ComboBoxItem Content="×" Tag="×"/>
+                        <ComboBoxItem Content="÷" Tag="÷"/><ComboBoxItem Content="□/□" Tag="□/□"/>
+                        <ComboBoxItem Content="x²" Tag="x²"/><ComboBoxItem Content="□ = □" Tag="□ = □"/>
+                    </ComboBox>
+                </ToolBar>
+            </ToolBarTray>
+        </Border>
+
         <!-- Editor and preview -->
-        <Grid Grid.Row="2" Margin="12">
+        <Grid Grid.Row="3" Margin="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2*" MinWidth="260" MaxWidth="440"/>
                 <ColumnDefinition Width="3*" MinWidth="360"/>
@@ -302,9 +331,13 @@
             </Border>
         </Grid>
 
-        <!-- Status bar -->
-        <Border Grid.Row="3" Background="#FFFFFF" BorderBrush="#DCE4EC" BorderThickness="0,1,0,0">
-            <DockPanel Margin="12,0">
+        <!-- Footer actions and status -->
+        <Border Grid.Row="4" Background="#FFFFFF" BorderBrush="#DCE4EC" BorderThickness="0,1,0,0">
+            <DockPanel Margin="8,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="＋ سؤال جدید" Click="AddQuestion_Click" Padding="8,3"/>
+                    <Button Content="＋ بخش جدید" Click="AddSection_Click" Padding="8,3"/>
+                </StackPanel>
                 <TextBlock x:Name="StatusText" Text="آماده" VerticalAlignment="Center" Foreground="#475569"/>
                 <TextBlock x:Name="MarksStatusText" DockPanel.Dock="Left" Text="۰ از ۲۰ نمره تخصیص یافت" VerticalAlignment="Center" Foreground="#0F4C81" FontWeight="SemiBold"/>
             </DockPanel>
