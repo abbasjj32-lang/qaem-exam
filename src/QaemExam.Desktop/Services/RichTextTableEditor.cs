@@ -82,7 +82,7 @@ public static class RichTextTableEditor
     public static bool AddRow(RichTextBox editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
-        if (!TryGetContext(editor, out var context))
+        if (!TryGetContext(editor, out var context) || !IsSimpleGrid(context.Table))
             return false;
 
         var columnCount = Math.Max(context.Table.Columns.Count,
@@ -106,7 +106,7 @@ public static class RichTextTableEditor
     public static bool DeleteRow(RichTextBox editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
-        if (!TryGetContext(editor, out var context))
+        if (!TryGetContext(editor, out var context) || !IsSimpleGrid(context.Table))
             return false;
 
         var rows = context.RowGroup.Rows.Cast<TableRow>().ToList();
@@ -130,7 +130,7 @@ public static class RichTextTableEditor
     public static bool AddColumn(RichTextBox editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
-        if (!TryGetContext(editor, out var context))
+        if (!TryGetContext(editor, out var context) || !IsSimpleGrid(context.Table))
             return false;
 
         context.Table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
@@ -153,7 +153,7 @@ public static class RichTextTableEditor
     public static bool DeleteColumn(RichTextBox editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
-        if (!TryGetContext(editor, out var context))
+        if (!TryGetContext(editor, out var context) || !IsSimpleGrid(context.Table))
             return false;
 
         var rows = context.Table.RowGroups.SelectMany(group => group.Rows).ToList();
@@ -244,6 +244,12 @@ public static class RichTextTableEditor
         return true;
     }
 
+    public static bool SupportsStructuralEditing(RichTextBox editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        return TryGetContext(editor, out var context) && IsSimpleGrid(context.Table);
+    }
+
     public static Table? GetSelectedTable(RichTextBox editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
@@ -272,6 +278,15 @@ public static class RichTextTableEditor
 
         context = new TableContext(table, rowGroup, row, cell, columnIndex);
         return true;
+    }
+
+    private static bool IsSimpleGrid(Table table)
+    {
+        var rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
+        var columnCount = table.Columns.Count;
+        return rows.Count > 0 && columnCount > 0 &&
+            rows.All(row => row.Cells.Count == columnCount &&
+                row.Cells.All(cell => cell.ColumnSpan == 1 && cell.RowSpan == 1));
     }
 
     private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
