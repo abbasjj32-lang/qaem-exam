@@ -299,10 +299,7 @@ internal static class QBankRichContentDocxWriter
             {
                 budget.Consume();
                 var cell = new W.TableCell();
-                var properties = CreateTableCellProperties(sourceCell);
-                if (sourceCell.ColumnSpan > 1)
-                    properties.Append(new W.GridSpan { Val = sourceCell.ColumnSpan });
-                cell.Append(properties);
+                cell.Append(CreateTableCellProperties(sourceCell));
 
                 var children = ConvertBlocks(sourceCell.Blocks, mainPart, fallbackFont, fallbackFontSizePt,
                     ref drawingId, ref pictureId, budget);
@@ -343,8 +340,18 @@ internal static class QBankRichContentDocxWriter
 
     private static W.TableCellProperties CreateTableCellProperties(System.Windows.Documents.TableCell sourceCell)
     {
-        var properties = new W.TableCellProperties(
-            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center });
+        var properties = new W.TableCellProperties();
+        if (sourceCell.ColumnSpan > 1)
+            properties.Append(new W.GridSpan { Val = sourceCell.ColumnSpan });
+
+        var borderColor = sourceCell.BorderBrush is SolidColorBrush borderBrush
+            ? ToHexColor(borderBrush.Color)
+            : "9BAAB9";
+        properties.Append(new W.TableCellBorders(
+            CreateCellBorder<W.TopBorder>(sourceCell.BorderThickness.Top, borderColor),
+            CreateCellBorder<W.LeftBorder>(sourceCell.BorderThickness.Left, borderColor),
+            CreateCellBorder<W.BottomBorder>(sourceCell.BorderThickness.Bottom, borderColor),
+            CreateCellBorder<W.RightBorder>(sourceCell.BorderThickness.Right, borderColor)));
 
         if (sourceCell.Background is SolidColorBrush background && background.Color.A > 0)
         {
@@ -356,20 +363,12 @@ internal static class QBankRichContentDocxWriter
             });
         }
 
-        var borderColor = sourceCell.BorderBrush is SolidColorBrush borderBrush
-            ? ToHexColor(borderBrush.Color)
-            : "9BAAB9";
-        properties.Append(new W.TableCellBorders(
-            CreateCellBorder<W.TopBorder>(sourceCell.BorderThickness.Top, borderColor),
-            CreateCellBorder<W.LeftBorder>(sourceCell.BorderThickness.Left, borderColor),
-            CreateCellBorder<W.BottomBorder>(sourceCell.BorderThickness.Bottom, borderColor),
-            CreateCellBorder<W.RightBorder>(sourceCell.BorderThickness.Right, borderColor)));
-
         properties.Append(new W.TableCellMargin(
             new W.TopMargin { Width = ToTwips(sourceCell.Padding.Top).ToString(CultureInfo.InvariantCulture), Type = W.TableWidthUnitValues.Dxa },
             new W.LeftMargin { Width = ToTwips(sourceCell.Padding.Left).ToString(CultureInfo.InvariantCulture), Type = W.TableWidthUnitValues.Dxa },
             new W.BottomMargin { Width = ToTwips(sourceCell.Padding.Bottom).ToString(CultureInfo.InvariantCulture), Type = W.TableWidthUnitValues.Dxa },
             new W.RightMargin { Width = ToTwips(sourceCell.Padding.Right).ToString(CultureInfo.InvariantCulture), Type = W.TableWidthUnitValues.Dxa }));
+        properties.Append(new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center });
 
         return properties;
     }
