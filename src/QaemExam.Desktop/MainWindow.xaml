@@ -97,7 +97,8 @@
                     <Button Content="ذخیره" Click="Save_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
                     <Separator Width="1" Margin="8,10" Background="#DCE4EC"/>
                     <Button Content="خروجی Word" Click="ExportDocx_Click" Background="#EAF5F4" BorderBrush="#B9DEDB"/>
-                    <Button Content="چاپ / PDF" Click="Print_Click"/>
+                    <Button Content="خروجی PDF" Click="ExportPdf_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
+                    <Button Content="چاپ" Click="Print_Click"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="پیش‌نمایش برگه آزمون" Click="ShowExam_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
