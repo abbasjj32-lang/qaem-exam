@@ -7,7 +7,7 @@ namespace QaemExam.Desktop;
 
 public partial class App : System.Windows.Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -58,5 +58,6 @@ public partial class App : System.Windows.Application
         var mainWindow = new MainWindow();
         MainWindow = mainWindow;
         mainWindow.Show();
+        await mainWindow.OfferRestoreLatestAutosaveAsync();
     }
 }
