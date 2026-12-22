@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://qaim.example/schemas/qbank/1.0/bank.schema.json",
+  "$id": "urn:qaim:qbank:1.0:bank.schema.json",
   "title": "Qaim QBank 1.0 data",
   "description": "Structured content for a Qaim question bank. Question marks are deliberately prohibited.",
   "type": "object",
@@ -63,6 +63,8 @@
             "latex": { "type": "string", "maxLength": 20000 },
             "mathml": { "type": "string", "maxLength": 20000 },
             "assetId": { "type": "string", "format": "uuid" },
+            "width": { "type": "number", "minimum": 1, "maximum": 1200 },
+            "height": { "type": "number", "minimum": 1, "maximum": 1200 },
             "rows": {
               "type": "array",
               "items": {
@@ -85,7 +87,18 @@
             },
             "items": {
               "type": "array",
-              "items": { "$ref": "#/$defs/content" }
+              "items": {
+                "oneOf": [
+                  { "type": "string", "maxLength": 100000 },
+                  {
+                    "type": "object",
+                    "required": ["content"],
+                    "properties": {
+                      "content": { "$ref": "#/$defs/content" }
+                    }
+                  }
+                ]
+              }
             }
           },
           "allOf": [
@@ -130,6 +143,8 @@
             "latex": { "type": "string", "maxLength": 20000 },
             "mathml": { "type": "string", "maxLength": 20000 },
             "minWidth": { "type": "number", "minimum": 10, "maximum": 360 },
+            "width": { "type": "number", "minimum": 1, "maximum": 1200 },
+            "height": { "type": "number", "minimum": 1, "maximum": 1200 },
             "assetId": { "type": "string", "format": "uuid" }
           },
           "allOf": [
@@ -189,6 +204,7 @@
     },
     "answerKey": {
       "type": "object",
+      "not": { "required": ["marks"] },
       "properties": {
         "type": { "enum": ["true_false", "multiple_choice", "image_choice", "fill_blank", "matching", "descriptive", "short_answer"] },
         "value": { "type": "boolean" },

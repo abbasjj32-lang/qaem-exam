@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://qaim.example/schemas/qbank/1.0/manifest.schema.json",
+  "$id": "urn:qaim:qbank:1.0:manifest.schema.json",
   "title": "Qaim QBank 1.0 manifest",
   "description": "Root metadata and integrity inventory for a .qbank ZIP package.",
   "type": "object",
