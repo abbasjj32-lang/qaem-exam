@@ -1118,7 +1118,11 @@ public partial class MainWindow : Window
                 SourceQBankQuestionId = record.Id,
                 SourceQBankQuestionJson = record.RawQuestionJson,
                 SourceQBankAssetsBase64 = new Dictionary<string, string>(record.AssetBase64ById, StringComparer.OrdinalIgnoreCase),
-                RichContentPackageBase64 = CreatePlainTextPackage(record.Prompt)
+                RichContentPackageBase64 = QBankRichContentRenderer.CreatePackage(
+                    record.RawQuestionJson,
+                    record.AssetBase64ById,
+                    _exam.Page.PersianFontFamily,
+                    _exam.Page.QuestionFontSizePt)
             };
 
             section.Questions.Add(question);
@@ -1139,31 +1143,6 @@ public partial class MainWindow : Window
         BankQuestionList.SelectedItems.Clear();
         StatusText.Text = PersianDigits.ToPersian(selected.Count.ToString()) +
             " سؤال به‌صورت نسخه مستقل از بانک وارد آزمون شد؛ بانک اصلی بدون تغییر باقی ماند.";
-    }
-
-    private string CreatePlainTextPackage(string text)
-    {
-        var document = new FlowDocument
-        {
-            FlowDirection = FlowDirection.RightToLeft,
-            Language = XmlLanguage.GetLanguage("fa-IR"),
-            FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
-            FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d
-        };
-        var lines = (text ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-        foreach (var line in lines)
-        {
-            document.Blocks.Add(new Paragraph(new Run(line))
-            {
-                FlowDirection = FlowDirection.RightToLeft,
-                TextAlignment = TextAlignment.Right
-            });
-        }
-
-        using var stream = new MemoryStream();
-        var range = new TextRange(document.ContentStart, document.ContentEnd);
-        range.Save(stream, DataFormats.XamlPackage);
-        return Convert.ToBase64String(stream.ToArray());
     }
 
     private void AddQuestion_Click(object sender, RoutedEventArgs e)
