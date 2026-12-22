@@ -1931,6 +1931,43 @@ public partial class MainWindow : Window
         StatusText.Text = successMessage;
     }
 
+    private void ShrinkImage_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.ResizeSelectedImage(editor, 0.85),
+            "اندازه تصویر ۱۵٪ کوچک شد.");
+
+    private void EnlargeImage_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.ResizeSelectedImage(editor, 1.15),
+            "اندازه تصویر ۱۵٪ بزرگ شد.");
+
+    private void FitImage_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(RichTextImageEditor.FitSelectedImageToEditorWidth,
+            "اندازه تصویر متناسب با عرض ناحیه سؤال تنظیم شد.");
+
+    private void CenterImage_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.SetSelectedImageAlignment(editor, TextAlignment.Center),
+            "تصویر وسط‌چین شد.");
+
+    private void AlignImageRight_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.SetSelectedImageAlignment(editor, TextAlignment.Right),
+            "تصویر راست‌چین شد.");
+
+    private void AlignImageLeft_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.SetSelectedImageAlignment(editor, TextAlignment.Left),
+            "تصویر چپ‌چین شد.");
+
+    private void ApplyImageOperation(Func<RichTextBox, bool> operation, string successMessage)
+    {
+        if (!operation(QuestionEditor))
+        {
+            StatusText.Text = "ابتدا تصویر موردنظر را در متن سؤال انتخاب کنید.";
+            return;
+        }
+
+        CommitQuestionEditor();
+        UpdatePreview();
+        StatusText.Text = successMessage;
+    }
+
     private void InsertImage_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -1959,12 +1996,16 @@ public partial class MainWindow : Window
                 source = grey;
             }
 
+            var initialWidth = Math.Min(source.Width, 420d);
             var image = new System.Windows.Controls.Image
             {
                 Source = source,
+                Width = initialWidth,
+                Height = initialWidth * source.Height / source.Width,
                 MaxWidth = 440,
-                MaxHeight = 340,
+                MaxHeight = 1200,
                 Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(4),
                 SnapsToDevicePixels = true
             };
