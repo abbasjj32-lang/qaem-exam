@@ -126,6 +126,12 @@
                     <Button Content="چپ" Click="AlignLeft_Click"/>
                     <Separator/>
                     <Button Content="تصویر" Click="InsertImage_Click"/>
+                    <Button Content="تصویر −" Click="ShrinkImage_Click" ToolTip="کوچک‌کردن تصویر انتخاب‌شده"/>
+                    <Button Content="تصویر +" Click="EnlargeImage_Click" ToolTip="بزرگ‌کردن تصویر انتخاب‌شده بدون تغییر نسبت"/>
+                    <Button Content="تناسب عرض" Click="FitImage_Click" ToolTip="تنظیم تصویر متناسب با عرض ناحیه سؤال"/>
+                    <Button Content="تصویر وسط" Click="CenterImage_Click" ToolTip="وسط‌چین کردن پاراگراف تصویر"/>
+                    <Button Content="تصویر راست" Click="AlignImageRight_Click"/>
+                    <Button Content="تصویر چپ" Click="AlignImageLeft_Click"/>
                     <Separator/>
                     <Button Content="جدول ۲×۲" Click="InsertTable_Click" ToolTip="درج جدول دو ردیف و دو ستون در محل نشانگر"/>
                     <Button Content="ردیف +" Click="AddTableRow_Click" ToolTip="افزودن ردیف بعد از ردیف جاری"/>
