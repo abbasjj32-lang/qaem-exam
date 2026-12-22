@@ -338,6 +338,20 @@ public static class QBankRichContentRenderer
             }
         }
 
+        var tableCells = table.RowGroups.SelectMany(rowGroup => rowGroup.Rows)
+            .SelectMany(row => row.Cells).ToList();
+        for (var index = 0; index < tableCells.Count; index++)
+        {
+            var cell = tableCells[index];
+            cell.KeepTogether = true;
+            cell.KeepWithNext = index < tableCells.Count - 1;
+            foreach (var paragraph in cell.Blocks.OfType<Paragraph>())
+            {
+                paragraph.KeepTogether = true;
+                paragraph.KeepWithNext = index < tableCells.Count - 1;
+            }
+        }
+
         return table;
     }
 
