@@ -116,7 +116,7 @@ public static class ExamTextSearchService
             question.RichContentPackageBase64 = Convert.ToBase64String(output.ToArray());
             return count;
         }
-        catch (Exception exception) when (exception is FormatException or InvalidOperationException or XamlParseException)
+        catch (Exception exception) when (exception is FormatException or XamlParseException)
         {
             // Preserve a legacy or unsupported rich-content package without corrupting it.
             return 0;
