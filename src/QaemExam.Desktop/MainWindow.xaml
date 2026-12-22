@@ -225,6 +225,35 @@
                         </ScrollViewer>
                     </TabItem>
 
+                    <TabItem Header="بانک سؤال">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="10" FlowDirection="RightToLeft">
+                                <TextBlock Text="جست‌وجو در بانک سؤال محلی" FontSize="16" FontWeight="Bold" Margin="0,2,0,10"/>
+                                <TextBlock Text="درس"/>
+                                <TextBox x:Name="BankSubjectBox" ToolTip="در صورت خالی بودن، همه درس‌ها جست‌وجو می‌شوند"/>
+                                <TextBlock Text="پایه / نوبت"/>
+                                <TextBox x:Name="BankGradeBox" ToolTip="در صورت خالی بودن، همه پایه‌ها جست‌وجو می‌شوند"/>
+                                <TextBlock Text="عبارت جست‌وجو"/>
+                                <TextBox x:Name="BankSearchBox" ToolTip="بخشی از متن سؤال را وارد کنید"/>
+                                <Button Content="جست‌وجو" Click="SearchBank_Click" Background="#0F4C81" Foreground="White"/>
+                                <TextBlock Text="نتایج" FontWeight="SemiBold" Margin="0,8,0,4"/>
+                                <ListBox x:Name="BankQuestionList" Height="280" BorderBrush="#DCE4EC" Background="#FAFCFE">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="5" FlowDirection="RightToLeft">
+                                                <TextBlock Text="{Binding Prompt}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Subject}" FontSize="11" Foreground="#64748B"/>
+                                                <TextBlock Text="{Binding Grade}" FontSize="11" Foreground="#64748B"/>
+                                                <TextBlock Text="{Binding Marks}" FontSize="11" Foreground="#0F4C81"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Button Content="افزودن سؤال انتخاب‌شده به آزمون جاری" Click="AddBankQuestion_Click" Background="#EAF5F4" BorderBrush="#B9DEDB"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
                     <TabItem Header="سربرگ">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="10" FlowDirection="RightToLeft">
