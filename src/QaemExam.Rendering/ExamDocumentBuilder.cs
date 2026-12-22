@@ -109,7 +109,7 @@ public sealed class ExamDocumentBuilder
         var totalLabel = CreateCell("جمع نمرات", TextAlignment.Center, Grey, true);
         totalLabel.ColumnSpan = 2;
         totalRow.Cells.Add(totalLabel);
-        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(exam.TotalMarks), TextAlignment.Center, Grey, true));
+        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam)), TextAlignment.Center, Grey, true));
         questionsTable.RowGroups[0].Rows.Add(totalRow);
         document.Blocks.Add(questionsTable);
 
@@ -151,7 +151,7 @@ public sealed class ExamDocumentBuilder
 
         var table = CreateTable([11, 160, 9]);
         AddRow(table, "ردیف", "پاسخ صحیح", "بارم", Grey, true);
-        foreach (var answer in exam.AnswerKey.OrderBy(item => item.QuestionNumber))
+        foreach (var answer in exam.AnswerKey.Where(item => !string.IsNullOrWhiteSpace(item.Answer)).OrderBy(item => item.QuestionNumber))
         {
             AddRow(table,
                 PersianDigits.ToPersian(answer.QuestionNumber.ToString()),
@@ -159,7 +159,7 @@ public sealed class ExamDocumentBuilder
                 PersianDigits.FormatMark(answer.Marks));
         }
 
-        AddRow(table, "جمع نمرات", "", PersianDigits.FormatMark(exam.TotalMarks), Grey, true);
+        AddRow(table, "جمع نمرات", "", PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam)), Grey, true);
         document.Blocks.Add(table);
         return document;
     }
