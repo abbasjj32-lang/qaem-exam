@@ -98,6 +98,70 @@ public partial class MainWindow : Window
         VerifyRichTextTableEditorOperations();
         VerifyRichTextImageEditorOperations();
         VerifyExamTextSearchOperations();
+        VerifyExamPreflightOperations();
+    }
+
+    private static void VerifyExamPreflightOperations()
+    {
+        var validExam = new ExamDocument
+        {
+            TotalMarks = 2m,
+            Sections =
+            [
+                new QuestionSection
+                {
+                    Title = "بخش اول",
+                    Questions =
+                    [
+                        new QuestionItem
+                        {
+                            Id = "valid-question",
+                            Number = 1,
+                            Kind = QuestionKind.Essay,
+                            Prompt = "سؤال معتبر",
+                            Marks = 2m
+                        }
+                    ]
+                }
+            ]
+        };
+        if (ExamPreflightValidator.Validate(validExam).Count != 0)
+            throw new InvalidOperationException("The preflight validator reported issues for a valid exam.");
+
+        var invalidExam = new ExamDocument
+        {
+            TotalMarks = 20m,
+            Sections =
+            [
+                new QuestionSection
+                {
+                    Title = "بخش اول",
+                    Questions =
+                    [
+                        new QuestionItem
+                        {
+                            Id = "invalid-question",
+                            Number = 1,
+                            Kind = QuestionKind.MultipleChoice,
+                            Prompt = "",
+                            Marks = 0.1m,
+                            Options = ["فقط یک گزینه"],
+                            RichContentPackageBase64 = "not-a-valid-xaml-package"
+                        }
+                    ]
+                }
+            ]
+        };
+        var issues = ExamPreflightValidator.Validate(invalidExam);
+        if (!issues.Any(issue => issue.Severity == PreflightSeverity.Error &&
+                                 issue.QuestionId == "invalid-question" &&
+                                 issue.Message.Contains("بارم", StringComparison.Ordinal)) ||
+            !issues.Any(issue => issue.Severity == PreflightSeverity.Error &&
+                                 issue.QuestionId == "invalid-question" &&
+                                 issue.Message.Contains("خالی", StringComparison.Ordinal)) ||
+            !issues.Any(issue => issue.Severity == PreflightSeverity.Warning &&
+                                 issue.QuestionId == "invalid-question"))
+            throw new InvalidOperationException("The preflight validator did not detect and locate invalid question content.");
     }
 
     private static void VerifyExamTextSearchOperations()
