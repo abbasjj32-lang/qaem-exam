@@ -11,7 +11,9 @@ AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf64}\QaemSystem\QaemExam
 DefaultGroupName={#MyAppName}
+ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
+MinVersion=10.0
 PrivilegesRequired=admin
 WizardStyle=modern
 SetupIconFile=..\src\QaemExam.Desktop\Assets\qaemexam.ico
@@ -56,8 +58,21 @@ begin
   for I := 1 to Length(Value) do
   begin
     C := Value[I];
-    if ((C >= '0') and (C <= '9')) or ((UpCase(C) >= 'A') and (UpCase(C) <= 'Z')) then
-      Result := Result + UpCase(C);
+    case C of
+      '۰', '٠': Result := Result + '0';
+      '۱', '١': Result := Result + '1';
+      '۲', '٢': Result := Result + '2';
+      '۳', '٣': Result := Result + '3';
+      '۴', '٤': Result := Result + '4';
+      '۵', '٥': Result := Result + '5';
+      '۶', '٦': Result := Result + '6';
+      '۷', '٧': Result := Result + '7';
+      '۸', '٨': Result := Result + '8';
+      '۹', '٩': Result := Result + '9';
+    else
+      if ((C >= '0') and (C <= '9')) or ((UpCase(C) >= 'A') and (UpCase(C) <= 'Z')) then
+        Result := Result + UpCase(C);
+    end;
   end;
 end;
 
