@@ -239,6 +239,10 @@ public partial class MainWindow : Window
             DistrictOfficeBox.Text = _exam.Letterhead.DistrictOffice;
             SchoolNameBox.Text = _exam.Letterhead.SchoolName;
             SubjectNameBox.Text = _exam.Letterhead.SubjectName;
+            if (string.IsNullOrWhiteSpace(BankSubjectBox.Text))
+                BankSubjectBox.Text = _exam.Letterhead.SubjectName;
+            if (string.IsNullOrWhiteSpace(BankGradeBox.Text))
+                BankGradeBox.Text = _exam.Letterhead.GradeAndTerm;
             ExamTitleBox.Text = _exam.Letterhead.ExamTitle;
             GradeAndTermBox.Text = _exam.Letterhead.GradeAndTerm;
             DurationBox.Text = _exam.Letterhead.Duration;
@@ -726,6 +730,60 @@ public partial class MainWindow : Window
         SectionTitleBox.Text = section.Title;
         UpdatePreview();
         StatusText.Text = "بخش جدید اضافه شد؛ عنوان آن را می‌توانید تغییر دهید.";
+    }
+
+    private async void SearchBank_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var results = await _libraryService.SearchQuestionsAsync(
+                BankSubjectBox.Text,
+                BankGradeBox.Text,
+                BankSearchBox.Text);
+            BankQuestionList.ItemsSource = results;
+            StatusText.Text = results.Count == 0
+                ? "سؤالی با این معیارها در کتابخانه محلی پیدا نشد."
+                : $"{PersianDigits.ToPersian(results.Count.ToString())} سؤال در بانک محلی پیدا شد.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("جست‌وجو در بانک سؤال ناموفق بود:\n" + ex.Message,
+                "بانک سؤال", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void AddBankQuestion_Click(object sender, RoutedEventArgs e)
+    {
+        if (BankQuestionList.SelectedItem is not QuestionBankRecord record)
+        {
+            MessageBox.Show("ابتدا یک سؤال از نتایج جست‌وجو انتخاب کنید.",
+                "بانک سؤال", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var number = AllQuestions.Select(question => question.Number).DefaultIfEmpty(0).Max() + 1;
+        var question = new QuestionItem
+        {
+            Number = number,
+            Kind = record.Kind,
+            Prompt = record.Prompt,
+            Marks = record.Marks,
+            Parts = [.. record.Parts],
+            Options = [.. record.Options],
+            RichContentPackageBase64 = record.RichContentPackageBase64
+        };
+
+        GetCurrentSection().Questions.Add(question);
+        _exam.AnswerKey.Add(new AnswerKeyEntry
+        {
+            QuestionNumber = number,
+            Answer = record.Answer,
+            Marks = record.Marks
+        });
+        _showAnswerKey = false;
+        RefreshQuestionList(question);
+        UpdatePreview();
+        StatusText.Text = "سؤال از بانک محلی به آزمون جاری افزوده شد.";
     }
 
     private void AddQuestion_Click(object sender, RoutedEventArgs e)
