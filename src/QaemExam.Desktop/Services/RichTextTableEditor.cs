@@ -120,7 +120,8 @@ public static class RichTextTableEditor
 
         var rowIndex = rows.IndexOf(context.Row);
         context.RowGroup.Rows.Remove(context.Row);
-        var targetRow = rows.ElementAt(Math.Min(rowIndex, rows.Count - 2));
+        var remainingRows = context.RowGroup.Rows.Cast<TableRow>().ToList();
+        var targetRow = remainingRows.ElementAt(Math.Min(rowIndex, remainingRows.Count - 1));
         var targetCell = targetRow.Cells.ElementAt(Math.Min(context.ColumnIndex, targetRow.Cells.Count - 1));
         editor.CaretPosition = targetCell.ContentStart;
         return true;
