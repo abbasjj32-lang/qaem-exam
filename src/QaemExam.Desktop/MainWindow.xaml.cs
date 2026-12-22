@@ -1740,7 +1740,12 @@ public partial class MainWindow : Window
     {
         if (_loadingUi || !_readyForEdits)
             return;
-        UpdatePreview();
+
+        // Never rebuild the paginated FlowDocument synchronously while a text
+        // control is still processing keyboard input. Coalesce rapid edits and
+        // serialize the editor state once the user pauses briefly.
+        _previewTimer.Stop();
+        _previewTimer.Start();
     }
 
     private void LetterheadTextChanged(object sender, TextChangedEventArgs e)
