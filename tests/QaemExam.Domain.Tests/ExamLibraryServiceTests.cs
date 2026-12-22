@@ -41,6 +41,13 @@ public sealed class ExamLibraryServiceTests
                 ]
             };
 
+            exam.AnswerKey.Add(new AnswerKeyEntry
+            {
+                QuestionNumber = 1,
+                Answer = "مجموعه اعداد حقیقی",
+                Marks = 2m
+            });
+
             var savedPath = await service.SaveAutosaveAsync(exam);
             var results = await service.SearchQuestionsAsync("ریاضی", "پایه دهم", "دامنه تابع");
 
@@ -49,6 +56,7 @@ public sealed class ExamLibraryServiceTests
             Assert.Single(results);
             Assert.Equal(exam.Id, results[0].ExamId);
             Assert.Equal("دامنه تابع را تعیین کنید.", results[0].Prompt);
+            Assert.Equal("مجموعه اعداد حقیقی", results[0].Answer);
         }
         finally
         {
