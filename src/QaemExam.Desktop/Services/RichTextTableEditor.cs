@@ -101,6 +101,7 @@ public static class RichTextTableEditor
 
         var currentRowIndex = context.RowGroup.Rows.IndexOf(context.Row);
         context.RowGroup.Rows.Insert(currentRowIndex + 1, newRow);
+        ConfigureTablePagination(context.Table);
         editor.CaretPosition = newRow.Cells.ElementAt(Math.Min(context.ColumnIndex, newRow.Cells.Count - 1)).ContentStart;
         return true;
     }
@@ -116,6 +117,7 @@ public static class RichTextTableEditor
         {
             foreach (var cell in context.Row.Cells)
                 ClearCell(cell);
+            ConfigureTablePagination(context.Table);
             editor.CaretPosition = context.Row.Cells.First().ContentStart;
             return true;
         }
@@ -125,6 +127,7 @@ public static class RichTextTableEditor
         var remainingRows = context.RowGroup.Rows.Cast<TableRow>().ToList();
         var targetRow = remainingRows.ElementAt(Math.Min(rowIndex, remainingRows.Count - 1));
         var targetCell = targetRow.Cells.ElementAt(Math.Min(context.ColumnIndex, targetRow.Cells.Count - 1));
+        ConfigureTablePagination(context.Table);
         editor.CaretPosition = targetCell.ContentStart;
         return true;
     }
@@ -147,6 +150,7 @@ public static class RichTextTableEditor
                 selectedCell = cell;
         }
 
+        ConfigureTablePagination(context.Table);
         if (selectedCell is not null)
             editor.CaretPosition = selectedCell.ContentStart;
         return true;
@@ -165,6 +169,7 @@ public static class RichTextTableEditor
             foreach (var row in rows)
                 foreach (var cell in row.Cells)
                     ClearCell(cell);
+            ConfigureTablePagination(context.Table);
             editor.CaretPosition = context.Cell.ContentStart;
             return true;
         }
@@ -185,6 +190,7 @@ public static class RichTextTableEditor
         }
 
         var targetCell = context.Row.Cells.ElementAt(Math.Min(context.ColumnIndex, context.Row.Cells.Count - 1));
+        ConfigureTablePagination(context.Table);
         editor.CaretPosition = targetCell.ContentStart;
         return true;
     }
@@ -214,6 +220,7 @@ public static class RichTextTableEditor
 
         context.Cell.ColumnSpan = 2;
         context.Row.Cells.RemoveAt(context.ColumnIndex + 1);
+        ConfigureTablePagination(context.Table);
         editor.CaretPosition = context.Cell.ContentStart;
         return true;
     }
@@ -244,6 +251,7 @@ public static class RichTextTableEditor
             context.Row.Cells.Insert(insertAt++, newCell);
         }
 
+        ConfigureTablePagination(context.Table);
         editor.CaretPosition = context.Cell.ContentStart;
         return true;
     }
@@ -294,6 +302,7 @@ public static class RichTextTableEditor
             }
         }
 
+        ConfigureTablePagination(table);
         return true;
     }
 
@@ -497,7 +506,8 @@ public static class RichTextTableEditor
             Padding = template?.Padding ?? new Thickness(5),
             Background = template?.Background ?? Brushes.White,
             Tag = template?.Tag,
-            TextAlignment = template?.TextAlignment ?? TextAlignment.Right
+            TextAlignment = template?.TextAlignment ?? TextAlignment.Right,
+            KeepTogether = true
         };
         cell.Blocks.Add(new Paragraph(new Run(string.Empty))
         {
@@ -545,12 +555,16 @@ public static class RichTextTableEditor
         for (var index = 0; index < cells.Count; index++)
         {
             var cell = cells[index];
+            var isLastCell = index == cells.Count - 1;
             cell.KeepTogether = true;
-            cell.KeepWithNext = index < cells.Count - 1;
-            foreach (var paragraph in EnumerateParagraphs(cell.Blocks))
+            cell.KeepWithNext = !isLastCell;
+
+            var paragraphs = EnumerateParagraphs(cell.Blocks).ToList();
+            for (var paragraphIndex = 0; paragraphIndex < paragraphs.Count; paragraphIndex++)
             {
-                paragraph.KeepTogether = true;
-                paragraph.KeepWithNext = index < cells.Count - 1;
+                paragraphs[paragraphIndex].KeepTogether = true;
+                paragraphs[paragraphIndex].KeepWithNext =
+                    paragraphIndex < paragraphs.Count - 1 || !isLastCell;
             }
         }
     }
