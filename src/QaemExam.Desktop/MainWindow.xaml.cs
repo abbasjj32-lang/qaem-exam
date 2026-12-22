@@ -115,7 +115,8 @@ public partial class MainWindow : Window
         try
         {
             var currentYear = PersianExamDate.CurrentYear;
-            AddDateItems(ExamYearBox, Enumerable.Range(Math.Max(1, currentYear - 2), 13)
+            var firstSupportedYear = 1300;
+            AddDateItems(ExamYearBox, Enumerable.Range(firstSupportedYear, currentYear + 10 - firstSupportedYear + 1)
                 .Select(year => (PersianDigits.ToPersian(year.ToString()), (int?)year)));
             var monthNames = new[]
             {
@@ -169,7 +170,11 @@ public partial class MainWindow : Window
         var month = SelectedNumber(ExamMonthBox);
         var maximum = year.HasValue && month.HasValue
             ? PersianExamDate.DaysInMonth(year.Value, month.Value)
-            : 31;
+            : month is >= 1 and <= 6
+                ? 31
+                : month is >= 7 and <= 12
+                    ? 30
+                    : 31;
 
         _updatingDateSelectors = true;
         try
@@ -523,6 +528,8 @@ public partial class MainWindow : Window
         {
             CommitQuestionEditor();
             ApplyLetterheadFields();
+            if (SectionTitleBox is not null && _exam.Sections.Count > 0)
+                GetCurrentSection().Title = SectionTitleBox.Text.Trim();
             var document = _showAnswerKey
                 ? _builder.BuildAnswerKeyDocument(_exam)
                 : IncludeAnswerKeyCheck.IsChecked == true
