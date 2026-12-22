@@ -1,24 +1,24 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using Microsoft.Data.Sqlite;
 using QaemExam.Domain.Models;
 
 namespace QaemExam.Infrastructure.Storage;
 
 /// <summary>
-/// Stores local autosave copies and a searchable JSON question-bank index
-/// in the current Windows user's LocalApplicationData folder.
+/// Stores local autosave copies and a searchable SQLite question bank.
+/// Older per-folder JSON question indexes are imported on first database access.
 /// </summary>
 public sealed class ExamLibraryService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter() }
+        WriteIndented = false,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
     private readonly QexamFileStore _fileStore = new();
     private readonly string _libraryRoot;
+    private readonly SemaphoreSlim _databaseGate = new(1, 1);
 
     public ExamLibraryService(string? libraryRoot = null)
     {
@@ -29,6 +29,7 @@ public sealed class ExamLibraryService
     }
 
     public string LibraryRoot => _libraryRoot;
+    public string DatabasePath => Path.Combine(LibraryRoot, "question-bank.db");
 
     public async Task<string> SaveAutosaveAsync(ExamDocument exam, CancellationToken cancellationToken = default)
     {
@@ -43,8 +44,25 @@ public sealed class ExamLibraryService
         var fileName = $"{subject}_{grade}_{title}.qexam";
         var path = Path.Combine(directory, fileName);
         await _fileStore.SaveAsync(exam, path, cancellationToken);
-        await UpdateQuestionBankAsync(exam, directory, cancellationToken);
+        await IndexExamAsync(exam, cancellationToken);
         return path;
+    }
+
+    public async Task<string?> FindLatestAutosavePathAsync(CancellationToken cancellationToken = default)
+    {
+        if (!Directory.Exists(LibraryRoot))
+            return null;
+
+        return await Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Directory.EnumerateFiles(LibraryRoot, "*.qexam", SearchOption.AllDirectories)
+                .Where(file => !file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                .Select(file => new FileInfo(file))
+                .OrderByDescending(file => file.LastWriteTimeUtc)
+                .Select(file => file.FullName)
+                .FirstOrDefault();
+        }, cancellationToken);
     }
 
     public async Task<IReadOnlyList<QuestionBankRecord>> SearchQuestionsAsync(
@@ -53,88 +71,234 @@ public sealed class ExamLibraryService
         string? query = null,
         CancellationToken cancellationToken = default)
     {
-        var results = new List<QuestionBankRecord>();
         if (!Directory.Exists(LibraryRoot))
-            return results;
+            return [];
 
-        var files = Directory.EnumerateFiles(LibraryRoot, "question-bank.json", SearchOption.AllDirectories);
-        foreach (var file in files)
+        var connection = await OpenDatabaseAsync(cancellationToken);
+        await using (connection)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var folder = new DirectoryInfo(Path.GetDirectoryName(file)!);
-            if (!string.IsNullOrWhiteSpace(subject) &&
-                !string.Equals(folder.Parent?.Name, SafeSegment(subject, ""), StringComparison.OrdinalIgnoreCase))
-                continue;
-            if (!string.IsNullOrWhiteSpace(grade) &&
-                !string.Equals(folder.Name, SafeSegment(grade, ""), StringComparison.OrdinalIgnoreCase))
-                continue;
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT ExamId, ExamTitle, Subject, Grade, SectionTitle, QuestionNumber,
+                       Kind, Prompt, Answer, Marks, PartsJson, OptionsJson, ImageOptionsJson,
+                       RichContentPackageBase64
+                FROM Questions
+                WHERE ($subject = '' OR Subject = $subject COLLATE NOCASE)
+                  AND ($grade = '' OR Grade = $grade COLLATE NOCASE)
+                  AND ($query = '' OR Prompt LIKE '%' || $query || '%')
+                ORDER BY Subject COLLATE NOCASE, Grade COLLATE NOCASE, ExamTitle COLLATE NOCASE, QuestionNumber;
+                """;
+            command.Parameters.AddWithValue("$subject", (subject ?? string.Empty).Trim());
+            command.Parameters.AddWithValue("$grade", (grade ?? string.Empty).Trim());
+            command.Parameters.AddWithValue("$query", (query ?? string.Empty).Trim());
 
-            await using var stream = File.OpenRead(file);
-            var records = await JsonSerializer.DeserializeAsync<List<QuestionBankRecord>>(
-                stream, JsonOptions, cancellationToken) ?? [];
-            results.AddRange(records.Where(record =>
-                string.IsNullOrWhiteSpace(query) ||
-                record.Prompt.Contains(query, StringComparison.CurrentCultureIgnoreCase)));
-        }
-
-        return results;
-    }
-
-    private static async Task UpdateQuestionBankAsync(
-        ExamDocument exam, string directory, CancellationToken cancellationToken)
-    {
-        var path = Path.Combine(directory, "question-bank.json");
-        var records = new List<QuestionBankRecord>();
-
-        if (File.Exists(path))
-        {
-            await using var existing = File.OpenRead(path);
-            records = await JsonSerializer.DeserializeAsync<List<QuestionBankRecord>>(
-                existing, JsonOptions, cancellationToken) ?? [];
-        }
-
-        records.RemoveAll(record => string.Equals(record.ExamId, exam.Id, StringComparison.Ordinal));
-        foreach (var section in exam.Sections)
-        {
-            foreach (var question in section.Questions)
+            var results = new List<QuestionBankRecord>();
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
             {
-                records.Add(new QuestionBankRecord
+                results.Add(new QuestionBankRecord
                 {
-                    ExamId = exam.Id,
-                    ExamTitle = exam.Letterhead.ExamTitle,
-                    Subject = exam.Letterhead.SubjectName,
-                    Grade = exam.Letterhead.GradeAndTerm,
-                    SectionTitle = section.Title,
-                    QuestionNumber = question.Number,
-                    Kind = question.Kind,
-                    Prompt = question.Prompt,
-                    Answer = exam.AnswerKey.FirstOrDefault(answer => answer.QuestionNumber == question.Number)?.Answer ?? string.Empty,
-                    Marks = question.Marks,
-                    Parts = [.. question.Parts],
-                    Options = [.. question.Options],
-                    ImageOptions = question.ImageOptions.Select(option => new QuestionImageOption
-                    {
-                        Label = option.Label,
-                        ImageBase64 = option.ImageBase64
-                    }).ToList(),
-                    RichContentPackageBase64 = question.RichContentPackageBase64
+                    ExamId = reader.GetString(0),
+                    ExamTitle = reader.GetString(1),
+                    Subject = reader.GetString(2),
+                    Grade = reader.GetString(3),
+                    SectionTitle = reader.GetString(4),
+                    QuestionNumber = reader.GetInt32(5),
+                    Kind = Enum.TryParse<QuestionKind>(reader.GetString(6), out var kind) ? kind : QuestionKind.Essay,
+                    Prompt = reader.GetString(7),
+                    Answer = reader.GetString(8),
+                    Marks = reader.GetDecimal(9),
+                    Parts = DeserializeList<string>(reader.GetString(10)),
+                    Options = DeserializeList<string>(reader.GetString(11)),
+                    ImageOptions = DeserializeList<QuestionImageOption>(reader.GetString(12)),
+                    RichContentPackageBase64 = reader.IsDBNull(13) ? null : reader.GetString(13)
                 });
             }
-        }
 
-        var temp = path + ".tmp";
+            return results;
+        }
+    }
+
+    private async Task IndexExamAsync(ExamDocument exam, CancellationToken cancellationToken)
+    {
+        var connection = await OpenDatabaseAsync(cancellationToken);
+        await using (connection)
+        await using (var transaction = await connection.BeginTransactionAsync(cancellationToken))
+        {
+            await using (var delete = connection.CreateCommand())
+            {
+                delete.Transaction = (SqliteTransaction)transaction;
+                delete.CommandText = "DELETE FROM Questions WHERE ExamId = $examId;";
+                delete.Parameters.AddWithValue("$examId", exam.Id);
+                await delete.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await using var insert = connection.CreateCommand();
+            insert.Transaction = (SqliteTransaction)transaction;
+            insert.CommandText = """
+                INSERT INTO Questions
+                (ExamId, ExamTitle, Subject, Grade, SectionTitle, QuestionNumber, Kind, Prompt, Answer, Marks,
+                 PartsJson, OptionsJson, ImageOptionsJson, RichContentPackageBase64)
+                VALUES
+                ($examId, $examTitle, $subject, $grade, $section, $number, $kind, $prompt, $answer, $marks,
+                 $parts, $options, $imageOptions, $richContent);
+                """;
+
+            foreach (var section in exam.Sections)
+            {
+                foreach (var question in section.Questions)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var parameters = insert.Parameters;
+                    parameters.Clear();
+                    parameters.AddWithValue("$examId", exam.Id);
+                    parameters.AddWithValue("$examTitle", exam.Letterhead.ExamTitle ?? string.Empty);
+                    parameters.AddWithValue("$subject", exam.Letterhead.SubjectName ?? string.Empty);
+                    parameters.AddWithValue("$grade", exam.Letterhead.GradeAndTerm ?? string.Empty);
+                    parameters.AddWithValue("$section", section.Title ?? string.Empty);
+                    parameters.AddWithValue("$number", question.Number);
+                    parameters.AddWithValue("$kind", question.Kind.ToString());
+                    parameters.AddWithValue("$prompt", question.Prompt ?? string.Empty);
+                    parameters.AddWithValue("$answer", exam.AnswerKey.FirstOrDefault(answer =>
+                        answer.QuestionNumber == question.Number)?.Answer ?? string.Empty);
+                    parameters.AddWithValue("$marks", question.Marks);
+                    parameters.AddWithValue("$parts", JsonSerializer.Serialize(question.Parts, JsonOptions));
+                    parameters.AddWithValue("$options", JsonSerializer.Serialize(question.Options, JsonOptions));
+                    parameters.AddWithValue("$imageOptions", JsonSerializer.Serialize(question.ImageOptions, JsonOptions));
+                    parameters.AddWithValue("$richContent", (object?)question.RichContentPackageBase64 ?? DBNull.Value);
+                    await insert.ExecuteNonQueryAsync(cancellationToken);
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+    }
+
+    private async Task<SqliteConnection> OpenDatabaseAsync(CancellationToken cancellationToken)
+    {
+        await _databaseGate.WaitAsync(cancellationToken);
         try
         {
-            await using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-                await JsonSerializer.SerializeAsync(stream, records, JsonOptions, cancellationToken);
-            File.Move(temp, path, true);
+            Directory.CreateDirectory(LibraryRoot);
+            var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = DatabasePath,
+                Mode = SqliteOpenMode.ReadWriteCreate,
+                Cache = SqliteCacheMode.Shared
+            }.ToString());
+            await connection.OpenAsync(cancellationToken);
+
+            await using (var schema = connection.CreateCommand())
+            {
+                schema.CommandText = """
+                    PRAGMA journal_mode = WAL;
+                    CREATE TABLE IF NOT EXISTS Questions (
+                        ExamId TEXT NOT NULL,
+                        ExamTitle TEXT NOT NULL,
+                        Subject TEXT NOT NULL,
+                        Grade TEXT NOT NULL,
+                        SectionTitle TEXT NOT NULL,
+                        QuestionNumber INTEGER NOT NULL,
+                        Kind TEXT NOT NULL,
+                        Prompt TEXT NOT NULL,
+                        Answer TEXT NOT NULL,
+                        Marks TEXT NOT NULL,
+                        PartsJson TEXT NOT NULL,
+                        OptionsJson TEXT NOT NULL,
+                        ImageOptionsJson TEXT NOT NULL,
+                        RichContentPackageBase64 TEXT NULL,
+                        PRIMARY KEY (ExamId, QuestionNumber)
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_Questions_SubjectGrade
+                    ON Questions (Subject COLLATE NOCASE, Grade COLLATE NOCASE);
+                    CREATE TABLE IF NOT EXISTS LibraryMetadata (
+                        [Key] TEXT PRIMARY KEY,
+                        Value TEXT NOT NULL
+                    );
+                    """;
+                await schema.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await MigrateLegacyJsonAsync(connection, cancellationToken);
+            return connection;
+        }
+        catch
+        {
+            throw;
         }
         finally
         {
-            if (File.Exists(temp))
-                File.Delete(temp);
+            _databaseGate.Release();
         }
     }
+
+    private async Task MigrateLegacyJsonAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        const string migrationKey = "legacy-json-import-v1";
+        await using (var check = connection.CreateCommand())
+        {
+            check.CommandText = "SELECT Value FROM LibraryMetadata WHERE [Key] = $key;";
+            check.Parameters.AddWithValue("$key", migrationKey);
+            if (await check.ExecuteScalarAsync(cancellationToken) is not null)
+                return;
+        }
+
+        var legacyFiles = Directory.EnumerateFiles(LibraryRoot, "question-bank.json", SearchOption.AllDirectories).ToArray();
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        foreach (var path in legacyFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await using var stream = File.OpenRead(path);
+            var records = await JsonSerializer.DeserializeAsync<List<QuestionBankRecord>>(
+                stream, JsonOptions, cancellationToken) ?? [];
+            foreach (var record in records)
+                await InsertLegacyRecordAsync(connection, (SqliteTransaction)transaction, record, cancellationToken);
+        }
+
+        await using (var mark = connection.CreateCommand())
+        {
+            mark.Transaction = (SqliteTransaction)transaction;
+            mark.CommandText = "INSERT OR REPLACE INTO LibraryMetadata ([Key], Value) VALUES ($key, $value);";
+            mark.Parameters.AddWithValue("$key", migrationKey);
+            mark.Parameters.AddWithValue("$value", DateTimeOffset.UtcNow.ToString("O"));
+            await mark.ExecuteNonQueryAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private static async Task InsertLegacyRecordAsync(
+        SqliteConnection connection, SqliteTransaction transaction,
+        QuestionBankRecord record, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT OR REPLACE INTO Questions
+            (ExamId, ExamTitle, Subject, Grade, SectionTitle, QuestionNumber, Kind, Prompt, Answer, Marks,
+             PartsJson, OptionsJson, ImageOptionsJson, RichContentPackageBase64)
+            VALUES
+            ($examId, $examTitle, $subject, $grade, $section, $number, $kind, $prompt, $answer, $marks,
+             $parts, $options, $imageOptions, $richContent);
+            """;
+        command.Parameters.AddWithValue("$examId", record.ExamId);
+        command.Parameters.AddWithValue("$examTitle", record.ExamTitle ?? string.Empty);
+        command.Parameters.AddWithValue("$subject", record.Subject ?? string.Empty);
+        command.Parameters.AddWithValue("$grade", record.Grade ?? string.Empty);
+        command.Parameters.AddWithValue("$section", record.SectionTitle ?? string.Empty);
+        command.Parameters.AddWithValue("$number", record.QuestionNumber);
+        command.Parameters.AddWithValue("$kind", record.Kind.ToString());
+        command.Parameters.AddWithValue("$prompt", record.Prompt ?? string.Empty);
+        command.Parameters.AddWithValue("$answer", record.Answer ?? string.Empty);
+        command.Parameters.AddWithValue("$marks", record.Marks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$parts", JsonSerializer.Serialize(record.Parts ?? [], JsonOptions));
+        command.Parameters.AddWithValue("$options", JsonSerializer.Serialize(record.Options ?? [], JsonOptions));
+        command.Parameters.AddWithValue("$imageOptions", JsonSerializer.Serialize(record.ImageOptions ?? [], JsonOptions));
+        command.Parameters.AddWithValue("$richContent", (object?)record.RichContentPackageBase64 ?? DBNull.Value);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static List<T> DeserializeList<T>(string json) =>
+        JsonSerializer.Deserialize<List<T>>(json, JsonOptions) ?? [];
 
     private static string SafeSegment(string? value, string fallback)
     {
