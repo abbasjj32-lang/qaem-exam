@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -31,6 +32,10 @@ public partial class MainWindow : Window
     private bool _showAnswerKey;
     private bool _readyForEdits;
     private bool _updatingDateSelectors;
+    private bool _hasPendingChanges;
+    private bool _autoSaveInProgress;
+    private bool _closeRequestedAfterAutoSave;
+    private bool _closeAfterSaved;
 
     public MainWindow()
     {
@@ -519,6 +524,7 @@ public partial class MainWindow : Window
             UpdateMarksStatus();
             if (_readyForEdits)
             {
+                _hasPendingChanges = true;
                 _autosaveTimer.Stop();
                 _autosaveTimer.Start();
             }
@@ -615,6 +621,7 @@ public partial class MainWindow : Window
             await _fileStore.SaveAsync(_exam, _currentFilePath);
             var libraryPath = await _libraryService.SaveAutosaveAsync(_exam);
             _autosaveTimer.Stop();
+            _hasPendingChanges = false;
             StatusText.Text = "ذخیره شد؛ نسخه کتابخانه نیز به‌روزرسانی شد: " + Path.GetFileName(libraryPath);
         }
         catch (Exception ex)
@@ -751,16 +758,73 @@ public partial class MainWindow : Window
     private async void AutoSaveTimer_Tick(object? sender, EventArgs e)
     {
         _autosaveTimer.Stop();
+        if (!_hasPendingChanges)
+            return;
+
+        _autoSaveInProgress = true;
         try
         {
             CommitQuestionEditor();
             ApplyLetterheadFields();
             var path = await _libraryService.SaveAutosaveAsync(_exam);
+            _hasPendingChanges = false;
             StatusText.Text = "ذخیره خودکار انجام شد: " + Path.GetFileName(path);
         }
         catch (Exception ex)
         {
             StatusText.Text = "ذخیره خودکار ناموفق بود: " + ex.Message;
+            if (_closeRequestedAfterAutoSave)
+                MessageBox.Show("ذخیره خودکار انجام نشد؛ برنامه باز می‌ماند تا اطلاعات از دست نرود.\n" + ex.Message,
+                    "خطای ذخیره خودکار", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _autoSaveInProgress = false;
+            if (_closeRequestedAfterAutoSave && !_hasPendingChanges)
+            {
+                _closeRequestedAfterAutoSave = false;
+                Close();
+            }
+            else
+            {
+                _closeRequestedAfterAutoSave = false;
+            }
+        }
+    }
+
+    private async void MainWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_closeAfterSaved || !_hasPendingChanges)
+            return;
+
+        e.Cancel = true;
+        _autosaveTimer.Stop();
+
+        if (_autoSaveInProgress)
+        {
+            _closeRequestedAfterAutoSave = true;
+            return;
+        }
+
+        _autoSaveInProgress = true;
+        try
+        {
+            CommitQuestionEditor();
+            ApplyLetterheadFields();
+            await _libraryService.SaveAutosaveAsync(_exam);
+            _hasPendingChanges = false;
+            _closeAfterSaved = true;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ذخیره نهایی ناموفق بود؛ برنامه بسته نشد.";
+            MessageBox.Show("برای جلوگیری از ازدست‌رفتن اطلاعات، برنامه بسته نشد.\n" + ex.Message,
+                "خطای ذخیره‌سازی", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _autoSaveInProgress = false;
         }
     }
 
