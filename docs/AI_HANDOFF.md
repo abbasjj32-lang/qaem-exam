@@ -6,11 +6,15 @@
 
 - Repository: `abbasjj32-lang/qaem-exam`
 - شاخه توسعه جاری در زمان آخرین به‌روزرسانی: `feature/continued-development-final`
-- آخرین commit ثبت‌شده: `96f80a532d834f25c9da3c8a593700a00d09fd9c`
+- آخرین commit کد که CI کامل آن موفق شده: `96f80a532d834f25c9da3c8a593700a00d09fd9c`. پیش از هر تغییر، head واقعی شاخه را از GitHub بخوان؛ commitهای مستندات ممکن است بعد از آن باشند.
 - شاخه مبنا: `feature/persistent-version-history`
 - آخرین CI موفق: [Windows build, test and smoke check](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/50985664319)
 
-## وضعیت تست آخرین commit
+## وضعیت تست آخرین commit کد
+
+آخرین CI کامل موفق پس از اصلاح تست DOCX و مستندسازی QBank: [run 50985979748](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/50985979748).
+
+
 
 اجرای CI ویندوز برای آخرین commit با موفقیت پایان یافت:
 
