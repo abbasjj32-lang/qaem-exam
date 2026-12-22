@@ -1,0 +1,189 @@
+using System.IO;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Markup;
+using System.Windows.Media.Imaging;
+using QaemExam.Domain.Models;
+using QaemExam.Domain.Services;
+
+namespace QaemExam.Desktop.Services;
+
+public enum PreflightSeverity { Warning, Error }
+
+public sealed record PreflightIssue(
+    PreflightSeverity Severity,
+    string Message,
+    string? QuestionId = null,
+    int? QuestionNumber = null);
+
+public static class ExamPreflightValidator
+{
+    public static IReadOnlyList<PreflightIssue> Validate(ExamDocument exam)
+    {
+        ArgumentNullException.ThrowIfNull(exam);
+        var issues = new List<PreflightIssue>();
+
+        if (!MarkCalculator.IsValidExamTotal(exam.TotalMarks))
+            issues.Add(new(PreflightSeverity.Error, "نمره کل باید مثبت و مضرب ۰٫۲۵ باشد."));
+        if (!double.IsFinite(exam.Page.WidthMm) || !double.IsFinite(exam.Page.HeightMm) ||
+            exam.Page.WidthMm <= 0 || exam.Page.HeightMm <= 0)
+            issues.Add(new(PreflightSeverity.Error, "ابعاد صفحه معتبر نیست."));
+        if (exam.Page.LeftMarginMm + exam.Page.RightMarginMm >= exam.Page.WidthMm ||
+            exam.Page.TopMarginMm + exam.Page.BottomMarginMm >= exam.Page.HeightMm)
+            issues.Add(new(PreflightSeverity.Error, "حاشیه‌ها فضای قابل چاپ صفحه را از بین می‌برند."));
+
+        var questions = exam.Sections.SelectMany(section => section.Questions).ToList();
+        if (questions.Count == 0)
+            issues.Add(new(PreflightSeverity.Warning, "آزمون هنوز سؤالی ندارد."));
+
+        foreach (var section in exam.Sections)
+        {
+            if (section.Questions.Count == 0)
+                issues.Add(new(PreflightSeverity.Warning, $"بخش «{section.Title}» خالی است."));
+
+            foreach (var question in section.Questions)
+            {
+                if (!MarkCalculator.IsValidQuestionMark(question.Marks))
+                    issues.Add(new(PreflightSeverity.Error,
+                        $"بارم سؤال {question.Number} باید غیرمنفی و مضرب ۰٫۲۵ باشد.",
+                        question.Id, question.Number));
+
+                var hasPrompt = !string.IsNullOrWhiteSpace(question.Prompt);
+                var hasImageOption = question.ImageOptions.Any(option => !string.IsNullOrWhiteSpace(option.ImageBase64));
+                var hasRichContent = !string.IsNullOrWhiteSpace(question.RichContentPackageBase64);
+                if (!hasPrompt && !hasImageOption && !hasRichContent)
+                    issues.Add(new(PreflightSeverity.Error,
+                        $"متن یا محتوای سؤال {question.Number} خالی است.",
+                        question.Id, question.Number));
+
+                if (question.Kind == QuestionKind.MultipleChoice && question.Options.Count < 2)
+                    issues.Add(new(PreflightSeverity.Warning,
+                        $"سؤال چندگزینه‌ای {question.Number} کمتر از دو گزینه دارد.",
+                        question.Id, question.Number));
+                if (question.Kind == QuestionKind.FourImageChoice &&
+                    question.ImageOptions.Count(option => !string.IsNullOrWhiteSpace(option.ImageBase64)) < 2)
+                    issues.Add(new(PreflightSeverity.Warning,
+                        $"سؤال تصویری {question.Number} کمتر از دو تصویر گزینه دارد.",
+                        question.Id, question.Number));
+
+                foreach (var option in question.ImageOptions.Where(option => !string.IsNullOrWhiteSpace(option.ImageBase64)))
+                {
+                    if (!IsValidImage(option.ImageBase64!))
+                        issues.Add(new(PreflightSeverity.Error,
+                            $"تصویر گزینه «{option.Label}» در سؤال {question.Number} قابل خواندن نیست.",
+                            question.Id, question.Number));
+                }
+
+                if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
+                {
+                    try
+                    {
+                        var bytes = Convert.FromBase64String(question.RichContentPackageBase64);
+                        using var stream = new MemoryStream(bytes);
+                        var document = new FlowDocument();
+                        new TextRange(document.ContentStart, document.ContentEnd).Load(stream, DataFormats.XamlPackage);
+                        ValidateRichBlocks(document.Blocks, question, issues);
+                    }
+                    catch (Exception exception) when (exception is FormatException or InvalidOperationException or XamlParseException)
+                    {
+                        issues.Add(new(PreflightSeverity.Error,
+                            $"محتوای غنی سؤال {question.Number} خراب یا ناسازگار است.",
+                            question.Id, question.Number));
+                    }
+                }
+            }
+        }
+
+        var assigned = MarkCalculator.SumAssignedMarks(exam);
+        if (assigned > exam.TotalMarks)
+            issues.Add(new(PreflightSeverity.Error,
+                $"مجموع بارم سؤال‌ها ({assigned}) از نمره کل ({exam.TotalMarks}) بیشتر است."));
+        else if (assigned < exam.TotalMarks)
+            issues.Add(new(PreflightSeverity.Warning,
+                $"هنوز {exam.TotalMarks - assigned} نمره از بارم کل تخصیص نیافته است."));
+
+        foreach (var answer in exam.AnswerKey)
+        {
+            if (string.IsNullOrWhiteSpace(answer.Answer))
+                continue;
+            if (answer.QuestionId is null && !questions.Any(question => question.Number == answer.QuestionNumber))
+                issues.Add(new(PreflightSeverity.Warning,
+                    $"پاسخ‌نامه به سؤال شماره {answer.QuestionNumber} متصل نیست."));
+        }
+
+        return issues;
+    }
+
+    private static bool IsValidImage(string base64)
+    {
+        try
+        {
+            var bytes = Convert.FromBase64String(base64);
+            using var stream = new MemoryStream(bytes);
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.EndInit();
+            image.Freeze();
+            return image.PixelWidth > 0 && image.PixelHeight > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void ValidateRichBlocks(
+        BlockCollection blocks,
+        QuestionItem question,
+        ICollection<PreflightIssue> issues)
+    {
+        foreach (var block in blocks)
+        {
+            switch (block)
+            {
+                case Paragraph paragraph:
+                    ValidateRichInlines(paragraph.Inlines, question, issues);
+                    break;
+                case Section section:
+                    ValidateRichBlocks(section.Blocks, question, issues);
+                    break;
+                case System.Windows.Documents.List list:
+                    foreach (var item in list.ListItems)
+                        ValidateRichBlocks(item.Blocks, question, issues);
+                    break;
+                case Table table:
+                    if (table.Columns.Count == 0 || table.RowGroups.SelectMany(group => group.Rows).Any(row => row.Cells.Count == 0))
+                        issues.Add(new(PreflightSeverity.Warning,
+                            $"جدول سؤال {question.Number} ساختار کامل ندارد.",
+                            question.Id, question.Number));
+                    foreach (var cell in table.RowGroups.SelectMany(group => group.Rows).SelectMany(row => row.Cells))
+                        ValidateRichBlocks(cell.Blocks, question, issues);
+                    break;
+            }
+        }
+    }
+
+    private static void ValidateRichInlines(
+        InlineCollection inlines,
+        QuestionItem question,
+        ICollection<PreflightIssue> issues)
+    {
+        foreach (var inline in inlines)
+        {
+            switch (inline)
+            {
+                case Span span:
+                    ValidateRichInlines(span.Inlines, question, issues);
+                    break;
+                case InlineUIContainer container when container.Child is Image image:
+                    if (image.Source is null)
+                        issues.Add(new(PreflightSeverity.Error,
+                            $"تصویر داخل سؤال {question.Number} منبع معتبر ندارد.",
+                            question.Id, question.Number));
+                    break;
+            }
+        }
+    }
+}
