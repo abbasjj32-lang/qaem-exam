@@ -199,9 +199,21 @@ public partial class MainWindow : Window
             AnswerKey = [new AnswerKeyEntry { QuestionNumber = 1, Answer = "پاسخ آزمون" }]
         };
 
+        var originalRichText = new FlowDocument();
+        using (var originalRichStream = new MemoryStream(Convert.FromBase64String(
+                   exam.Sections[0].Questions[0].RichContentPackageBase64!)))
+            new TextRange(originalRichText.ContentStart, originalRichText.ContentEnd)
+                .Load(originalRichStream, DataFormats.XamlPackage);
+        var originalVisibleText = new TextRange(originalRichText.ContentStart, originalRichText.ContentEnd).Text;
+        var originalRuns = string.Join(" | ", originalRichText.Blocks.OfType<Paragraph>()
+            .SelectMany(paragraph => paragraph.Inlines.OfType<Run>())
+            .Select(run => run.Text));
+
         var replacedPhraseCount = ExamTextSearchService.ReplaceAll(exam, "نوشته ویژه", "متن تازه");
         if (replacedPhraseCount != 1)
-            throw new InvalidOperationException("Search and replace did not find a phrase split across rich-text runs.");
+            throw new InvalidOperationException(
+                $"Search and replace did not find a phrase split across rich-text runs. " +
+                $"Count={replacedPhraseCount}; VisibleText=[{originalVisibleText}]; DirectRuns=[{originalRuns}]");
 
         using var updatedRichContent = new MemoryStream(Convert.FromBase64String(
             exam.Sections[0].Questions[0].RichContentPackageBase64!));
