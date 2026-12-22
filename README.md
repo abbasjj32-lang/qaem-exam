@@ -115,9 +115,9 @@ Proprietary. All rights reserved.
 
 ## دریافت نسخه بتا و اعتبارسنجی
 
-- آخرین اجرای موفق CI برای شاخه توسعه: [Windows CI](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51085992936).
+- آخرین اجرای موفق CI شاخه `main`: [Windows CI](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51087964581). انتشار بتا نیز با اجرای [Release workflow](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51088131028) ساخته شد.
 - این اجرا شامل ۳۲ تست واحد، build و publish ویندوز، راه‌اندازی WPF/RTL، خروجی DOCX و PDF، ساخت نصب‌کننده و بارگذاری artifact بوده است.
 - آزمون نصب/فعال‌سازی به‌دلیل تنظیم‌نشدن Secret خصوصی QAEM_TEST_SERIAL اجرا نشده است؛ موفقیت build و ساخت installer به‌معنای اعتبارسنجی مجوز نیست.
-- پس از انتشار، فایل نصب‌کننده Windows x64 از بخش [Releases](https://github.com/abbasjj32-lang/qaem-exam/releases) دریافت می‌شود.
+- **دریافت نصب‌کننده Windows x64:** [QaemExam-Setup.exe — نسخه ۰٫۲٫۰ بتا ۱](https://github.com/abbasjj32-lang/qaem-exam/releases/download/v0.2.0-beta.1/QaemExam-Setup.exe)؛ [صفحه یادداشت‌های انتشار](https://github.com/abbasjj32-lang/qaem-exam/releases/tag/v0.2.0-beta.1).
 
 **محدودیت بتا:** فرمول‌های MathML/LaTeX هنوز به فرمول native Word تبدیل نمی‌شوند؛ PDF فعلی تصویرمحور است؛ رندر SVG برداری، کلیدهای امضاشده و یکتای مشتری، بازیابی مجوز و آزمون دستی روی دستگاه/چاپگر واقعی تکمیل نشده‌اند. برای استفاده تجاری یا توزیع گسترده، این موارد باید پیش از نسخه پایدار برطرف شوند.
