@@ -162,23 +162,29 @@ public static class ExamTextSearchService
             consecutiveRuns.Clear();
         }
 
-        foreach (var inline in inlines.ToList())
+        void CollectRuns(InlineCollection source)
         {
-            switch (inline)
+            foreach (var inline in source.ToList())
             {
-                case Run run:
-                    consecutiveRuns.Add(run);
-                    break;
-                case Span span:
-                    FlushRuns();
-                    count += ReplaceInlines(span.Inlines, search, replacement, matchCase);
-                    break;
-                default:
-                    FlushRuns();
-                    break;
+                switch (inline)
+                {
+                    case Run run:
+                        consecutiveRuns.Add(run);
+                        break;
+                    case Span span:
+                        // Formatting spans do not break textual continuity: Word may store
+                        // one visible phrase across multiple differently-styled runs.
+                        CollectRuns(span.Inlines);
+                        break;
+                    default:
+                        // Images, line breaks and other non-text inlines remain hard boundaries.
+                        FlushRuns();
+                        break;
+                }
             }
         }
 
+        CollectRuns(inlines);
         FlushRuns();
         return count;
     }
