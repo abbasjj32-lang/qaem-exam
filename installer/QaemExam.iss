@@ -49,6 +49,7 @@ Root: HKLM64; Subkey: "SOFTWARE\QaemSystem\QaemExam"; ValueType: string; ValueNa
 var
   SerialPage: TWizardPage;
   SerialBoxes: array[0..3] of TNewEdit;
+  ActivationAccepted: Boolean;
 
 function NormalizeKey(Value: String): String;
 var
@@ -75,6 +76,34 @@ begin
          ((C >= 'A') and (C <= 'Z')) or
          ((C >= 'a') and (C <= 'z')) then
         Result := UpperCase(Result + C);
+    end;
+  end;
+end;
+
+function IsValidProductKey(Value: String): Boolean;
+var
+  KeyText: String;
+begin
+  KeyText := NormalizeKey(Value);
+  Result := (Length(KeyText) = 16) and
+    (CompareText(GetSHA256OfString(KeyText), '{#ProductKeyHash}') = 0);
+end;
+
+function InitializeSetup: Boolean;
+var
+  SilentKey: String;
+begin
+  Result := True;
+  ActivationAccepted := False;
+
+  if WizardSilent then
+  begin
+    SilentKey := ExpandConstant('{param:SERIAL|}');
+    ActivationAccepted := IsValidProductKey(SilentKey);
+    if not ActivationAccepted then
+    begin
+      Log('Silent setup was rejected because no valid /SERIAL parameter was supplied.');
+      Result := False;
     end;
   end;
 end;
@@ -127,12 +156,14 @@ begin
     Exit;
   end;
 
-  if CompareText(GetSHA256OfString(KeyText), '{#ProductKeyHash}') <> 0 then
+  if not IsValidProductKey(KeyText) then
   begin
     MsgBox('سریال محصول معتبر نیست.', mbError, MB_OK);
     Result := False;
     Exit;
   end;
+
+  ActivationAccepted := True;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -141,6 +172,9 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
+    if not ActivationAccepted then
+      RaiseException('فعال‌سازی معتبر پیش از نصب ثبت نشده است.');
+
     if not RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\Cryptography',
       'MachineGuid', MachineId) then
       RaiseException('شناسه سخت‌افزاری ویندوز قابل خواندن نیست.');
