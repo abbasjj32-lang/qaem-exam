@@ -1881,23 +1881,31 @@ public partial class MainWindow : Window
     }
 
     private void AddTableRow_Click(object sender, RoutedEventArgs e) =>
-        ApplyTableOperation(RichTextTableEditor.AddRow, "یک ردیف به جدول افزوده شد.");
+        ApplyTableOperation(RichTextTableEditor.AddRow, "یک ردیف به جدول افزوده شد.", requiresSimpleGrid: true);
 
     private void DeleteTableRow_Click(object sender, RoutedEventArgs e) =>
-        ApplyTableOperation(RichTextTableEditor.DeleteRow, "ردیف جاری حذف یا در جدول تک‌ردیفی خالی شد.");
+        ApplyTableOperation(RichTextTableEditor.DeleteRow, "ردیف جاری حذف یا در جدول تک‌ردیفی خالی شد.", requiresSimpleGrid: true);
 
     private void AddTableColumn_Click(object sender, RoutedEventArgs e) =>
-        ApplyTableOperation(RichTextTableEditor.AddColumn, "یک ستون به جدول افزوده شد.");
+        ApplyTableOperation(RichTextTableEditor.AddColumn, "یک ستون به جدول افزوده شد.", requiresSimpleGrid: true);
 
     private void DeleteTableColumn_Click(object sender, RoutedEventArgs e) =>
-        ApplyTableOperation(RichTextTableEditor.DeleteColumn, "ستون جاری حذف یا محتوای تنها ستون پاک شد.");
+        ApplyTableOperation(RichTextTableEditor.DeleteColumn, "ستون جاری حذف یا محتوای تنها ستون پاک شد.", requiresSimpleGrid: true);
 
-    private void ApplyTableOperation(Func<RichTextBox, bool> operation, string successMessage)
+    private void ApplyTableOperation(
+        Func<RichTextBox, bool> operation,
+        string successMessage,
+        bool requiresSimpleGrid = false)
     {
         QuestionEditor.Focus();
         if (!operation(QuestionEditor))
         {
-            StatusText.Text = "برای تغییر ساختار، نشانگر را داخل یکی از سلول‌های جدول قرار دهید.";
+            if (requiresSimpleGrid &&
+                RichTextTableEditor.GetSelectedTable(QuestionEditor) is not null &&
+                !RichTextTableEditor.SupportsStructuralEditing(QuestionEditor))
+                StatusText.Text = "این جدول سلول ادغام‌شده یا ساختار نامنظم دارد؛ برای جلوگیری از به‌هم‌ریختگی، تغییر ردیف و ستون آن موقتاً غیرفعال است.";
+            else
+                StatusText.Text = "برای تغییر ساختار، نشانگر را داخل یکی از سلول‌های جدول قرار دهید.";
             return;
         }
 
