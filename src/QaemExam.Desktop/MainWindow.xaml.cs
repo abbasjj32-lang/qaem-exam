@@ -1738,28 +1738,29 @@ public partial class MainWindow : Window
 
     private void QuestionEditorLive_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (_loadingUi || !_readyForEdits)
-            return;
-
-        // Never rebuild the paginated FlowDocument synchronously while a text
-        // control is still processing keyboard input. Coalesce rapid edits and
-        // serialize the editor state once the user pauses briefly.
-        _previewTimer.Stop();
-        _previewTimer.Start();
+        SchedulePreviewUpdate();
     }
 
     private void LetterheadTextChanged(object sender, TextChangedEventArgs e)
     {
-        if (_loadingUi || !_readyForEdits)
-            return;
-        UpdatePreview();
+        SchedulePreviewUpdate();
     }
 
     private void LetterheadCombo_Changed(object sender, SelectionChangedEventArgs e)
     {
+        SchedulePreviewUpdate();
+    }
+
+    private void SchedulePreviewUpdate()
+    {
         if (_loadingUi || !_readyForEdits)
             return;
-        UpdatePreview();
+
+        // Rebuilding and paginating the complete exam on every keystroke can
+        // re-enter RichTextBox layout while the caret is moving. Coalesce text
+        // and selector changes, then serialize the editor after input settles.
+        _previewTimer.Stop();
+        _previewTimer.Start();
     }
 
     private void AnswerKeyPrintOption_Changed(object sender, RoutedEventArgs e)
