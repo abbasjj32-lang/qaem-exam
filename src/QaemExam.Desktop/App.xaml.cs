@@ -157,12 +157,24 @@ public partial class App : System.Windows.Application
                 if (!documentXml.Contains("پاسخ‌نامه آزمون", StringComparison.Ordinal))
                     throw new InvalidDataException("DOCX does not contain the appended answer-key section.");
                 var embeddedImages = archive.Entries
-                    .Where(entry => entry.FullName.StartsWith("word/media/", StringComparison.Ordinal))
+                    .Where(entry => entry.FullName.Contains("media/", StringComparison.OrdinalIgnoreCase))
                     .Select(entry => entry.FullName)
                     .ToArray();
-                if (embeddedImages.Length < 5)
+                var relationshipEntry = archive.GetEntry("word/_rels/document.xml.rels");
+                string relationshipsXml = "";
+                if (relationshipEntry is not null)
+                {
+                    using var relationshipReader = new StreamReader(relationshipEntry.Open(), Encoding.UTF8);
+                    relationshipsXml = relationshipReader.ReadToEnd();
+                }
+
+                var allPackageEntries = string.Join(", ", archive.Entries.Select(entry => entry.FullName));
+                var hasDrawingMarkup = documentXml.Contains("drawing", StringComparison.OrdinalIgnoreCase);
+                if (embeddedImages.Length < 5 || !hasDrawingMarkup)
                     throw new InvalidDataException(
-                        $"DOCX should embed the Ministry crest and four image options, but has {embeddedImages.Length} media item(s): {string.Join(", ", embeddedImages)}");
+                        $"DOCX image check failed. Media parts={embeddedImages.Length}; drawings={hasDrawingMarkup}; " +
+                        $"media=[{string.Join(", ", embeddedImages)}]; relationships=[{relationshipsXml}]; " +
+                        $"package=[{allPackageEntries}]");
 
                 Shutdown(0);
             }
