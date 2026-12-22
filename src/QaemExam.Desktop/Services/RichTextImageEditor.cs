@@ -34,6 +34,24 @@ public static class RichTextImageEditor
         return true;
     }
 
+    public static bool SetSelectedImageWidth(RichTextBox editor, double requestedWidth)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!double.IsFinite(requestedWidth) || requestedWidth <= 0 || requestedWidth > MaximumWidth)
+            throw new ArgumentOutOfRangeException(nameof(requestedWidth));
+
+        if (!TryFindSelectedImage(editor, out var image, out _))
+            return false;
+
+        var source = image.Source;
+        if (source is null || source.Width <= 0 || source.Height <= 0)
+            return false;
+
+        var width = Math.Clamp(requestedWidth, MinimumWidth, GetAvailableWidth(editor));
+        ApplySize(image, width, source.Width / source.Height);
+        return true;
+    }
+
     public static bool FitSelectedImageToEditorWidth(RichTextBox editor)
     {
         ArgumentNullException.ThrowIfNull(editor);

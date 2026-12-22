@@ -259,6 +259,11 @@ public partial class MainWindow : Window
             Math.Abs(image.Width / image.Height - initialRatio) > 0.001)
             throw new InvalidOperationException("Image fit-to-width did not respect the editor width or aspect ratio.");
 
+        if (!RichTextImageEditor.SetSelectedImageWidth(editor, 200) ||
+            Math.Abs(image.Width - 200) > 0.1 ||
+            Math.Abs(image.Width / image.Height - initialRatio) > 0.001)
+            throw new InvalidOperationException("Manual image width did not apply while preserving the original aspect ratio.");
+
         using var package = new MemoryStream();
         new TextRange(editor.Document.ContentStart, editor.Document.ContentEnd).Save(package, DataFormats.XamlPackage);
         package.Position = 0;
@@ -2418,6 +2423,19 @@ public partial class MainWindow : Window
     private void EnlargeImage_Click(object sender, RoutedEventArgs e) =>
         ApplyImageOperation(editor => RichTextImageEditor.ResizeSelectedImage(editor, 1.15),
             "اندازه تصویر ۱۵٪ بزرگ شد.");
+
+    private void ApplyImageWidth_Click(object sender, RoutedEventArgs e)
+    {
+        if (!double.TryParse(PersianDigits.ToLatin(ImageWidthBox.Text), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var width) || !double.IsFinite(width) || width <= 0)
+        {
+            StatusText.Text = "عرض تصویر باید یک عدد مثبت باشد.";
+            return;
+        }
+
+        ApplyImageOperation(editor => RichTextImageEditor.SetSelectedImageWidth(editor, width),
+            "عرض دستی تصویر با حفظ نسبت تصویر اعمال شد.");
+    }
 
     private void FitImage_Click(object sender, RoutedEventArgs e) =>
         ApplyImageOperation(RichTextImageEditor.FitSelectedImageToEditorWidth,
