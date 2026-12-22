@@ -134,6 +134,24 @@ public partial class MainWindow : Window
         rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
         if (rows.Count != 2 || rows.Any(row => row.Cells.Count != 2))
             throw new InvalidOperationException("The table editor did not restore the expected 2×2 shape after deletion.");
+        if (!ReferenceEquals(RichTextTableEditor.GetSelectedTable(testEditor), table))
+            throw new InvalidOperationException("The caret was not restored to a remaining table cell after deletion.");
+
+        var singleCellEditor = new RichTextBox { FlowDirection = FlowDirection.RightToLeft };
+        var singleCellParagraph = new Paragraph(new Run(string.Empty));
+        singleCellEditor.Document.Blocks.Clear();
+        singleCellEditor.Document.Blocks.Add(singleCellParagraph);
+        singleCellEditor.CaretPosition = singleCellParagraph.ContentStart;
+        RichTextTableEditor.InsertTable(singleCellEditor, 1, 1);
+        var singleCellTable = RichTextTableEditor.GetSelectedTable(singleCellEditor)
+            ?? throw new InvalidOperationException("The one-cell table could not be located.");
+        if (!RichTextTableEditor.DeleteRow(singleCellEditor) ||
+            !RichTextTableEditor.DeleteColumn(singleCellEditor))
+            throw new InvalidOperationException("The editor could not safely clear a one-row, one-column table.");
+        var onlyRow = singleCellTable.RowGroups.SelectMany(group => group.Rows).Single();
+        if (onlyRow.Cells.Count != 1 ||
+            !ReferenceEquals(RichTextTableEditor.GetSelectedTable(singleCellEditor), singleCellTable))
+            throw new InvalidOperationException("Deleting the final row or column must preserve one editable cell.");
     }
 
     public async Task<bool> OfferRestoreLatestAutosaveAsync()
