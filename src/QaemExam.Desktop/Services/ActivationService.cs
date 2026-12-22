@@ -22,8 +22,11 @@ public static class ActivationService
             using var key = Registry.LocalMachine.OpenSubKey(RegistryPath, writable: false);
             var savedMachine = key?.GetValue("MachineBinding") as string;
             var savedProof = key?.GetValue("ActivationProof") as string;
+            var installLocation = key?.GetValue("InstallLocation") as string;
+            var executablePath = Environment.ProcessPath;
 
-            return FixedEquals(savedMachine, Hash(machineId)) &&
+            return IsExpectedInstallPath(installLocation, executablePath) &&
+                   FixedEquals(savedMachine, Hash(machineId)) &&
                    FixedEquals(savedProof, Hash(machineId + "|" + InitialKeyHash));
         }
         catch (System.Security.SecurityException)
@@ -41,6 +44,27 @@ public static class ActivationService
         using var key = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\Microsoft\Cryptography", writable: false);
         return key?.GetValue("MachineGuid") as string;
+    }
+
+    private static bool IsExpectedInstallPath(string? installLocation, string? executablePath)
+    {
+        if (string.IsNullOrWhiteSpace(installLocation) || string.IsNullOrWhiteSpace(executablePath))
+            return false;
+
+        try
+        {
+            var expected = Path.GetFullPath(installLocation)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var actual = Path.GetFullPath(executablePath);
+            return string.Equals(
+                Path.GetDirectoryName(actual)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                expected,
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is ArgumentException or IOException or NotSupportedException)
+        {
+            return false;
+        }
     }
 
     private static string Hash(string value) =>
