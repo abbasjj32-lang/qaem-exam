@@ -299,8 +299,7 @@ internal static class QBankRichContentDocxWriter
             {
                 budget.Consume();
                 var cell = new W.TableCell();
-                var properties = new W.TableCellProperties(
-                    new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center });
+                var properties = CreateTableCellProperties(sourceCell);
                 if (sourceCell.ColumnSpan > 1)
                     properties.Append(new W.GridSpan { Val = sourceCell.ColumnSpan });
                 cell.Append(properties);
@@ -308,16 +307,91 @@ internal static class QBankRichContentDocxWriter
                 var children = ConvertBlocks(sourceCell.Blocks, mainPart, fallbackFont, fallbackFontSizePt,
                     ref drawingId, ref pictureId, budget);
                 if (children.Count == 0)
+                {
                     cell.Append(new W.Paragraph(new W.Run(new W.Text(string.Empty))));
+                }
                 else
+                {
+                    var alignment = sourceCell.TextAlignment switch
+                    {
+                        TextAlignment.Center => W.JustificationValues.Center,
+                        TextAlignment.Left => W.JustificationValues.Left,
+                        TextAlignment.Justify => W.JustificationValues.Both,
+                        _ => W.JustificationValues.Right
+                    };
                     foreach (var child in children)
+                    {
+                        if (child is W.Paragraph paragraph)
+                        {
+                            var paragraphProperties = paragraph.GetFirstChild<W.ParagraphProperties>();
+                            if (paragraphProperties is null)
+                            {
+                                paragraphProperties = new W.ParagraphProperties();
+                                paragraph.PrependChild(paragraphProperties);
+                            }
+                            paragraphProperties.Justification ??= new W.Justification { Val = alignment };
+                        }
                         cell.Append(child);
+                    }
+                }
                 row.Append(cell);
             }
             table.Append(row);
         }
         return table;
     }
+
+    private static W.TableCellProperties CreateTableCellProperties(System.Windows.Documents.TableCell sourceCell)
+    {
+        var properties = new W.TableCellProperties(
+            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center });
+
+        if (sourceCell.Background is SolidColorBrush background && background.Color.A > 0)
+        {
+            properties.Append(new W.Shading
+            {
+                Val = W.ShadingPatternValues.Clear,
+                Color = "auto",
+                Fill = ToHexColor(background.Color)
+            });
+        }
+
+        var borderColor = sourceCell.BorderBrush is SolidColorBrush borderBrush
+            ? ToHexColor(borderBrush.Color)
+            : "9BAAB9";
+        properties.Append(new W.TableCellBorders(
+            CreateCellBorder<W.TopBorder>(sourceCell.BorderThickness.Top, borderColor),
+            CreateCellBorder<W.LeftBorder>(sourceCell.BorderThickness.Left, borderColor),
+            CreateCellBorder<W.BottomBorder>(sourceCell.BorderThickness.Bottom, borderColor),
+            CreateCellBorder<W.RightBorder>(sourceCell.BorderThickness.Right, borderColor)));
+
+        properties.Append(new W.TableCellMargin(
+            new W.TopMargin { Width = ToTwips(sourceCell.Padding.Top).ToString(CultureInfo.InvariantCulture), Type = W.TableWidthUnitValues.Dxa },
+            new W.LeftMargin { Width = ToTwips(sourceCell.Padding.Left).ToString(CultureInfo.InvariantCulture), Type = W.TableWidthUnitValues.Dxa },
+            new W.BottomMargin { Width = ToTwips(sourceCell.Padding.Bottom).ToString(CultureInfo.InvariantCulture), Type = W.TableWidthUnitValues.Dxa },
+            new W.RightMargin { Width = ToTwips(sourceCell.Padding.Right).ToString(CultureInfo.InvariantCulture), Type = W.TableWidthUnitValues.Dxa }));
+
+        return properties;
+    }
+
+    private static TBorder CreateCellBorder<TBorder>(double thickness, string color)
+        where TBorder : W.BorderType, new()
+    {
+        var visible = double.IsFinite(thickness) && thickness > 0;
+        var size = visible ? (uint)Math.Clamp(Math.Round(thickness * 6d), 1d, 96d) : 0U;
+        return new TBorder
+        {
+            Val = visible ? W.BorderValues.Single : W.BorderValues.Nil,
+            Size = size,
+            Color = color
+        };
+    }
+
+    private static int ToTwips(double deviceIndependentPixels) =>
+        (int)Math.Clamp(Math.Round(Math.Max(0, deviceIndependentPixels) * 15d), 0d, 1440d);
+
+    private static string ToHexColor(Color color) =>
+        $"{color.R:X2}{color.G:X2}{color.B:X2}";
 
     private static List<OpenXmlElement> ConvertList(
         System.Windows.Documents.List source,
