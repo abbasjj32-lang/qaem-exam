@@ -107,7 +107,7 @@ public sealed class ExamLibraryService
                     Kind = Enum.TryParse<QuestionKind>(reader.GetString(6), out var kind) ? kind : QuestionKind.Essay,
                     Prompt = reader.GetString(7),
                     Answer = reader.GetString(8),
-                    Marks = reader.GetDecimal(9),
+                    Marks = Convert.ToDecimal(reader.GetValue(9), System.Globalization.CultureInfo.InvariantCulture),
                     Parts = DeserializeList<string>(reader.GetString(10)),
                     Options = DeserializeList<string>(reader.GetString(11)),
                     ImageOptions = DeserializeList<QuestionImageOption>(reader.GetString(12)),
@@ -180,11 +180,12 @@ public sealed class ExamLibraryService
         try
         {
             Directory.CreateDirectory(LibraryRoot);
-            var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            SqliteConnection? connection = new(new SqliteConnectionStringBuilder
             {
                 DataSource = DatabasePath,
                 Mode = SqliteOpenMode.ReadWriteCreate,
-                Cache = SqliteCacheMode.Shared
+                Cache = SqliteCacheMode.Shared,
+                DefaultTimeout = 30
             }.ToString());
             await connection.OpenAsync(cancellationToken);
 
@@ -224,6 +225,8 @@ public sealed class ExamLibraryService
         }
         catch
         {
+            if (connection is not null)
+                await connection.DisposeAsync();
             throw;
         }
         finally
