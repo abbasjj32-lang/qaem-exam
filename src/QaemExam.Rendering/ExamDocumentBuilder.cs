@@ -163,20 +163,14 @@ public sealed class ExamDocumentBuilder
         var document = BuildExamDocument(exam);
         var answerKey = BuildAnswerKeyDocument(exam);
 
-        document.Blocks.Add(new Paragraph(new Run("پاسخ‌نامه آزمون"))
-        {
-            FlowDirection = FlowDirection.RightToLeft,
-            TextAlignment = TextAlignment.Center,
-            FontWeight = FontWeights.Bold,
-            FontSize = 16,
-            BreakPageBefore = true,
-            Margin = new Thickness(0, 0, 0, 8)
-        });
-
+        var firstBlock = true;
         foreach (var block in answerKey.Blocks.ToList())
         {
             answerKey.Blocks.Remove(block);
+            if (firstBlock && block is Paragraph heading)
+                heading.BreakPageBefore = true;
             document.Blocks.Add(block);
+            firstBlock = false;
         }
 
         return document;
