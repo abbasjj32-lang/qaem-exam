@@ -1,5 +1,7 @@
 #define MyAppName "Qaem Exam Maker"
-#define MyAppVersion "0.2.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "0.2.0"
+#endif
 #define MyAppPublisher "Qaem System"
 #define MyAppExeName "QaemExam.exe"
 #define ProductKeyHash "921E0EEAF35F9C088346622AC9D60C5AB777C2BF4A81E033F8136391CD9D1F55"
