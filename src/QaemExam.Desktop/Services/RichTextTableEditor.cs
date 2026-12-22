@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using QaemExam.Rendering;
 
 namespace QaemExam.Desktop.Services;
 
@@ -281,16 +282,85 @@ public static class RichTextTableEditor
         if (!TryGetContext(editor, out var context))
             return false;
 
-        context.Cell.BorderBrush = DefaultBorder;
-        context.Cell.BorderThickness = preset switch
+        var color = context.Cell.BorderBrush is SolidColorBrush solid
+            ? $"#{solid.Color.R:X2}{solid.Color.G:X2}{solid.Color.B:X2}"
+            : "#9BAAB9";
+        var width = Math.Max(0.6, Math.Max(
+            Math.Max(context.Cell.BorderThickness.Left, context.Cell.BorderThickness.Right),
+            Math.Max(context.Cell.BorderThickness.Top, context.Cell.BorderThickness.Bottom)));
+
+        return preset switch
         {
-            "horizontal" => new Thickness(0, 0.8, 0, 0.8),
-            "vertical" => new Thickness(0.8, 0, 0.8, 0),
-            "none" => new Thickness(0),
-            _ => new Thickness(0.8)
+            "horizontal" => SetCellBorder(context.Cell, "horizontal", "single", color, width),
+            "vertical" => SetCellBorder(context.Cell, "vertical", "single", color, width),
+            "none" => SetCellBorder(context.Cell, "all", "none", color, 0),
+            _ => SetCellBorder(context.Cell, "all", "single", color, width)
         };
+    }
+
+    public static bool SetSelectedCellBorder(
+        RichTextBox editor,
+        string side,
+        string style,
+        string color,
+        double width)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+
+        if (side is not ("all" or "top" or "right" or "bottom" or "left"))
+            throw new ArgumentOutOfRangeException(nameof(side));
+        if (style is not ("none" or "single" or "double" or "triple"))
+            throw new ArgumentOutOfRangeException(nameof(style));
+        if (!double.IsFinite(width) || width is < 0 or > 12)
+            throw new ArgumentOutOfRangeException(nameof(width));
+
+        return SetCellBorder(context.Cell, side, style, color, width);
+    }
+
+    private static bool SetCellBorder(TableCell cell, string side, string style, string color, double width)
+    {
+        var normalizedColor = TableCellBorderMetadataStore.NormalizeColor(color);
+        var brush = new SolidColorBrush(Color.FromRgb(
+            Convert.ToByte(normalizedColor.Substring(0, 2), 16),
+            Convert.ToByte(normalizedColor.Substring(2, 2), 16),
+            Convert.ToByte(normalizedColor.Substring(4, 2), 16)));
+        var current = TableCellBorderMetadataStore.TryRead(cell.Tag, out var existing)
+            ? existing
+            : new TableCellBorderMetadata(
+                TableCellBorderMetadataStore.CreateDefault(cell.BorderThickness.Top, GetColor(cell.BorderBrush)),
+                TableCellBorderMetadataStore.CreateDefault(cell.BorderThickness.Right, GetColor(cell.BorderBrush)),
+                TableCellBorderMetadataStore.CreateDefault(cell.BorderThickness.Bottom, GetColor(cell.BorderBrush)),
+                TableCellBorderMetadataStore.CreateDefault(cell.BorderThickness.Left, GetColor(cell.BorderBrush)));
+
+        var updated = new TableCellBorderEdge(style, normalizedColor, style == "none" ? 0 : width);
+        var next = side switch
+        {
+            "top" => current with { Top = updated },
+            "right" => current with { Right = updated },
+            "bottom" => current with { Bottom = updated },
+            "left" => current with { Left = updated },
+            "horizontal" => current with { Top = updated, Bottom = updated },
+            "vertical" => current with { Left = updated, Right = updated },
+            _ => new TableCellBorderMetadata(updated, updated, updated, updated)
+        };
+
+        cell.Tag = TableCellBorderMetadataStore.Write(next);
+        cell.BorderBrush = brush;
+        cell.BorderThickness = new Thickness(
+            VisualThickness(next.Left), VisualThickness(next.Top),
+            VisualThickness(next.Right), VisualThickness(next.Bottom));
         return true;
     }
+
+    private static string GetColor(Brush brush) =>
+        brush is SolidColorBrush solid
+            ? $"{solid.Color.R:X2}{solid.Color.G:X2}{solid.Color.B:X2}"
+            : "9BAAB9";
+
+    private static double VisualThickness(TableCellBorderEdge edge) =>
+        edge.Style == "none" ? 0 : Math.Max(0.1, edge.Width);
 
     public static bool SetSelectedCellPadding(RichTextBox editor, double padding)
     {
@@ -376,6 +446,7 @@ public static class RichTextTableEditor
             BorderThickness = template?.BorderThickness ?? new Thickness(0.6),
             Padding = template?.Padding ?? new Thickness(5),
             Background = template?.Background ?? Brushes.White,
+            Tag = template?.Tag,
             TextAlignment = template?.TextAlignment ?? TextAlignment.Right
         };
         cell.Blocks.Add(new Paragraph(new Run(string.Empty))
