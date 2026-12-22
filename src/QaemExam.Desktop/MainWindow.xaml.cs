@@ -1046,7 +1046,7 @@ public partial class MainWindow : Window
             Number = number,
             Kind = record.Kind,
             Prompt = record.Prompt,
-            Marks = record.Marks,
+            Marks = 0m,
             Parts = [.. record.Parts],
             Options = [.. record.Options],
             RichContentPackageBase64 = record.RichContentPackageBase64,
@@ -1062,7 +1062,7 @@ public partial class MainWindow : Window
         {
             QuestionNumber = number,
             Answer = record.Answer,
-            Marks = record.Marks
+            Marks = 0m
         });
         _showAnswerKey = false;
         RefreshQuestionList(question);
@@ -1083,10 +1083,10 @@ public partial class MainWindow : Window
             Number = nextNumber,
             Kind = kind,
             Prompt = "متن سؤال جدید را وارد کنید.",
-            Marks = 1m
+            Marks = 0m
         };
         section.Questions.Add(question);
-        _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionNumber = nextNumber, Answer = "", Marks = 1m });
+        _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionNumber = nextNumber, Answer = "", Marks = 0m });
         RefreshQuestionList(question);
         _showAnswerKey = false;
         UpdatePreview();

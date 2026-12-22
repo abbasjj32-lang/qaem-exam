@@ -277,7 +277,7 @@
                                                 <TextBlock Text="{Binding Prompt}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                                 <TextBlock Text="{Binding Subject}" FontSize="11" Foreground="#64748B"/>
                                                 <TextBlock Text="{Binding Grade}" FontSize="11" Foreground="#64748B"/>
-                                                <TextBlock Text="{Binding Marks}" FontSize="11" Foreground="#0F4C81"/>
+
                                             </StackPanel>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>

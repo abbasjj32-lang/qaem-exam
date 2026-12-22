@@ -23,6 +23,15 @@ public static class PersianDigits
             else if (chars[i] == '،') chars[i] = ',';
         return new string(chars);
     }
-    public static string FormatMark(decimal mark) => ToPersian(mark.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', '/'));
-    public static bool TryParseMark(string value, out decimal mark) => decimal.TryParse(ToLatin(value.Trim()).Replace('/', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out mark);
+    public static string FormatMark(decimal mark) =>
+        ToPersian(mark.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', '/'));
+
+    public static bool TryParseMark(string value, out decimal mark) =>
+        decimal.TryParse(
+            ToLatin(value.Trim()).Replace('/', '.'),
+            NumberStyles.Number,
+            CultureInfo.InvariantCulture,
+            out mark) && IsValidMark(mark);
+
+    public static bool IsValidMark(decimal mark) => mark >= 0m && mark % 0.25m == 0m;
 }

@@ -51,6 +51,18 @@ public sealed class ExamLibraryService
         return path;
     }
 
+    public IReadOnlyList<string> ListSavedExams()
+    {
+        if (!Directory.Exists(LibraryRoot))
+            return [];
+
+        return Directory.EnumerateFiles(LibraryRoot, "*.qexam", SearchOption.AllDirectories)
+            .Where(file => !file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .DistinctBy(file => Path.GetFileNameWithoutExtension(file).Split('_').Last())
+            .ToList();
+    }
+
     public async Task<string?> FindLatestAutosavePathAsync(CancellationToken cancellationToken = default)
     {
         if (!Directory.Exists(LibraryRoot))

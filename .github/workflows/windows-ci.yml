@@ -69,7 +69,7 @@ jobs:
       - name: Install and verify machine-bound activation
         shell: pwsh
         env:
-          QAEM_TEST_SERIAL: "7284916035821746"
+          QAEM_TEST_SERIAL: ${{ secrets.QAEM_TEST_SERIAL }}
         run: |
           function Wait-ProcessWithTimeout($Process, [int]$TimeoutMilliseconds, [string]$LogPath, [string]$ActionName) {
             if (!$Process.WaitForExit($TimeoutMilliseconds)) {
@@ -78,6 +78,11 @@ jobs:
               throw "$ActionName timed out after $TimeoutMilliseconds ms."
             }
             return $Process.ExitCode
+          }
+
+          if ([string]::IsNullOrWhiteSpace($env:QAEM_TEST_SERIAL)) {
+            Write-Host "::warning::QAEM_TEST_SERIAL secret is not configured; install/activation validation is skipped."
+            exit 0
           }
 
           $setup = (Resolve-Path "artifacts/QaemExam-Setup.exe").Path
