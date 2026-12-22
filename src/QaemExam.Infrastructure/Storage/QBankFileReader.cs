@@ -481,7 +481,12 @@ public sealed class QBankFileReader
                     if (TryProperty(block, "items", out var items) && items.ValueKind == JsonValueKind.Array)
                     {
                         foreach (var item in items.EnumerateArray())
-                            builder.Append("• ").Append(FlattenContent(item)).AppendLine();
+                        {
+                            var itemText = item.ValueKind == JsonValueKind.String
+                                ? item.GetString() ?? string.Empty
+                                : FlattenContent(TryProperty(item, "content", out var itemContent) ? itemContent : default);
+                            builder.Append("• ").Append(itemText).AppendLine();
+                        }
                     }
                     break;
             }
