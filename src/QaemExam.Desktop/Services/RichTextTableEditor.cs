@@ -187,6 +187,63 @@ public static class RichTextTableEditor
         return true;
     }
 
+    public static bool SetSelectedCellAlignment(RichTextBox editor, TextAlignment alignment)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+
+        context.Cell.TextAlignment = alignment;
+        return true;
+    }
+
+    public static bool SetSelectedCellBackground(RichTextBox editor, string preset)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+
+        context.Cell.Background = preset switch
+        {
+            "grey" => new SolidColorBrush(Color.FromRgb(245, 247, 250)),
+            "blue" => new SolidColorBrush(Color.FromRgb(232, 242, 252)),
+            "yellow" => new SolidColorBrush(Color.FromRgb(255, 248, 220)),
+            "green" => new SolidColorBrush(Color.FromRgb(232, 245, 233)),
+            "white" => Brushes.White,
+            _ => Brushes.White
+        };
+        return true;
+    }
+
+    public static bool SetSelectedCellBorderPreset(RichTextBox editor, string preset)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+
+        context.Cell.BorderBrush = DefaultBorder;
+        context.Cell.BorderThickness = preset switch
+        {
+            "horizontal" => new Thickness(0, 0.8, 0, 0.8),
+            "vertical" => new Thickness(0.8, 0, 0.8, 0),
+            "none" => new Thickness(0),
+            _ => new Thickness(0.8)
+        };
+        return true;
+    }
+
+    public static bool SetSelectedCellPadding(RichTextBox editor, double padding)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        if (!TryGetContext(editor, out var context))
+            return false;
+        if (!double.IsFinite(padding) || padding is < 0 or > 24)
+            throw new ArgumentOutOfRangeException(nameof(padding));
+
+        context.Cell.Padding = new Thickness(padding);
+        return true;
+    }
+
     public static Table? GetSelectedTable(RichTextBox editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
