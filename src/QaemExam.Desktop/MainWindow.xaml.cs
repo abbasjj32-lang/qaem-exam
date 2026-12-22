@@ -1752,6 +1752,44 @@ public partial class MainWindow : Window
         EditingCommands.AlignLeft.Execute(null, QuestionEditor);
     }
 
+    private void InsertTable_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null)
+        {
+            StatusText.Text = "ابتدا یک سؤال را انتخاب کنید.";
+            return;
+        }
+
+        ApplyTableOperation(editor => RichTextTableEditor.InsertTable(editor, 2, 2),
+            "جدول ۲×۲ در متن سؤال درج شد.");
+    }
+
+    private void AddTableRow_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.AddRow, "یک ردیف به جدول افزوده شد.");
+
+    private void DeleteTableRow_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.DeleteRow, "ردیف جاری حذف یا در جدول تک‌ردیفی خالی شد.");
+
+    private void AddTableColumn_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.AddColumn, "یک ستون به جدول افزوده شد.");
+
+    private void DeleteTableColumn_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.DeleteColumn, "ستون جاری حذف یا محتوای تنها ستون پاک شد.");
+
+    private void ApplyTableOperation(Func<RichTextBox, bool> operation, string successMessage)
+    {
+        QuestionEditor.Focus();
+        if (!operation(QuestionEditor))
+        {
+            StatusText.Text = "برای تغییر ساختار، نشانگر را داخل یکی از سلول‌های جدول قرار دهید.";
+            return;
+        }
+
+        CommitQuestionEditor();
+        UpdatePreview();
+        StatusText.Text = successMessage;
+    }
+
     private void InsertImage_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
