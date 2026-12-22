@@ -1917,6 +1917,27 @@ public partial class MainWindow : Window
             "مرزهای سلول تغییر کرد.");
     }
 
+    private void ApplyTableBorder_Click(object sender, RoutedEventArgs e)
+    {
+        if (TableBorderSideBox.SelectedItem is not ComboBoxItem sideItem ||
+            TableBorderStyleBox.SelectedItem is not ComboBoxItem styleItem ||
+            TableBorderColorBox.SelectedItem is not ComboBoxItem colorItem ||
+            TableBorderThicknessBox.SelectedItem is not ComboBoxItem widthItem ||
+            string.IsNullOrWhiteSpace(sideItem.Tag?.ToString()) ||
+            string.IsNullOrWhiteSpace(styleItem.Tag?.ToString()) ||
+            string.IsNullOrWhiteSpace(colorItem.Tag?.ToString()) ||
+            !double.TryParse(widthItem.Tag?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var width))
+        {
+            StatusText.Text = "تنظیمات خطوط جدول معتبر نیست.";
+            return;
+        }
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellBorder(
+                editor, sideItem.Tag!.ToString()!, styleItem.Tag!.ToString()!,
+                colorItem.Tag!.ToString()!, width),
+            "نوع، رنگ و ضخامت ضلع انتخاب‌شده ذخیره شد.");
+    }
+
     private void TableCellPadding_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingUi || !_readyForEdits ||
