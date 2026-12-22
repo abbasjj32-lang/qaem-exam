@@ -132,6 +132,8 @@
                     <Button Content="ردیف −" Click="DeleteTableRow_Click" ToolTip="حذف ردیف جاری"/>
                     <Button Content="ستون +" Click="AddTableColumn_Click" ToolTip="افزودن ستون به جدول"/>
                     <Button Content="ستون −" Click="DeleteTableColumn_Click" ToolTip="حذف ستون محل نشانگر"/>
+                    <Button Content="ادغام با سلول بعد" Click="MergeTableCell_Click" ToolTip="ادغام سلول جاری با سلول بعدی در همان ردیف"/>
+                    <Button Content="تفکیک سلول" Click="SplitTableCell_Click" ToolTip="بازگردانی سلول ادغام‌شده به سلول‌های مستقل"/>
                     <ComboBox x:Name="TableCellAlignmentBox" Width="88" ToolTip="تراز متن سلول" SelectionChanged="TableCellAlignment_Changed">
                         <ComboBoxItem Content="تراز سلول" Tag=""/>
                         <ComboBoxItem Content="راست" Tag="Right"/>
