@@ -267,6 +267,10 @@ public partial class App : System.Windows.Application
             catch (Exception exception)
             {
                 Console.Error.WriteLine(exception);
+                File.WriteAllText(
+                    Path.Combine(Path.GetTempPath(), "QaemExam-smoke-error.txt"),
+                    exception.ToString(),
+                    Encoding.UTF8);
                 Shutdown(1);
             }
             return;
