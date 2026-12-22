@@ -137,9 +137,31 @@ public partial class App : System.Windows.Application
                 richTable.RowGroups.Add(richGroup);
                 richDocument.Blocks.Add(richTable);
                 var richTableMetadataJson = TableCellBorderMetadataStore.Capture(richDocument);
+                if (string.IsNullOrWhiteSpace(richTableMetadataJson))
+                    throw new InvalidDataException("The DOCX smoke fixture did not capture its per-edge table metadata.");
+
                 using var richStream = new MemoryStream();
                 new TextRange(richDocument.ContentStart, richDocument.ContentEnd).Save(richStream, DataFormats.XamlPackage);
-                var richContentPackageBase64 = Convert.ToBase64String(richStream.ToArray());
+                var richPackageBytes = richStream.ToArray();
+                var richContentPackageBase64 = Convert.ToBase64String(richPackageBytes);
+
+                var roundTripDocument = new FlowDocument { FlowDirection = FlowDirection.RightToLeft };
+                using (var roundTripStream = new MemoryStream(richPackageBytes))
+                    new TextRange(roundTripDocument.ContentStart, roundTripDocument.ContentEnd)
+                        .Load(roundTripStream, DataFormats.XamlPackage);
+                TableCellBorderMetadataStore.Apply(roundTripDocument, richTableMetadataJson);
+                var roundTripCell = roundTripDocument.Blocks.OfType<Table>().Single()
+                    .RowGroups.SelectMany(group => group.Rows).Single().Cells.Single();
+                if (!TableCellBorderMetadataStore.TryRead(roundTripCell.Tag, out var roundTripBorders) ||
+                    roundTripBorders.Top.Style != "double" ||
+                    roundTripBorders.Right.Style != "triple" ||
+                    roundTripBorders.Left.Style != "none" ||
+                    roundTripCell.Background is not SolidColorBrush roundTripFill ||
+                    roundTripFill.Color != Color.FromRgb(232, 242, 252) ||
+                    roundTripCell.Padding.Left != 8)
+                    throw new InvalidDataException(
+                        "The rich table metadata sidecar did not restore after XamlPackage round-trip. " +
+                        richTableMetadataJson);
 
                 var exam = new ExamDocument
                 {
