@@ -131,7 +131,10 @@ public static class ExamTextSearchService
             switch (block)
             {
                 case Paragraph paragraph:
-                    count += ReplaceInlines(paragraph.Inlines, search, replacement, matchCase);
+                    var inlineCount = ReplaceInlines(paragraph.Inlines, search, replacement, matchCase);
+                    count += inlineCount;
+                    if (inlineCount == 0)
+                        count += ReplaceParagraphFallback(paragraph, search, replacement, matchCase);
                     break;
                 case Section section:
                     count += ReplaceBlocks(section.Blocks, search, replacement, matchCase);
@@ -146,6 +149,37 @@ public static class ExamTextSearchService
                     break;
             }
         }
+        return count;
+    }
+
+    private static int ReplaceParagraphFallback(
+        Paragraph paragraph,
+        string search,
+        string replacement,
+        bool matchCase)
+    {
+        var range = new TextRange(paragraph.ContentStart, paragraph.ContentEnd);
+        var originalText = range.Text;
+        var count = 0;
+        var updatedText = ReplaceText(originalText, search, replacement, matchCase, ref count);
+        if (count == 0)
+            return 0;
+
+        // Some clipboard-originated XAML contains text-bearing inline containers
+        // that are not exposed as Run nodes. Keep paragraph-level typography while
+        // replacing that paragraph's visible text instead of silently missing it.
+        var firstRun = paragraph.Inlines.OfType<Run>().FirstOrDefault();
+        var run = new Run(updatedText)
+        {
+            FontFamily = firstRun?.FontFamily ?? paragraph.FontFamily,
+            FontSize = firstRun?.FontSize ?? paragraph.FontSize,
+            FontWeight = firstRun?.FontWeight ?? paragraph.FontWeight,
+            FontStyle = firstRun?.FontStyle ?? paragraph.FontStyle,
+            Foreground = firstRun?.Foreground ?? paragraph.Foreground,
+            Background = firstRun?.Background ?? paragraph.Background
+        };
+        paragraph.Inlines.Clear();
+        paragraph.Inlines.Add(run);
         return count;
     }
 
