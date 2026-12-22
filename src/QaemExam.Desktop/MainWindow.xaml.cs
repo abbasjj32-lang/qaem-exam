@@ -318,6 +318,7 @@ public partial class MainWindow : Window
             QuestionPartsBox.Text = string.Empty;
             QuestionOptionsBox.Text = string.Empty;
             AnswerTextBox.Text = string.Empty;
+            UpdateImageOptionPreviews();
             _loadingUi = false;
             return;
         }
@@ -364,6 +365,8 @@ public partial class MainWindow : Window
             QuestionOptionsBox.Text = string.Join(Environment.NewLine, question.Options);
             AnswerTextBox.Text = _exam.AnswerKey.FirstOrDefault(answer => answer.QuestionNumber == question.Number)?.Answer ?? string.Empty;
             QuestionKindBox.SelectedIndex = FindQuestionKindIndex(question.Kind);
+            EnsureImageOptionSlots(question);
+            UpdateImageOptionPreviews(question);
             SectionTitleBox.Text = GetCurrentSection().Title;
         }
         finally
@@ -384,6 +387,134 @@ public partial class MainWindow : Window
         QuestionKind.Mixed => 7,
         _ => 0
     };
+
+    private static readonly string[] ImageOptionLabels = ["الف", "ب", "ج", "د"];
+
+    private static void EnsureImageOptionSlots(QuestionItem question)
+    {
+        while (question.ImageOptions.Count < 4)
+        {
+            var index = question.ImageOptions.Count;
+            question.ImageOptions.Add(new QuestionImageOption { Label = ImageOptionLabels[index] });
+        }
+        for (var index = 0; index < 4; index++)
+            question.ImageOptions[index].Label = ImageOptionLabels[index];
+    }
+
+    private static BitmapImage? DecodeImageOption(string? imageBase64)
+    {
+        if (string.IsNullOrWhiteSpace(imageBase64))
+            return null;
+
+        var bytes = Convert.FromBase64String(imageBase64);
+        using var stream = new MemoryStream(bytes);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private void UpdateImageOptionPreviews(QuestionItem? question = null)
+    {
+        var previews = new[] { ImageOptionPreview0, ImageOptionPreview1, ImageOptionPreview2, ImageOptionPreview3 };
+        if (question is null)
+        {
+            foreach (var preview in previews)
+                preview.Source = null;
+            return;
+        }
+
+        EnsureImageOptionSlots(question);
+        for (var index = 0; index < previews.Length; index++)
+        {
+            try
+            {
+                previews[index].Source = DecodeImageOption(question.ImageOptions[index].ImageBase64);
+            }
+            catch (Exception exception) when (exception is FormatException or IOException or NotSupportedException)
+            {
+                previews[index].Source = null;
+                StatusText.Text = $"تصویر گزینه {ImageOptionLabels[index]} قابل بازیابی نبود.";
+            }
+        }
+    }
+
+    private void ChooseImageOption_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null || sender is not Button button ||
+            !int.TryParse(button.Tag?.ToString(), out var index) || index is < 0 or > 3)
+        {
+            MessageBox.Show("ابتدا یک سؤال را انتخاب کنید.", "گزینه تصویری",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = $"انتخاب تصویر گزینه {ImageOptionLabels[index]}",
+            Filter = "تصاویر|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|همه فایل‌ها|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(dialog.FileName, UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+
+            BitmapSource source = bitmap;
+            if (ImageGrayscaleCheck.IsChecked == true)
+            {
+                var grey = new FormatConvertedBitmap(bitmap, PixelFormats.Gray8, null, 0);
+                grey.Freeze();
+                source = grey;
+            }
+
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(source));
+            using var stream = new MemoryStream();
+            encoder.Save(stream);
+
+            EnsureImageOptionSlots(_selectedQuestion);
+            _selectedQuestion.ImageOptions[index].ImageBase64 = Convert.ToBase64String(stream.ToArray());
+            if (_selectedQuestion.Kind is not (QuestionKind.FourImageChoice or QuestionKind.Mixed))
+            {
+                _selectedQuestion.Kind = QuestionKind.FourImageChoice;
+                _loadingUi = true;
+                QuestionKindBox.SelectedIndex = FindQuestionKindIndex(_selectedQuestion.Kind);
+                _loadingUi = false;
+            }
+
+            UpdateImageOptionPreviews(_selectedQuestion);
+            UpdatePreview();
+            StatusText.Text = $"تصویر گزینه {ImageOptionLabels[index]} افزوده شد.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("بارگذاری تصویر گزینه ناموفق بود:\n" + exception.Message,
+                "گزینه تصویری", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ClearImageOption_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null || sender is not Button button ||
+            !int.TryParse(button.Tag?.ToString(), out var index) || index is < 0 or > 3)
+            return;
+
+        EnsureImageOptionSlots(_selectedQuestion);
+        _selectedQuestion.ImageOptions[index].ImageBase64 = null;
+        UpdateImageOptionPreviews(_selectedQuestion);
+        UpdatePreview();
+    }
 
     private void CommitQuestionEditor()
     {
@@ -789,7 +920,12 @@ public partial class MainWindow : Window
             Marks = record.Marks,
             Parts = [.. record.Parts],
             Options = [.. record.Options],
-            RichContentPackageBase64 = record.RichContentPackageBase64
+            RichContentPackageBase64 = record.RichContentPackageBase64,
+            ImageOptions = record.ImageOptions.Select(option => new QuestionImageOption
+            {
+                Label = option.Label,
+                ImageBase64 = option.ImageBase64
+            }).ToList()
         };
 
         GetCurrentSection().Questions.Add(question);
