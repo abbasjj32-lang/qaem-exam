@@ -157,6 +157,31 @@ public sealed class ExamDocumentBuilder
         return document;
     }
 
+    public FlowDocument BuildExamWithAnswerKeyDocument(ExamDocument exam)
+    {
+        ArgumentNullException.ThrowIfNull(exam);
+        var document = BuildExamDocument(exam);
+        var answerKey = BuildAnswerKeyDocument(exam);
+
+        document.Blocks.Add(new Paragraph(new Run("پاسخ‌نامه آزمون"))
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Center,
+            FontWeight = FontWeights.Bold,
+            FontSize = 16,
+            BreakPageBefore = true,
+            Margin = new Thickness(0, 0, 0, 8)
+        });
+
+        foreach (var block in answerKey.Blocks.ToList())
+        {
+            answerKey.Blocks.Remove(block);
+            document.Blocks.Add(block);
+        }
+
+        return document;
+    }
+
     private static void AddQuestionContent(TableCell cell, QuestionItem question, double fontSizePt)
     {
         if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
