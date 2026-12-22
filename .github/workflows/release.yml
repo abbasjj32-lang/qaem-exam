@@ -38,7 +38,28 @@ jobs:
           $installer = Join-Path (Get-Location) "release-assets/QaemExam-Setup.exe"
           if (!(Test-Path $installer)) { throw "Verified installer artifact was not found." }
           $tag = "v" + ($env:HEAD_BRANCH -replace '^release/', '')
-          if ($tag -notmatch '^v0\\.[0-9]+\\.[0-9]+-beta\\.[0-9]+$') {
+          if ($tag -notmatch '^v0\.[0-9]+.[0-9]+-beta.[0-9]+
+            throw "Release branch must use release/0.x.y-beta.n naming. Got: $($env:HEAD_BRANCH)"
+          }
+          $notes = @"
+          ## QaemExam Windows prerelease
+
+          - Source commit: $($env:HEAD_SHA)
+          - Platform: Windows x64
+          - Package: self-contained installer
+          - Validation: Windows CI, unit tests, WPF smoke tests, DOCX/PDF smoke tests and installer activation checks passed.
+
+          This is a prerelease build. Review the repository implementation-status and security notes before using it in production.
+          "@
+          $notesPath = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          Set-Content -Path $notesPath -Value $notes -Encoding utf8
+          gh release view $tag --repo $env:REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $installer --repo $env:REPOSITORY --clobber
+          } else {
+            gh release create $tag $installer --repo $env:REPOSITORY --target $env:HEAD_SHA --title "QaemExam $tag — Windows x64 Beta" --prerelease --notes-file $notesPath
+          }
+) {
             throw "Release branch must use release/0.x.y-beta.n naming. Got: $($env:HEAD_BRANCH)"
           }
           $notes = @"
