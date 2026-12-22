@@ -146,6 +146,38 @@ public partial class MainWindow : Window
         if (restoredImage is null || Math.Abs(restoredImage.Width - image.Width) > 0.1 ||
             restoredParagraph.TextAlignment != TextAlignment.Center)
             throw new InvalidOperationException("Image size and alignment were not preserved by the question content package.");
+
+        var styledTableEditor = new RichTextBox();
+        var styledTable = new Table();
+        styledTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+        var styledCell = new TableCell { Tag = TableCellBorderMetadataStore.Write(
+            new TableCellBorderMetadata(
+                new TableCellBorderEdge("double", "C43D3D", 1.2),
+                new TableCellBorderEdge("triple", "2F6FAD", 2),
+                new TableCellBorderEdge("single", "222222", 0.8),
+                new TableCellBorderEdge("none", "9BAAB9", 0))) };
+        styledCell.Blocks.Add(new Paragraph(new Run("مرزهای مستقل")));
+        var styledRow = new TableRow();
+        styledRow.Cells.Add(styledCell);
+        var styledGroup = new TableRowGroup();
+        styledGroup.Rows.Add(styledRow);
+        styledTable.RowGroups.Add(styledGroup);
+        styledTableEditor.Document.Blocks.Clear();
+        styledTableEditor.Document.Blocks.Add(styledTable);
+        using var tablePackage = new MemoryStream();
+        new TextRange(styledTableEditor.Document.ContentStart, styledTableEditor.Document.ContentEnd)
+            .Save(tablePackage, DataFormats.XamlPackage);
+        tablePackage.Position = 0;
+        var restoredTableDocument = new FlowDocument();
+        new TextRange(restoredTableDocument.ContentStart, restoredTableDocument.ContentEnd)
+            .Load(tablePackage, DataFormats.XamlPackage);
+        var restoredCell = restoredTableDocument.Blocks.OfType<Table>().Single()
+            .RowGroups.Single().Rows.Single().Cells.Single();
+        if (!TableCellBorderMetadataStore.TryRead(restoredCell.Tag, out var restoredBorderMetadata) ||
+            restoredBorderMetadata.Top.Style != "double" ||
+            restoredBorderMetadata.Right.Style != "triple" ||
+            restoredBorderMetadata.Left.Style != "none")
+            throw new InvalidOperationException("Independent table border metadata was not preserved by XamlPackage serialization.");
     }
 
     private static void VerifyRichTextTableEditorOperations()
@@ -183,6 +215,12 @@ public partial class MainWindow : Window
             styledCell.BorderThickness.Top <= 0 ||
             styledCell.Padding.Left != 8)
             throw new InvalidOperationException("The table editor did not apply cell formatting as requested.");
+
+        if (!RichTextTableEditor.SetSelectedCellBorder(testEditor, "top", "double", "#C43D3D", 1.2) ||
+            !TableCellBorderMetadataStore.TryRead(styledCell.Tag, out var savedCellBorders) ||
+            savedCellBorders.Top.Style != "double" || savedCellBorders.Top.Color != "C43D3D" ||
+            savedCellBorders.Bottom.Style != "single")
+            throw new InvalidOperationException("The table editor did not store independent per-edge border settings.");
 
         if (!RichTextTableEditor.MergeWithNextCell(testEditor))
             throw new InvalidOperationException("The table editor could not merge the selected cell with its neighbor.");
