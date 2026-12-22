@@ -79,7 +79,7 @@ public sealed class ExamDocxExporter
             }
         }
 
-        AddTableRow(questionsTable, ["", "جمع نمرات", PersianDigits.FormatMark(exam.TotalMarks)],
+        AddTableRow(questionsTable, ["", "جمع نمرات", PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam))],
             exam.Page.PersianFontFamily, true, true);
         body.Append(questionsTable);
 
@@ -286,7 +286,7 @@ public sealed class ExamDocxExporter
 
         var table = CreateTable([700, 8700, 900]);
         AddTableRow(table, ["ردیف", "پاسخ صحیح", "بارم"], exam.Page.PersianFontFamily, true, true);
-        foreach (var answer in exam.AnswerKey.OrderBy(item => item.QuestionNumber))
+        foreach (var answer in exam.AnswerKey.Where(item => !string.IsNullOrWhiteSpace(item.Answer)).OrderBy(item => item.QuestionNumber))
         {
             AddTableRow(table,
                 [
@@ -296,7 +296,7 @@ public sealed class ExamDocxExporter
                 ],
                 exam.Page.PersianFontFamily, false, false);
         }
-        AddTableRow(table, ["", "جمع نمرات", PersianDigits.FormatMark(exam.TotalMarks)],
+        AddTableRow(table, ["", "جمع نمرات", PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam))],
             exam.Page.PersianFontFamily, true, true);
         body.Append(table);
     }
