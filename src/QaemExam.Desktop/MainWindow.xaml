@@ -4,7 +4,7 @@
         Title="آزمون‌ساز قائم"
         Width="1280" Height="820" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterScreen"
-        WindowStyle="SingleBorderWindow" ResizeMode="CanResize" SizeToContent="Manual"
+        WindowStyle="SingleBorderWindow" ResizeMode="CanResize" SizeToContent="Manual" Closing="MainWindow_Closing"
         Background="#F1F4F8"
         FlowDirection="RightToLeft"
         Language="fa-IR"
