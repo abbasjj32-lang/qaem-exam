@@ -1,5 +1,9 @@
+using System.IO.Compression;
+using System.Text;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using QaemExam.Domain.Models;
 using QaemExam.Rendering;
 using QaemExam.Desktop.Services;
 
@@ -14,6 +18,88 @@ public partial class App : System.Windows.Application
         if (e.Args.Any(argument => string.Equals(argument, "--activation-test", StringComparison.OrdinalIgnoreCase)))
         {
             Shutdown(ActivationService.IsActivated() ? 0 : 3);
+            return;
+        }
+
+        if (e.Args.Any(argument => string.Equals(argument, "--docx-smoke-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            var outputPath = Path.Combine(Path.GetTempPath(), $"QaemExam-docx-{Guid.NewGuid():N}.docx");
+            try
+            {
+                var bitmap = MinistryLogoImage.Get();
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var imageStream = new MemoryStream();
+                encoder.Save(imageStream);
+                var imageBase64 = Convert.ToBase64String(imageStream.ToArray());
+
+                var exam = new ExamDocument
+                {
+                    Title = "آزمون آزمایشی Word",
+                    Letterhead = new LetterheadSettings
+                    {
+                        ProvinceOffice = "اداره کل آموزش و پرورش",
+                        SchoolName = "مدرسه آزمون",
+                        SubjectName = "علوم",
+                        ExamTitle = "آزمون Word",
+                        GradeAndTerm = "پایه نهم",
+                        ExamDate = "۱۴۰۵/۰۹/۰۱"
+                    },
+                    Sections =
+                    [
+                        new QuestionSection
+                        {
+                            Title = "بخش نخست",
+                            Questions =
+                            [
+                                new QuestionItem
+                                {
+                                    Number = 1,
+                                    Kind = QuestionKind.FourImageChoice,
+                                    Prompt = "گزینه صحیح را انتخاب کنید.",
+                                    Marks = 2m,
+                                    ImageOptions =
+                                    [
+                                        new QuestionImageOption { Label = "الف", ImageBase64 = imageBase64 },
+                                        new QuestionImageOption { Label = "ب", ImageBase64 = imageBase64 },
+                                        new QuestionImageOption { Label = "ج", ImageBase64 = imageBase64 },
+                                        new QuestionImageOption { Label = "د", ImageBase64 = imageBase64 }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    AnswerKey =
+                    [
+                        new AnswerKeyEntry { QuestionNumber = 1, Answer = "گزینه الف", Marks = 2m }
+                    ]
+                };
+
+                new ExamDocxExporter().Export(exam, outputPath, includeAnswerKey: true);
+
+                using var archive = ZipFile.OpenRead(outputPath);
+                var documentEntry = archive.GetEntry("word/document.xml")
+                    ?? throw new InvalidDataException("DOCX is missing word/document.xml.");
+                using var xmlReader = new StreamReader(documentEntry.Open(), Encoding.UTF8);
+                var documentXml = xmlReader.ReadToEnd();
+
+                if (!documentXml.Contains("پاسخ‌نامه آزمون", StringComparison.Ordinal))
+                    throw new InvalidDataException("DOCX does not contain the appended answer-key section.");
+                if (archive.Entries.Count(entry => entry.FullName.StartsWith("word/media/", StringComparison.Ordinal)) < 5)
+                    throw new InvalidDataException("DOCX does not contain the Ministry crest and all four image options.");
+
+                Shutdown(0);
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine(exception);
+                Shutdown(5);
+            }
+            finally
+            {
+                if (File.Exists(outputPath))
+                    File.Delete(outputPath);
+            }
             return;
         }
 
