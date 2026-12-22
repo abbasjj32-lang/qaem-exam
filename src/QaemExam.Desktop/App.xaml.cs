@@ -156,8 +156,13 @@ public partial class App : System.Windows.Application
 
                 if (!documentXml.Contains("پاسخ‌نامه آزمون", StringComparison.Ordinal))
                     throw new InvalidDataException("DOCX does not contain the appended answer-key section.");
-                if (archive.Entries.Count(entry => entry.FullName.StartsWith("word/media/", StringComparison.Ordinal)) < 5)
-                    throw new InvalidDataException("DOCX does not contain the Ministry crest and all four image options.");
+                var embeddedImages = archive.Entries
+                    .Where(entry => entry.FullName.StartsWith("word/media/", StringComparison.Ordinal))
+                    .Select(entry => entry.FullName)
+                    .ToArray();
+                if (embeddedImages.Length < 5)
+                    throw new InvalidDataException(
+                        $"DOCX should embed the Ministry crest and four image options, but has {embeddedImages.Length} media item(s): {string.Join(", ", embeddedImages)}");
 
                 Shutdown(0);
             }
