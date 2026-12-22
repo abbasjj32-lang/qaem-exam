@@ -748,6 +748,32 @@ public partial class MainWindow : Window
                 : new SolidColorBrush(Color.FromRgb(15, 76, 129));
     }
 
+    private async Task<bool> SaveCurrentBeforeSwitchAsync()
+    {
+        _autosaveTimer.Stop();
+        try
+        {
+            CommitQuestionEditor();
+            ApplyLetterheadFields();
+            if (!_hasPendingChanges)
+                return true;
+
+            var savedPath = await _libraryService.SaveAutosaveAsync(_exam);
+            _hasPendingChanges = false;
+            StatusText.Text = "نسخه فعلی پیش از تعویض سند ذخیره شد: " + Path.GetFileName(savedPath);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                "تعویض سند انجام نشد تا تغییرات فعلی از دست نرود.\n" + exception.Message,
+                "ذخیره پیش از تعویض سند ناموفق بود",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return false;
+        }
+    }
+
     private async void New_Click(object sender, RoutedEventArgs e)
     {
         var answer = MessageBox.Show("یک آزمون جدید ساخته شود؟ ابتدا نسخه‌ای از وضعیت فعلی در کتابخانه محلی ذخیره می‌شود.",
@@ -755,24 +781,8 @@ public partial class MainWindow : Window
         if (answer != MessageBoxResult.Yes)
             return;
 
-        try
-        {
-            _autosaveTimer.Stop();
-            CommitQuestionEditor();
-            ApplyLetterheadFields();
-            if (_hasPendingChanges)
-            {
-                var previousPath = await _libraryService.SaveAutosaveAsync(_exam);
-                StatusText.Text = "نسخه آزمون قبلی ذخیره شد: " + Path.GetFileName(previousPath);
-                _hasPendingChanges = false;
-            }
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show("ذخیره آزمون قبلی ناموفق بود؛ آزمون جدید ساخته نشد.\n" + ex.Message,
-                "خطای ذخیره‌سازی", MessageBoxButton.OK, MessageBoxImage.Error);
+        if (!await SaveCurrentBeforeSwitchAsync())
             return;
-        }
 
         _exam = new ExamDocument();
         _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
@@ -795,6 +805,9 @@ public partial class MainWindow : Window
             CheckFileExists = true
         };
         if (dialog.ShowDialog(this) != true)
+            return;
+
+        if (!await SaveCurrentBeforeSwitchAsync())
             return;
 
         try
