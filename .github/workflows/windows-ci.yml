@@ -47,6 +47,27 @@ jobs:
           & $compiler "installer\QaemExam.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
           if (!(Test-Path "artifacts/QaemExam-Setup.exe")) { throw "Setup executable was not produced." }
+      - name: Install and verify machine-bound activation
+        shell: pwsh
+        env:
+          QAEM_TEST_SERIAL: D0B4D47A4635E923
+        run: |
+          $setup = Resolve-Path "artifacts/QaemExam-Setup.exe"
+          $arguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SERIAL=$env:QAEM_TEST_SERIAL")
+          $install = Start-Process -FilePath $setup -ArgumentList $arguments -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Silent installation failed with exit code $($install.ExitCode)." }
+
+          $installedExe = Join-Path $env:ProgramFiles "QaemSystem\QaemExam\QaemExam.exe"
+          if (!(Test-Path $installedExe)) { throw "Installed executable was not found: $installedExe" }
+          $activation = Start-Process -FilePath $installedExe -ArgumentList "--activation-test" -PassThru -Wait -WindowStyle Hidden
+          if ($activation.ExitCode -ne 0) { throw "Installed activation validation failed with exit code $($activation.ExitCode)." }
+
+          $badCopyDir = Join-Path $env:RUNNER_TEMP "QaemExam-Copied"
+          New-Item -ItemType Directory -Force -Path $badCopyDir | Out-Null
+          $badCopyExe = Join-Path $badCopyDir "QaemExam.exe"
+          Copy-Item $installedExe $badCopyExe -Force
+          $copied = Start-Process -FilePath $badCopyExe -ArgumentList "--activation-test" -PassThru -Wait -WindowStyle Hidden
+          if ($copied.ExitCode -eq 0) { throw "Activation unexpectedly succeeded outside the registered install directory." }
       - uses: actions/upload-artifact@v4
         with:
           name: QaemExam-Setup
