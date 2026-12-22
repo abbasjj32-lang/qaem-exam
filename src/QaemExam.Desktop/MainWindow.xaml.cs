@@ -1008,6 +1008,45 @@ public partial class MainWindow : Window
             : assigned > _exam.TotalMarks
                 ? new SolidColorBrush(Color.FromRgb(190, 60, 55))
                 : new SolidColorBrush(Color.FromRgb(15, 76, 129));
+
+        var questions = AllQuestions.ToList();
+        var typeNames = new Dictionary<QuestionKind, string>
+        {
+            [QuestionKind.MultipleChoice] = "چندگزینه‌ای",
+            [QuestionKind.TrueFalse] = "صحیح/غلط",
+            [QuestionKind.Matching] = "وصل‌کردنی",
+            [QuestionKind.FillInTheBlank] = "جای‌خالی",
+            [QuestionKind.ShortAnswer] = "پاسخ کوتاه",
+            [QuestionKind.Essay] = "تشریحی",
+            [QuestionKind.FourImageChoice] = "چهار تصویری",
+            [QuestionKind.Mixed] = "ترکیبی"
+        };
+        var breakdown = questions.GroupBy(question => question.Kind)
+            .OrderBy(group => group.Key)
+            .Select(group => $"{typeNames.GetValueOrDefault(group.Key, group.Key.ToString())}: {PersianDigits.ToPersian(group.Count().ToString(CultureInfo.InvariantCulture))}")
+            .ToList();
+
+        var pageCount = 0;
+        try
+        {
+            if (PreviewReader.Document is IDocumentPaginatorSource source)
+            {
+                var paginator = source.DocumentPaginator;
+                if (!paginator.IsPageCountValid)
+                    paginator.ComputePageCount();
+                pageCount = Math.Max(1, paginator.PageCount);
+            }
+        }
+        catch
+        {
+            pageCount = 0;
+        }
+
+        StatsStatusText.Text = $"{PersianDigits.ToPersian(questions.Count.ToString(CultureInfo.InvariantCulture))} سؤال | " +
+            $"{(pageCount > 0 ? PersianDigits.ToPersian(pageCount.ToString(CultureInfo.InvariantCulture)) : "—")} صفحه";
+        StatsStatusText.ToolTip = breakdown.Count == 0
+            ? "هنوز سؤالی در آزمون وجود ندارد."
+            : "تعداد سؤال‌ها به تفکیک نوع: " + string.Join("، ", breakdown);
     }
 
     private async Task<bool> SaveCurrentBeforeSwitchAsync()
