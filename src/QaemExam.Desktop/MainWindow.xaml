@@ -100,6 +100,8 @@
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="پیش‌نمایش برگه آزمون" Click="ShowExam_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
                     <Button Content="پیش‌نمایش پاسخ‌نامه" Click="ShowAnswerKey_Click"/>
+                    <CheckBox x:Name="IncludeAnswerKeyCheck" Content="افزودن پاسخ‌نامه به انتهای برگه" Margin="8,0" VerticalAlignment="Center" Checked="AnswerKeyPrintOption_Changed" Unchecked="AnswerKeyPrintOption_Changed"/>
+                    <CheckBox x:Name="PrintDuplexCheck" Content="چاپ دورو" Margin="8,0" VerticalAlignment="Center"/>
                 </StackPanel>
             </DockPanel>
         </Border>
