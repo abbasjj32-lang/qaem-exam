@@ -199,6 +199,37 @@
                                 <TextBlock Text="گزینه‌ها (هر گزینه در یک سطر)" FontWeight="SemiBold" Margin="0,2,0,1"/>
                                 <TextBox x:Name="QuestionOptionsBox" AcceptsReturn="True" TextWrapping="Wrap" Height="58"
                                          VerticalScrollBarVisibility="Auto" TextChanged="QuestionEditorLive_TextChanged" LostFocus="QuestionOptions_LostFocus"/>
+                                <TextBlock Text="گزینه‌های تصویری (برای سؤال چهار تصویری یا ترکیبی)" FontWeight="SemiBold" Margin="0,8,0,3"/>
+                                <UniformGrid Columns="2" Margin="0,0,0,6">
+                                    <StackPanel Margin="3">
+                                        <Button Content="انتخاب تصویر گزینه الف" Tag="0" Click="ChooseImageOption_Click"/>
+                                        <Border BorderBrush="#DCE4EC" BorderThickness="1" Padding="3" Height="92">
+                                            <Image x:Name="ImageOptionPreview0" Stretch="Uniform"/>
+                                        </Border>
+                                        <Button Content="حذف تصویر الف" Tag="0" Click="ClearImageOption_Click" Padding="5,2"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="3">
+                                        <Button Content="انتخاب تصویر گزینه ب" Tag="1" Click="ChooseImageOption_Click"/>
+                                        <Border BorderBrush="#DCE4EC" BorderThickness="1" Padding="3" Height="92">
+                                            <Image x:Name="ImageOptionPreview1" Stretch="Uniform"/>
+                                        </Border>
+                                        <Button Content="حذف تصویر ب" Tag="1" Click="ClearImageOption_Click" Padding="5,2"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="3">
+                                        <Button Content="انتخاب تصویر گزینه ج" Tag="2" Click="ChooseImageOption_Click"/>
+                                        <Border BorderBrush="#DCE4EC" BorderThickness="1" Padding="3" Height="92">
+                                            <Image x:Name="ImageOptionPreview2" Stretch="Uniform"/>
+                                        </Border>
+                                        <Button Content="حذف تصویر ج" Tag="2" Click="ClearImageOption_Click" Padding="5,2"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="3">
+                                        <Button Content="انتخاب تصویر گزینه د" Tag="3" Click="ChooseImageOption_Click"/>
+                                        <Border BorderBrush="#DCE4EC" BorderThickness="1" Padding="3" Height="92">
+                                            <Image x:Name="ImageOptionPreview3" Stretch="Uniform"/>
+                                        </Border>
+                                        <Button Content="حذف تصویر د" Tag="3" Click="ClearImageOption_Click" Padding="5,2"/>
+                                    </StackPanel>
+                                </UniformGrid>
                                 <TextBlock Text="پاسخ / کلید تصحیح این سؤال" FontWeight="SemiBold" Margin="0,2,0,1"/>
                                 <TextBox x:Name="AnswerTextBox" AcceptsReturn="True" TextWrapping="Wrap" Height="78"
                                          VerticalScrollBarVisibility="Auto" TextChanged="QuestionEditorLive_TextChanged" LostFocus="AnswerTextBox_LostFocus"/>
