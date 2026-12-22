@@ -1,52 +1,123 @@
 # آزمون‌ساز قائم | QaemExam
 
-**QaemSystem — Ahvaz, Iran**  
-A native Windows desktop application for designing Iranian school examinations.
+**QaemSystem — Ahvaz, Iran**
 
-> Status: P0 foundation imported; Windows CI validation is the next gate. This repository is private and proprietary.
+نرم‌افزار بومی ویندوز برای طراحی و صفحه‌آرایی آزمون‌های آموزشی.
 
-## Product principles
+> وضعیت: نسخه بتای ویندوز ۰٫۲٫۰ در حال آماده‌سازی انتشار است. ساخت خودکار ویندوز، آزمون‌های اصلی و ساخت نصب‌کننده موفق بوده‌اند؛ این نسخه هنوز برای استفاده تجاری نهایی نیست. وضعیت دقیق، محدودیت‌ها و موارد آزمون‌نشده در `docs/IMPLEMENTATION_STATUS.md` آمده‌اند.
 
-- Native C# / WPF application. No Electron, Tauri, WebView, browser UI, or web runtime.
-- Offline-first for Windows 10/11.
-- Persian RTL interface and A4 portrait exam layout.
-- The supplied Khuzestan geography exam is the visual reference: three-column letterhead, bordered questions table, grey section bands, marks column, signature area, and a separate answer key.
-- Exam sheet and answer key are both first-class document outputs.
+## اصول محصول
 
-## Technology
+- برنامه دسکتاپ بومی C# / WPF؛ بدون Electron، Tauri، WebView یا رابط مرورگری.
+- طراحی آفلاین‌محور برای Windows 10/11.
+- رابط فارسی راست‌به‌چپ و برگه آزمون A4 عمودی.
+- سربرگ سه‌ستونه با نشان آموزش‌وپرورش در مرکز.
+- سند آزمون و پاسخ‌نامه به‌عنوان صفحه پایانی اختیاری در همان سند.
+- خروجی DOCX قابل ویرایش و PDF مستقل آماده چاپ.
+- ذخیره خودکار محلی، پیشنهاد بازیابی نسخه آخر و فراخوانی فقط‌خواندنی بانک سؤال با فایل اختصاصی .qbank.
 
-- .NET 10 (net10.0-windows for WPF)
-- WPF / FlowDocument rendering foundation
-- JSON school templates and versioned .qexam project storage
-- SQLite question bank and DOCX/PDF import/export are planned phases, not yet complete
+## فناوری
 
-## Repository layout
+- .NET 10 و WPF
+- FlowDocument برای نمایش و صفحه‌آرایی
+- ذخیره داخلی و خودکار سند در کتابخانه مدیریت‌شده برنامه؛ `.qexam` بسته داخلی ذخیره‌سازی است و خروجی تحویلی کاربر نیست.
+- کتابخانه محلی و بانک سؤال SQLite در `%LOCALAPPDATA%\QaemSystem\QaemExam\Library`؛ نمایه‌های JSON قدیمی به‌صورت خودکار مهاجرت می‌کنند.
+- Inno Setup با ترجمه فارسی همراه مخزن برای بسته نصب ویندوز و فعال‌سازی وابسته به همان رایانه
+- خروجی Word با Open XML SDK و PDF تصویرمحور با رندر صفحه‌های WPF.
+- PDF برای چاپ دقیق است، اما متن آن قابل انتخاب/جست‌وجو نیست؛ DOCX برای ویرایش متن استفاده می‌شود.
+- محتوای غنی WPF در DOCX به عناصر ویرایش‌پذیر Word برای پاراگراف، جدول، متن قالب‌بندی‌شده و تصویر raster تبدیل می‌شود؛ فرمول هنوز از متن منبع نمایش داده می‌شود و SVG برداری باقی مانده است.
 
-- src/QaemExam.Domain — exam model and core rules
-- src/QaemExam.Application — application use cases and sample data
-- src/QaemExam.Rendering — A4 document construction
-- src/QaemExam.Infrastructure — persistence
-- src/QaemExam.Desktop — WPF desktop shell
-- tests — unit tests
-- docs — architecture, reference layout, and decisions
+## ساخت و اجرا در ویندوز
 
-## Build on Windows
-
-Install the .NET 10 SDK, then run:
+با نصب .NET 10 SDK:
 
     .\build.bat
     .\run.bat
 
-For a self-contained win-x64 package:
+برای انتشار داخلی فایل‌های برنامه:
 
     .\publish.bat
 
-GitHub Actions builds and tests on windows-latest, then publishes a self-contained single-file win-x64 package.
+برای انتشار به کاربران، فقط نصب‌کننده ساخته‌شده توسط CI در نظر گرفته شده است؛ بسته قابل حمل برنامه به‌عنوان فایل انتشار ارائه نمی‌شود. آخرین CI ویندوز موفق است و تست‌ها، راه‌اندازی WPF، تولید DOCX/PDF، ساخت Setup و نصب/فعال‌سازی واقعی را گذرانده است. [گزارش اجرای موفق](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/50985979748). Artifact نصب‌کننده در همین اجرا بارگذاری شده است.
 
-## Development status
+## نکته فعال‌سازی
 
-See P0_STATUS.md and docs/DECISIONS.md. Do not treat this foundation as a finished exam editor: advanced rich-text editing, exact pagination verification, full DOCX export, and the question bank remain planned work.
+در نسخه اولیه، نصب‌کننده یک سریال عددی ۱۶ رقمی می‌گیرد و مجوز را به MachineGuid و مسیر نصب همان رایانه متصل می‌کند. هش سریال در مخزن نگهداری می‌شود، نه خود سریال. سریال فعلی کلید اولیه مشترک همین نسخه است؛ صدور کلید یکتا برای هر مشتری/رایانه هنوز پیاده نشده و این روش نباید سامانه مجوز تجاری مقاوم تلقی شود. برای انتشار عمومی باید صدور مجوزهای یکتای امضاشده و بازیابی مجوز تکمیل شود. CI نصب واقعی را با سریال معتبر/نامعتبر، اجرای نسخه نصب‌شده، رد فایل کپی‌شده و حذف برنامه بررسی می‌کند.
 
-## License
+## ساختار مخزن
 
-Proprietary. All rights reserved. See LICENSE.
+- `src/QaemExam.Domain` — مدل و قواعد اصلی آزمون
+- `src/QaemExam.Application` — موارد کاربرد و داده نمونه
+- `src/QaemExam.Rendering` — ساخت سند A4
+- `src/QaemExam.Infrastructure` — ذخیره داخلی، تاریخچه نسخه‌ها، خواندن امن .qbank و سازگاری داده‌های قدیمی
+- `src/QaemExam.Desktop` — پوسته WPF و ویرایشگر
+- `installer` — اسکریپت نصب و فایل زبان فارسی
+- `tests` — تست‌های واحد
+- `docs` — معماری، مرجع چیدمان و وضعیت نیازمندی‌ها
+
+## مجوز
+
+Proprietary. All rights reserved.
+
+
+## خروجی و ذخیره‌سازی
+
+- فرمت‌های تحویلی آزمون: Word (`.docx`) و PDF.
+- بسته `.qexam` فقط برای ذخیره داخلی و بازیابی برنامه استفاده می‌شود و در رابط کاربر به‌عنوان فرمت خروجی ارائه نمی‌شود.
+- قرارداد ورودی بانک مستقل، `.qbank` است؛ reader فقط‌خواندنی، جست‌وجو، فیلتر و افزودن تکی/گروهی سؤال‌ها پیاده‌سازی شده است.
+- Undo/Redo اولیه سند با Ctrl+Z و Ctrl+Y و ابزار تاریخچه نسخه‌ها با قابلیت بازیابی غیرمخرب پیاده‌سازی شده‌اند.
+
+
+## بانک سؤال اختصاصی QBank
+
+- پسوند فایل بانک سؤال: `.qbank`؛ بسته ZIP شامل `manifest.json`، `bank.json` و دارایی‌های `assets/`.
+- قالب داده با شناسه `qaim.qbank` و نسخه اصلی ۱ خوانده می‌شود؛ اندازه فایل‌ها، مسیرهای بسته و SHA-256 دارایی‌ها/داده‌ها بررسی می‌شوند.
+- بانک در آزمون‌ساز فقط‌خواندنی است. جست‌وجو، فیلتر درس/پایه/نوبت و انتخاب تکی یا چندگانه انجام می‌شود.
+- سؤال واردشده به آزمون یک کپی مستقل است؛ تغییر آن بانک اصلی را تغییر نمی‌دهد.
+- بانک بارم ندارد. سؤال واردشده با بارم صفر می‌آید تا معلم بارم تعیین کند.
+- تولید و مدیریت فایل بانک به نرم‌افزار مستقل آینده سپرده می‌شود.
+- فرمت خروجی آزمون برای کاربر همچنان DOCX و PDF است؛ `.qexam` فقط بسته داخلی autosave/recovery است.
+
+
+## وضعیت تکمیلی QBank و تاریخچه
+
+- فرمت ورودی بانک .qbank بسته ZIP دارای manifest.json، bank.json و assets است؛ شناسه فرمت qaim.qbank و نسخه اصلی ۱.
+- Reader بانک فقط‌خواندنی است و مسیرهای امن، اندازه‌ها، نسخه فرمت و SHA-256 فایل‌های فهرست‌شده را بررسی می‌کند.
+- محتوای ساختاریافته شامل زبان/جهت، قالب‌بندی معنایی، جدول، فهرست، جای‌خالی و تصاویر raster به FlowDocument تبدیل می‌شود. MathML/LaTeX فعلاً به‌صورت متن منبع نمایش داده می‌شود و SVG هنوز رندر برداری ندارد.
+- سؤال واردشده کپی مستقل است؛ شناسه بانک/سؤال، JSON اصلی و دارایی‌های مربوط حفظ می‌شوند. بارم از بانک وارد نمی‌شود.
+- سؤال‌ها شناسه پایدار دارند و کلید پاسخ به شناسه سؤال متصل است؛ شماره‌گذاری پیوسته دیگر تنها مبنای نگهداری پاسخ نیست.
+- Undo/Redo snapshotمحور با Ctrl+Z/Ctrl+Y و دکمه‌های رابط اضافه شده است؛ ویرایشگرهای متنی ابتدا Undo داخلی خود را به کار می‌برند.
+- تاریخچه پایدار در پوشه خصوصی برنامه، با SHA-256، حذف نسخه‌های تکراری، محدودیت پیش‌فرض ۵۰ نسخه و بازیابی غیرمخرب نگهداری می‌شود.
+- فایل‌های قابل تحویل کاربر Word و PDF هستند؛ .qexam فقط قالب داخلی ذخیره‌سازی و بازیابی است.
+
+
+## خروجی Word با محتوای غنی
+
+- محتوای WPF/XamlPackage برای هر سؤال در خروجی DOCX به پاراگراف، runهای متن، بولد/ایتالیک/زیرخط، زیرنویس/بالانویس، جدول، فهرست، تصویر raster و فضای جای‌خالی تبدیل می‌شود.
+- متن منبع فرمول‌های MathML/LaTeX در Word فعلاً به‌صورت متن قابل ویرایش نمایش داده می‌شود، نه فرمول تایپی native؛ SVG نیز هنوز به تصویر برداری Word تبدیل نمی‌شود.
+
+
+## مستندات توسعه و تحویل
+
+- [قرارداد رسمی بانک سؤال QBank 1.0](docs/QBANK_FORMAT.md)
+- [راهنمای تحویل و ادامه توسعه با هوش مصنوعی](docs/AI_HANDOFF.md)
+- [وضعیت نیازمندی‌ها و محدودیت‌های فعلی](docs/IMPLEMENTATION_STATUS.md)
+
+
+## قابلیت‌های تکمیل‌شده در شاخه بتای ۰٫۲٫۰
+
+- ویرایشگر متن غنی سؤال با جهت راست‌به‌چپ، قالب‌بندی متن، درج تصویر و تنظیم اندازه با حفظ نسبت تصویر.
+- ابزار جدول درون سؤال: درج، افزودن/حذف ردیف و ستون، ادغام/تفکیک سلول، تراز، پس‌زمینه، فاصله داخلی، قالب‌های آماده و خطوط مستقل هر ضلع.
+- حفظ قالب‌بندی جدول در بسته داخلی آزمون و انتقال آن به Word قابل ویرایش.
+- جست‌وجو/جایگزینی سراسری در متن سؤال‌ها، پیش‌بررسی آزمون و گزارش موارد نیازمند اصلاح.
+- ذخیره خودکار، تاریخچه نسخه پایدار، بازیابی غیرمخرب، Undo/Redo و شناسه پایدار سؤال‌ها.
+- QBank 1.0 با فایل‌های .qbank، schema رسمی، بررسی ایمنی بسته و ورود سؤال‌ها به‌صورت کپی مستقل.
+
+## دریافت نسخه بتا و اعتبارسنجی
+
+- آخرین اجرای موفق CI برای شاخه توسعه: [Windows CI](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51085992936).
+- این اجرا شامل ۳۲ تست واحد، build و publish ویندوز، راه‌اندازی WPF/RTL، خروجی DOCX و PDF، ساخت نصب‌کننده و بارگذاری artifact بوده است.
+- آزمون نصب/فعال‌سازی به‌دلیل تنظیم‌نشدن Secret خصوصی QAEM_TEST_SERIAL اجرا نشده است؛ موفقیت build و ساخت installer به‌معنای اعتبارسنجی مجوز نیست.
+- پس از انتشار، فایل نصب‌کننده Windows x64 از بخش [Releases](https://github.com/abbasjj32-lang/qaem-exam/releases) دریافت می‌شود.
+
+**محدودیت بتا:** فرمول‌های MathML/LaTeX هنوز به فرمول native Word تبدیل نمی‌شوند؛ PDF فعلی تصویرمحور است؛ رندر SVG برداری، کلیدهای امضاشده و یکتای مشتری، بازیابی مجوز و آزمون دستی روی دستگاه/چاپگر واقعی تکمیل نشده‌اند. برای استفاده تجاری یا توزیع گسترده، این موارد باید پیش از نسخه پایدار برطرف شوند.

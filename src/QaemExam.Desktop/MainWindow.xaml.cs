@@ -1,37 +1,64 @@
 using System.Globalization;
 using System.IO;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Markup;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
-using QaemExam.Application.Samples;
 using QaemExam.Domain.Models;
 using QaemExam.Domain.Services;
 using QaemExam.Infrastructure.Storage;
 using QaemExam.Rendering;
+using QaemExam.Desktop.Services;
 
 namespace QaemExam.Desktop;
 
 public partial class MainWindow : Window
 {
     private readonly ExamDocumentBuilder _builder = new();
+    private readonly ExamDocxExporter _docxExporter = new();
+    private readonly FlowDocumentPdfExporter _pdfExporter = new();
     private readonly QexamFileStore _fileStore = new();
+    private readonly ExamLibraryService _libraryService = new();
+    private readonly QBankFileReader _qbankReader = new();
+    private readonly ExamVersionHistoryStore _versionHistoryStore = new();
+    private readonly ExamDocumentHistory _history = new();
+    private QBankBank? _openedBank;
+    private readonly DispatcherTimer _autosaveTimer = new();
     private readonly IReadOnlyList<string> _installedFonts;
     private ExamDocument _exam;
     private QuestionItem? _selectedQuestion;
+    private QuestionSection? _selectedSection;
     private string? _currentFilePath;
     private bool _loadingUi;
     private bool _showAnswerKey;
+    private bool _readyForEdits;
+    private bool _updatingDateSelectors;
+    private bool _hasPendingChanges;
+    private bool _autoSaveInProgress;
+    private bool _closeRequestedAfterAutoSave;
+    private bool _closeAfterSaved;
+    private bool _restoringHistory;
 
     public MainWindow()
     {
         InitializeComponent();
+        ConfigureWindowForDisplay();
+        PopulateDateSelectors();
+
+        _autosaveTimer.Interval = TimeSpan.FromSeconds(3);
+        _autosaveTimer.Tick += AutoSaveTimer_Tick;
 
         _installedFonts = FontCatalog.GetInstalledFonts();
-        _exam = SampleExamFactory.CreateGeographySample();
+        _exam = new ExamDocument();
+        _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
+        _selectedSection = _exam.Sections[0];
         _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
         FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
 
@@ -44,6 +71,8 @@ public partial class MainWindow : Window
         RefreshQuestionList(_exam.Sections.SelectMany(section => section.Questions).FirstOrDefault());
         UpdatePreview();
         UpdateMarksStatus();
+        _history.Reset(_exam);
+        _readyForEdits = true;
     }
 
     public void RunSmokeChecks()
@@ -61,8 +90,500 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("The selected Persian font is not installed.");
 
         var assignedMarks = MarkCalculator.SumAssignedMarks(_exam);
-        if (assignedMarks != _exam.TotalMarks)
-            throw new InvalidOperationException($"Sample exam marks do not balance: {assignedMarks} of {_exam.TotalMarks}.");
+        if (assignedMarks > _exam.TotalMarks)
+            throw new InvalidOperationException("The blank exam template starts with an invalid mark total.");
+        if (AllQuestions.Any())
+            throw new InvalidOperationException("A new installation should open a blank exam, not a city-specific sample.");
+
+        VerifyRichTextTableEditorOperations();
+        VerifyRichTextImageEditorOperations();
+        VerifyExamTextSearchOperations();
+        VerifyExamPreflightOperations();
+    }
+
+    private static void VerifyExamPreflightOperations()
+    {
+        var validExam = new ExamDocument
+        {
+            TotalMarks = 2m,
+            Sections =
+            [
+                new QuestionSection
+                {
+                    Title = "بخش اول",
+                    Questions =
+                    [
+                        new QuestionItem
+                        {
+                            Id = "valid-question",
+                            Number = 1,
+                            Kind = QuestionKind.Essay,
+                            Prompt = "سؤال معتبر",
+                            Marks = 2m
+                        }
+                    ]
+                }
+            ]
+        };
+        if (ExamPreflightValidator.Validate(validExam).Count != 0)
+            throw new InvalidOperationException("The preflight validator reported issues for a valid exam.");
+
+        var invalidExam = new ExamDocument
+        {
+            TotalMarks = 20m,
+            Sections =
+            [
+                new QuestionSection
+                {
+                    Title = "بخش اول",
+                    Questions =
+                    [
+                        new QuestionItem
+                        {
+                            Id = "invalid-question",
+                            Number = 1,
+                            Kind = QuestionKind.MultipleChoice,
+                            Prompt = "",
+                            Marks = 0.1m,
+                            Options = ["فقط یک گزینه"],
+                            RichContentPackageBase64 = "not-a-valid-xaml-package"
+                        }
+                    ]
+                }
+            ]
+        };
+        var issues = ExamPreflightValidator.Validate(invalidExam);
+        if (!issues.Any(issue => issue.Severity == PreflightSeverity.Error &&
+                                 issue.QuestionId == "invalid-question" &&
+                                 issue.Message.Contains("بارم", StringComparison.Ordinal)) ||
+            !issues.Any(issue => issue.Severity == PreflightSeverity.Error &&
+                                 issue.QuestionId == "invalid-question" &&
+                                 issue.Message.Contains("خالی", StringComparison.Ordinal)) ||
+            !issues.Any(issue => issue.Severity == PreflightSeverity.Warning &&
+                                 issue.QuestionId == "invalid-question"))
+            throw new InvalidOperationException("The preflight validator did not detect and locate invalid question content.");
+    }
+
+    private static void VerifyExamTextSearchOperations()
+    {
+        var richDocument = new FlowDocument { FlowDirection = FlowDirection.RightToLeft };
+        var richParagraph = new Paragraph { FlowDirection = FlowDirection.RightToLeft };
+        richParagraph.Inlines.Add(new Run("نوشته "));
+        richParagraph.Inlines.Add(new Run("ویژه") { FontWeight = FontWeights.Bold });
+        richDocument.Blocks.Add(richParagraph);
+
+        using var richContent = new MemoryStream();
+        new TextRange(richDocument.ContentStart, richDocument.ContentEnd).Save(richContent, DataFormats.XamlPackage);
+
+        var exam = new ExamDocument
+        {
+            Title = "آزمون",
+            Letterhead = new LetterheadSettings { SchoolName = "مدرسه آزمون" },
+            Sections =
+            [
+                new QuestionSection
+                {
+                    Title = "بخش نخست",
+                    Questions =
+                    [
+                        new QuestionItem
+                        {
+                            Prompt = "سؤال آزمون",
+                            Parts = ["پیش از آزمون"],
+                            Options = ["آزمون"],
+                            RichContentPackageBase64 = Convert.ToBase64String(richContent.ToArray())
+                        }
+                    ]
+                }
+            ],
+            AnswerKey = [new AnswerKeyEntry { QuestionNumber = 1, Answer = "پاسخ آزمون" }]
+        };
+
+        var originalRichText = new FlowDocument();
+        using (var originalRichStream = new MemoryStream(Convert.FromBase64String(
+                   exam.Sections[0].Questions[0].RichContentPackageBase64!)))
+            new TextRange(originalRichText.ContentStart, originalRichText.ContentEnd)
+                .Load(originalRichStream, DataFormats.XamlPackage);
+        var originalVisibleText = new TextRange(originalRichText.ContentStart, originalRichText.ContentEnd).Text;
+        var originalRuns = string.Join(" | ", originalRichText.Blocks.OfType<Paragraph>()
+            .SelectMany(paragraph => paragraph.Inlines.OfType<Run>())
+            .Select(run => run.Text));
+
+        var replacedPhraseCount = ExamTextSearchService.ReplaceAll(exam, "نوشته ویژه", "متن تازه");
+        if (replacedPhraseCount != 1)
+            throw new InvalidOperationException(
+                $"Search and replace did not find a phrase split across rich-text runs. " +
+                $"Count={replacedPhraseCount}; VisibleText=[{originalVisibleText}]; DirectRuns=[{originalRuns}]");
+
+        using var updatedRichContent = new MemoryStream(Convert.FromBase64String(
+            exam.Sections[0].Questions[0].RichContentPackageBase64!));
+        var updatedDocument = new FlowDocument();
+        new TextRange(updatedDocument.ContentStart, updatedDocument.ContentEnd)
+            .Load(updatedRichContent, DataFormats.XamlPackage);
+        if (!new TextRange(updatedDocument.ContentStart, updatedDocument.ContentEnd).Text.Contains("متن تازه", StringComparison.Ordinal))
+            throw new InvalidOperationException("The rich-text phrase was not persisted after replacement.");
+
+        var count = ExamTextSearchService.ReplaceAll(exam, "آزمون", "ارزیابی");
+        if (count != 6 ||
+            exam.Title != "ارزیابی" ||
+            exam.Letterhead.SchoolName != "مدرسه ارزیابی" ||
+            exam.Sections[0].Questions[0].Prompt != "سؤال ارزیابی" ||
+            exam.Sections[0].Questions[0].Parts[0] != "پیش از ارزیابی" ||
+            exam.Sections[0].Questions[0].Options[0] != "ارزیابی" ||
+            exam.AnswerKey[0].Answer != "پاسخ ارزیابی")
+            throw new InvalidOperationException("Exam-wide replacement did not update all expected exam fields.");
+    }
+
+    private static void VerifyRichTextImageEditorOperations()
+    {
+        var editor = new RichTextBox { FlowDirection = FlowDirection.RightToLeft, Width = 480 };
+        var paragraph = new Paragraph { FlowDirection = FlowDirection.RightToLeft };
+        var source = MinistryLogoImage.Get();
+        var image = new System.Windows.Controls.Image
+        {
+            Source = source,
+            Width = 120,
+            Height = 120 * source.Height / source.Width,
+            Stretch = Stretch.Uniform
+        };
+        var container = new InlineUIContainer(image);
+        paragraph.Inlines.Add(container);
+        editor.Document.Blocks.Clear();
+        editor.Document.Blocks.Add(paragraph);
+        editor.CaretPosition = container.ElementStart;
+
+        if (!RichTextImageEditor.TryFindSelectedImage(editor, out var selected, out var selectedParagraph) ||
+            !ReferenceEquals(selected, image) || !ReferenceEquals(selectedParagraph, paragraph))
+            throw new InvalidOperationException("The selected inline image could not be located.");
+
+        var initialRatio = image.Width / image.Height;
+        if (!RichTextImageEditor.ResizeSelectedImage(editor, 1.2) ||
+            Math.Abs(image.Width - 144) > 0.1 ||
+            Math.Abs(image.Width / image.Height - initialRatio) > 0.001)
+            throw new InvalidOperationException("Image resizing did not preserve the aspect ratio.");
+
+        if (!RichTextImageEditor.SetSelectedImageAlignment(editor, TextAlignment.Center) ||
+            paragraph.TextAlignment != TextAlignment.Center)
+            throw new InvalidOperationException("Image paragraph alignment could not be changed.");
+
+        if (!RichTextImageEditor.FitSelectedImageToEditorWidth(editor) ||
+            image.Width > 440 || image.Width < 64 ||
+            Math.Abs(image.Width / image.Height - initialRatio) > 0.001)
+            throw new InvalidOperationException("Image fit-to-width did not respect the editor width or aspect ratio.");
+
+        if (!RichTextImageEditor.SetSelectedImageWidth(editor, 200) ||
+            Math.Abs(image.Width - 200) > 0.1 ||
+            Math.Abs(image.Width / image.Height - initialRatio) > 0.001)
+            throw new InvalidOperationException("Manual image width did not apply while preserving the original aspect ratio.");
+
+        using var package = new MemoryStream();
+        new TextRange(editor.Document.ContentStart, editor.Document.ContentEnd).Save(package, DataFormats.XamlPackage);
+        package.Position = 0;
+        var restored = new FlowDocument();
+        new TextRange(restored.ContentStart, restored.ContentEnd).Load(package, DataFormats.XamlPackage);
+        var restoredParagraph = restored.Blocks.OfType<Paragraph>().Single();
+        var restoredImage = restoredParagraph.Inlines.OfType<InlineUIContainer>().Single().Child as System.Windows.Controls.Image;
+        if (restoredImage is null || Math.Abs(restoredImage.Width - image.Width) > 0.1 ||
+            restoredParagraph.TextAlignment != TextAlignment.Center)
+            throw new InvalidOperationException("Image size and alignment were not preserved by the question content package.");
+
+        var styledTableEditor = new RichTextBox();
+        var styledTable = new Table();
+        styledTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+        var styledCell = new TableCell { Tag = TableCellBorderMetadataStore.Write(
+            new TableCellBorderMetadata(
+                new TableCellBorderEdge("double", "C43D3D", 1.2),
+                new TableCellBorderEdge("triple", "2F6FAD", 2),
+                new TableCellBorderEdge("single", "222222", 0.8),
+                new TableCellBorderEdge("none", "9BAAB9", 0))) };
+        styledCell.Blocks.Add(new Paragraph(new Run("مرزهای مستقل")));
+        var styledRow = new TableRow();
+        styledRow.Cells.Add(styledCell);
+        var styledGroup = new TableRowGroup();
+        styledGroup.Rows.Add(styledRow);
+        styledTable.RowGroups.Add(styledGroup);
+        styledTableEditor.Document.Blocks.Clear();
+        styledTableEditor.Document.Blocks.Add(styledTable);
+        var borderSidecar = TableCellBorderMetadataStore.Capture(styledTableEditor.Document);
+        if (string.IsNullOrWhiteSpace(borderSidecar))
+            throw new InvalidOperationException("Table border metadata sidecar was not generated.");
+
+        using var tablePackage = new MemoryStream();
+        new TextRange(styledTableEditor.Document.ContentStart, styledTableEditor.Document.ContentEnd)
+            .Save(tablePackage, DataFormats.XamlPackage);
+        tablePackage.Position = 0;
+        var restoredTableDocument = new FlowDocument();
+        new TextRange(restoredTableDocument.ContentStart, restoredTableDocument.ContentEnd)
+            .Load(tablePackage, DataFormats.XamlPackage);
+        TableCellBorderMetadataStore.Apply(restoredTableDocument, borderSidecar);
+        var restoredCell = restoredTableDocument.Blocks.OfType<Table>().Single()
+            .RowGroups.Single().Rows.Single().Cells.Single();
+        if (!TableCellBorderMetadataStore.TryRead(restoredCell.Tag, out var restoredBorderMetadata) ||
+            restoredBorderMetadata.Top.Style != "double" ||
+            restoredBorderMetadata.Right.Style != "triple" ||
+            restoredBorderMetadata.Left.Style != "none")
+            throw new InvalidOperationException("Independent table border metadata was not preserved by XamlPackage serialization.");
+    }
+
+    private static void VerifyRichTextTableEditorOperations()
+    {
+        var testEditor = new RichTextBox { FlowDirection = FlowDirection.RightToLeft };
+        var paragraph = new Paragraph(new Run("محل آزمون جدول"))
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Right
+        };
+        testEditor.Document.Blocks.Clear();
+        testEditor.Document.Blocks.Add(paragraph);
+        testEditor.CaretPosition = paragraph.ContentStart;
+
+        if (!RichTextTableEditor.InsertTable(testEditor, 2, 2))
+            throw new InvalidOperationException("The table editor could not insert a table.");
+
+        var table = RichTextTableEditor.GetSelectedTable(testEditor)
+            ?? throw new InvalidOperationException("The inserted table is not reachable from the caret.");
+        var rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
+        if (rows.Count != 2 || rows.Any(row => row.Cells.Count != 2))
+            throw new InvalidOperationException("The inserted table does not have the requested 2×2 shape.");
+
+        var styledCell = rows[0].Cells[0];
+        if (!RichTextTableEditor.SetSelectedCellAlignment(testEditor, TextAlignment.Center) ||
+            !RichTextTableEditor.SetSelectedCellBackground(testEditor, "blue") ||
+            !RichTextTableEditor.SetSelectedCellBorderPreset(testEditor, "horizontal") ||
+            !RichTextTableEditor.SetSelectedCellPadding(testEditor, 8))
+            throw new InvalidOperationException("The table editor could not format the selected cell.");
+        if (styledCell.TextAlignment != TextAlignment.Center ||
+            styledCell.Blocks.OfType<Paragraph>().Single().TextAlignment != TextAlignment.Center ||
+            styledCell.Background is not SolidColorBrush background ||
+            background.Color != Color.FromRgb(232, 242, 252) ||
+            styledCell.BorderThickness.Left != 0 ||
+            styledCell.BorderThickness.Top <= 0 ||
+            styledCell.Padding.Left != 8)
+            throw new InvalidOperationException("The table editor did not apply cell formatting as requested.");
+
+        if (!RichTextTableEditor.SetSelectedCellBorder(testEditor, "top", "double", "#C43D3D", 1.2) ||
+            !TableCellBorderMetadataStore.TryRead(styledCell.Tag, out var savedCellBorders) ||
+            savedCellBorders.Top.Style != "double" || savedCellBorders.Top.Color != "C43D3D" ||
+            savedCellBorders.Bottom.Style != "single")
+            throw new InvalidOperationException("The table editor did not store independent per-edge border settings.");
+
+        if (!RichTextTableEditor.ApplyTablePreset(testEditor, "answer") ||
+            styledCell.Background is not SolidColorBrush answerHeader ||
+            answerHeader.Color != Color.FromRgb(230, 243, 233) ||
+            styledCell.TextAlignment != TextAlignment.Center ||
+            !TableCellBorderMetadataStore.TryRead(styledCell.Tag, out var presetBorders) ||
+            presetBorders.Top.Color != "6F9475")
+            throw new InvalidOperationException("The answer-key table preset was not applied to the full table.");
+
+        if (!RichTextTableEditor.MergeWithNextCell(testEditor))
+            throw new InvalidOperationException("The table editor could not merge the selected cell with its neighbor.");
+        if (rows[0].Cells.Count != 1 || rows[0].Cells[0].ColumnSpan != 2)
+            throw new InvalidOperationException("The table editor did not merge adjacent cells into a two-column cell.");
+        if (!RichTextTableEditor.SplitCell(testEditor))
+            throw new InvalidOperationException("The table editor could not split a merged cell.");
+        if (rows[0].Cells.Count != 2 || rows[0].Cells.Any(cell => cell.ColumnSpan != 1))
+            throw new InvalidOperationException("The table editor did not restore independent cells after splitting.");
+
+        if (!RichTextTableEditor.AddRow(testEditor))
+            throw new InvalidOperationException("The table editor could not add a row.");
+        if (!RichTextTableEditor.AddColumn(testEditor))
+            throw new InvalidOperationException("The table editor could not add a column.");
+
+        rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
+        if (rows.Count != 3 || rows.Any(row => row.Cells.Count != 3))
+            throw new InvalidOperationException("The table editor did not add rows and columns consistently.");
+
+        if (!RichTextTableEditor.DeleteColumn(testEditor) || !RichTextTableEditor.DeleteRow(testEditor))
+            throw new InvalidOperationException("The table editor could not remove a row and column.");
+
+        rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
+        if (rows.Count != 2 || rows.Any(row => row.Cells.Count != 2))
+            throw new InvalidOperationException("The table editor did not restore the expected 2×2 shape after deletion.");
+        if (!ReferenceEquals(RichTextTableEditor.GetSelectedTable(testEditor), table))
+            throw new InvalidOperationException("The caret was not restored to a remaining table cell after deletion.");
+
+        var singleCellEditor = new RichTextBox { FlowDirection = FlowDirection.RightToLeft };
+        var singleCellParagraph = new Paragraph(new Run(string.Empty));
+        singleCellEditor.Document.Blocks.Clear();
+        singleCellEditor.Document.Blocks.Add(singleCellParagraph);
+        singleCellEditor.CaretPosition = singleCellParagraph.ContentStart;
+        RichTextTableEditor.InsertTable(singleCellEditor, 1, 1);
+        var singleCellTable = RichTextTableEditor.GetSelectedTable(singleCellEditor)
+            ?? throw new InvalidOperationException("The one-cell table could not be located.");
+        if (!RichTextTableEditor.DeleteRow(singleCellEditor) ||
+            !RichTextTableEditor.DeleteColumn(singleCellEditor))
+            throw new InvalidOperationException("The editor could not safely clear a one-row, one-column table.");
+        var onlyRow = singleCellTable.RowGroups.SelectMany(group => group.Rows).Single();
+        if (onlyRow.Cells.Count != 1 ||
+            !ReferenceEquals(RichTextTableEditor.GetSelectedTable(singleCellEditor), singleCellTable))
+            throw new InvalidOperationException("Deleting the final row or column must preserve one editable cell.");
+    }
+
+    public async Task<bool> OfferRestoreLatestAutosaveAsync()
+    {
+        try
+        {
+            var latestPath = await _libraryService.FindLatestAutosavePathAsync();
+            if (string.IsNullOrWhiteSpace(latestPath))
+                return false;
+
+            var savedAt = File.GetLastWriteTime(latestPath).ToString("yyyy/MM/dd HH:mm");
+            var answer = MessageBox.Show(
+                $"یک نسخه ذخیره خودکار از آزمون «{Path.GetFileNameWithoutExtension(latestPath)}» پیدا شد.\n" +
+                $"آخرین ذخیره: {savedAt}\n\nآیا می‌خواهید آن را بازیابی کنید؟",
+                "بازیابی آزمون ذخیره‌شده",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (answer != MessageBoxResult.Yes)
+                return false;
+
+            _autosaveTimer.Stop();
+            _exam = await _fileStore.LoadAsync(latestPath);
+            ExamNumbering.Renumber(_exam);
+            _history.Reset(_exam);
+            _selectedSection = _exam.Sections.FirstOrDefault();
+            _selectedQuestion = null;
+            _currentFilePath = null;
+            _showAnswerKey = false;
+            LoadEditorFromModel();
+            RefreshQuestionList();
+            UpdatePreview();
+            _autosaveTimer.Stop();
+            _hasPendingChanges = false;
+            StatusText.Text = "آخرین نسخه ذخیره خودکار بازیابی شد.";
+            return true;
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                "بازیابی نسخه خودکار ناموفق بود؛ فایل ذخیره‌شده حذف نشده است.\n" + exception.Message,
+                "خطا در بازیابی",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
+        }
+    }
+
+    private void ConfigureWindowForDisplay()
+    {
+        var workArea = SystemParameters.WorkArea;
+        MinWidth = Math.Min(960, Math.Max(560, workArea.Width * 0.72));
+        MinHeight = Math.Min(640, Math.Max(420, workArea.Height * 0.72));
+        Width = Math.Min(1500, Math.Max(MinWidth, workArea.Width * 0.94));
+        Height = Math.Min(960, Math.Max(MinHeight, workArea.Height * 0.92));
+    }
+
+    private static void AddDateItems(ComboBox box, IEnumerable<(string Label, int? Value)> values)
+    {
+        box.Items.Clear();
+        box.Items.Add(new ComboBoxItem { Content = "....", Tag = null });
+        foreach (var item in values)
+            box.Items.Add(new ComboBoxItem
+            {
+                Content = item.Label,
+                Tag = item.Value?.ToString(CultureInfo.InvariantCulture)
+            });
+        box.SelectedIndex = 0;
+    }
+
+    private void PopulateDateSelectors()
+    {
+        _updatingDateSelectors = true;
+        try
+        {
+            var currentYear = PersianExamDate.CurrentYear;
+            var firstSupportedYear = 1300;
+            AddDateItems(ExamYearBox, Enumerable.Range(firstSupportedYear, currentYear + 10 - firstSupportedYear + 1)
+                .Select(year => (PersianDigits.ToPersian(year.ToString()), (int?)year)));
+            var monthNames = new[]
+            {
+                "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+                "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+            };
+            AddDateItems(ExamMonthBox, monthNames.Select((name, index) =>
+                ($"{PersianDigits.ToPersian((index + 1).ToString("00"))} - {name}", (int?)(index + 1))));
+            AddDateItems(ExamDayBox, Enumerable.Range(1, 31)
+                .Select(day => (PersianDigits.ToPersian(day.ToString("00")), (int?)day)));
+            AddDateItems(ExamHourBox, Enumerable.Range(0, 24)
+                .Select(hour => (PersianDigits.ToPersian(hour.ToString("00")), (int?)hour)));
+            AddDateItems(ExamMinuteBox, Enumerable.Range(0, 60)
+                .Select(minute => (PersianDigits.ToPersian(minute.ToString("00")), (int?)minute)));
+        }
+        finally
+        {
+            _updatingDateSelectors = false;
+        }
+    }
+
+    private static int? SelectedNumber(ComboBox box)
+    {
+        if (box.SelectedItem is not ComboBoxItem item ||
+            !int.TryParse(item.Tag?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            return null;
+        return value;
+    }
+
+    private static void SelectNumber(ComboBox box, int? value)
+    {
+        var target = value?.ToString(CultureInfo.InvariantCulture);
+        box.SelectedIndex = 0;
+        if (target is null)
+            return;
+        for (var index = 1; index < box.Items.Count; index++)
+        {
+            if (box.Items[index] is ComboBoxItem item &&
+                string.Equals(item.Tag?.ToString(), target, StringComparison.Ordinal))
+            {
+                box.SelectedIndex = index;
+                return;
+            }
+        }
+    }
+
+    private void UpdateDayItems()
+    {
+        var selectedDay = SelectedNumber(ExamDayBox);
+        var year = SelectedNumber(ExamYearBox);
+        var month = SelectedNumber(ExamMonthBox);
+        var maximum = year.HasValue && month.HasValue
+            ? PersianExamDate.DaysInMonth(year.Value, month.Value)
+            : month is >= 1 and <= 6
+                ? 31
+                : month is >= 7 and <= 12
+                    ? 30
+                    : 31;
+
+        _updatingDateSelectors = true;
+        try
+        {
+            AddDateItems(ExamDayBox, Enumerable.Range(1, maximum)
+                .Select(day => (PersianDigits.ToPersian(day.ToString("00")), (int?)day)));
+            SelectNumber(ExamDayBox, selectedDay <= maximum ? selectedDay : null);
+        }
+        finally
+        {
+            _updatingDateSelectors = false;
+        }
+    }
+
+    private static string AlignmentTag(ComboBox box, string fallback)
+    {
+        return (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? fallback;
+    }
+
+    private static void SelectAlignment(ComboBox box, string value)
+    {
+        for (var index = 0; index < box.Items.Count; index++)
+        {
+            if (box.Items[index] is ComboBoxItem item &&
+                string.Equals(item.Tag?.ToString(), value, StringComparison.OrdinalIgnoreCase))
+            {
+                box.SelectedIndex = index;
+                return;
+            }
+        }
+        box.SelectedIndex = 0;
     }
 
     private IEnumerable<QuestionItem> AllQuestions => _exam.Sections.SelectMany(section => section.Questions);
@@ -79,7 +600,11 @@ public partial class MainWindow : Window
         if (_exam.Sections.Count == 0)
             _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
 
-        return _exam.Sections[0];
+        if (_selectedSection is not null && _exam.Sections.Contains(_selectedSection))
+            return _selectedSection;
+
+        _selectedSection = _exam.Sections[0];
+        return _selectedSection;
     }
 
     private void LoadEditorFromModel()
@@ -91,13 +616,30 @@ public partial class MainWindow : Window
             ProvinceOfficeBox.Text = _exam.Letterhead.ProvinceOffice;
             DistrictOfficeBox.Text = _exam.Letterhead.DistrictOffice;
             SchoolNameBox.Text = _exam.Letterhead.SchoolName;
+            SubjectNameBox.Text = _exam.Letterhead.SubjectName;
+            if (string.IsNullOrWhiteSpace(BankSubjectBox.Text))
+                BankSubjectBox.Text = _exam.Letterhead.SubjectName;
+            if (string.IsNullOrWhiteSpace(BankGradeBox.Text))
+                BankGradeBox.Text = _exam.Letterhead.GradeAndTerm;
             ExamTitleBox.Text = _exam.Letterhead.ExamTitle;
             GradeAndTermBox.Text = _exam.Letterhead.GradeAndTerm;
             DurationBox.Text = _exam.Letterhead.Duration;
-            ExamDateBox.Text = _exam.Letterhead.ExamDate;
             StudentNameBox.Text = _exam.Letterhead.StudentNameLabel;
             ClassLabelBox.Text = _exam.Letterhead.ClassLabel;
             TeacherLabelBox.Text = _exam.Letterhead.TeacherLabel;
+            StudentClassNumberBox.Text = _exam.Letterhead.StudentClassNumberLabel;
+            StudentSeatNumberBox.Text = _exam.Letterhead.StudentSeatNumberLabel;
+            StudentIdNumberBox.Text = _exam.Letterhead.StudentIdNumberLabel;
+            ShowWeekdayCheck.IsChecked = _exam.Letterhead.ShowWeekday;
+            SelectNumber(ExamYearBox, _exam.Letterhead.ExamYear);
+            SelectNumber(ExamMonthBox, _exam.Letterhead.ExamMonth);
+            UpdateDayItems();
+            SelectNumber(ExamDayBox, _exam.Letterhead.ExamDay);
+            SelectNumber(ExamHourBox, _exam.Letterhead.ExamHour);
+            SelectNumber(ExamMinuteBox, _exam.Letterhead.ExamMinute);
+            SelectAlignment(StudentColumnAlignmentBox, _exam.Letterhead.StudentColumnAlignment);
+            SelectAlignment(ExamColumnAlignmentBox, _exam.Letterhead.ExamColumnAlignment);
+            ExamDateBox.Text = PersianExamDate.Format(_exam.Letterhead);
 
             TotalMarksBox.Text = PersianDigits.FormatMark(_exam.TotalMarks);
             RightMarginBox.Text = PersianDigits.ToPersian(_exam.Page.RightMarginMm.ToString(CultureInfo.InvariantCulture));
@@ -105,7 +647,8 @@ public partial class MainWindow : Window
             TopMarginBox.Text = PersianDigits.ToPersian(_exam.Page.TopMarginMm.ToString(CultureInfo.InvariantCulture));
             BottomMarginBox.Text = PersianDigits.ToPersian(_exam.Page.BottomMarginMm.ToString(CultureInfo.InvariantCulture));
             FontFamilyBox.SelectedItem = _exam.Page.PersianFontFamily;
-            SectionTitleBox.Text = _exam.Sections.FirstOrDefault()?.Title ?? "بخش اول";
+            BodyFontSizeBox.Text = PersianDigits.ToPersian(_exam.Page.BodyFontSizePt.ToString(CultureInfo.InvariantCulture));
+            SectionTitleBox.Text = GetCurrentSection().Title;
         }
         finally
         {
@@ -153,11 +696,13 @@ public partial class MainWindow : Window
             QuestionPartsBox.Text = string.Empty;
             QuestionOptionsBox.Text = string.Empty;
             AnswerTextBox.Text = string.Empty;
+            UpdateImageOptionPreviews();
             _loadingUi = false;
             return;
         }
 
         _selectedQuestion = question;
+        _selectedSection = _exam.Sections.FirstOrDefault(section => section.Questions.Contains(question));
         _loadingUi = true;
         try
         {
@@ -185,8 +730,9 @@ public partial class MainWindow : Window
                     using var stream = new MemoryStream(bytes);
                     var range = new TextRange(QuestionEditor.Document.ContentStart, QuestionEditor.Document.ContentEnd);
                     range.Load(stream, DataFormats.XamlPackage);
+                    TableCellBorderMetadataStore.Apply(QuestionEditor.Document, question.RichContentTableMetadataJson);
                 }
-                catch (Exception ex) when (ex is FormatException or InvalidDataException or ArgumentException)
+                catch (Exception ex) when (ex is FormatException or InvalidDataException or ArgumentException or XamlParseException)
                 {
                     StatusText.Text = "قالب متن غنی این سؤال قابل بازیابی نبود؛ متن ساده بارگذاری شد.";
                 }
@@ -196,8 +742,10 @@ public partial class MainWindow : Window
             QuestionMarksBox.Text = PersianDigits.FormatMark(question.Marks);
             QuestionPartsBox.Text = string.Join(Environment.NewLine, question.Parts);
             QuestionOptionsBox.Text = string.Join(Environment.NewLine, question.Options);
-            AnswerTextBox.Text = _exam.AnswerKey.FirstOrDefault(answer => answer.QuestionNumber == question.Number)?.Answer ?? string.Empty;
+            AnswerTextBox.Text = FindAnswerEntry(question)?.Answer ?? string.Empty;
             QuestionKindBox.SelectedIndex = FindQuestionKindIndex(question.Kind);
+            EnsureImageOptionSlots(question);
+            UpdateImageOptionPreviews(question);
             SectionTitleBox.Text = GetCurrentSection().Title;
         }
         finally
@@ -214,8 +762,138 @@ public partial class MainWindow : Window
         QuestionKind.TrueFalse => 3,
         QuestionKind.FillInTheBlank => 4,
         QuestionKind.Matching => 5,
+        QuestionKind.FourImageChoice => 6,
+        QuestionKind.Mixed => 7,
         _ => 0
     };
+
+    private static readonly string[] ImageOptionLabels = ["الف", "ب", "ج", "د"];
+
+    private static void EnsureImageOptionSlots(QuestionItem question)
+    {
+        while (question.ImageOptions.Count < 4)
+        {
+            var index = question.ImageOptions.Count;
+            question.ImageOptions.Add(new QuestionImageOption { Label = ImageOptionLabels[index] });
+        }
+        for (var index = 0; index < 4; index++)
+            question.ImageOptions[index].Label = ImageOptionLabels[index];
+    }
+
+    private static BitmapImage? DecodeImageOption(string? imageBase64)
+    {
+        if (string.IsNullOrWhiteSpace(imageBase64))
+            return null;
+
+        var bytes = Convert.FromBase64String(imageBase64);
+        using var stream = new MemoryStream(bytes);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private void UpdateImageOptionPreviews(QuestionItem? question = null)
+    {
+        var previews = new[] { ImageOptionPreview0, ImageOptionPreview1, ImageOptionPreview2, ImageOptionPreview3 };
+        if (question is null)
+        {
+            foreach (var preview in previews)
+                preview.Source = null;
+            return;
+        }
+
+        EnsureImageOptionSlots(question);
+        for (var index = 0; index < previews.Length; index++)
+        {
+            try
+            {
+                previews[index].Source = DecodeImageOption(question.ImageOptions[index].ImageBase64);
+            }
+            catch (Exception exception) when (exception is FormatException or IOException or NotSupportedException)
+            {
+                previews[index].Source = null;
+                StatusText.Text = $"تصویر گزینه {ImageOptionLabels[index]} قابل بازیابی نبود.";
+            }
+        }
+    }
+
+    private void ChooseImageOption_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null || sender is not Button button ||
+            !int.TryParse(button.Tag?.ToString(), out var index) || index is < 0 or > 3)
+        {
+            MessageBox.Show("ابتدا یک سؤال را انتخاب کنید.", "گزینه تصویری",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = $"انتخاب تصویر گزینه {ImageOptionLabels[index]}",
+            Filter = "تصاویر|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|همه فایل‌ها|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(dialog.FileName, UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+
+            BitmapSource source = bitmap;
+            if (ImageGrayscaleCheck.IsChecked == true)
+            {
+                var grey = new FormatConvertedBitmap(bitmap, PixelFormats.Gray8, null, 0);
+                grey.Freeze();
+                source = grey;
+            }
+
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(source));
+            using var stream = new MemoryStream();
+            encoder.Save(stream);
+
+            EnsureImageOptionSlots(_selectedQuestion);
+            _selectedQuestion.ImageOptions[index].ImageBase64 = Convert.ToBase64String(stream.ToArray());
+            if (_selectedQuestion.Kind is not (QuestionKind.FourImageChoice or QuestionKind.Mixed))
+            {
+                _selectedQuestion.Kind = QuestionKind.FourImageChoice;
+                _loadingUi = true;
+                QuestionKindBox.SelectedIndex = FindQuestionKindIndex(_selectedQuestion.Kind);
+                _loadingUi = false;
+            }
+
+            UpdateImageOptionPreviews(_selectedQuestion);
+            UpdatePreview();
+            StatusText.Text = $"تصویر گزینه {ImageOptionLabels[index]} افزوده شد.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("بارگذاری تصویر گزینه ناموفق بود:\n" + exception.Message,
+                "گزینه تصویری", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ClearImageOption_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null || sender is not Button button ||
+            !int.TryParse(button.Tag?.ToString(), out var index) || index is < 0 or > 3)
+            return;
+
+        EnsureImageOptionSlots(_selectedQuestion);
+        _selectedQuestion.ImageOptions[index].ImageBase64 = null;
+        UpdateImageOptionPreviews(_selectedQuestion);
+        UpdatePreview();
+    }
 
     private void CommitQuestionEditor()
     {
@@ -238,16 +916,18 @@ public partial class MainWindow : Window
             using var stream = new MemoryStream();
             range.Save(stream, DataFormats.XamlPackage);
             _selectedQuestion.RichContentPackageBase64 = Convert.ToBase64String(stream.ToArray());
+            _selectedQuestion.RichContentTableMetadataJson = TableCellBorderMetadataStore.Capture(QuestionEditor.Document);
         }
         catch (InvalidOperationException)
         {
             _selectedQuestion.RichContentPackageBase64 = null;
+            _selectedQuestion.RichContentTableMetadataJson = null;
         }
 
         if (PersianDigits.TryParseMark(QuestionMarksBox.Text, out var marks))
         {
             _selectedQuestion.Marks = marks;
-            var answer = _exam.AnswerKey.FirstOrDefault(item => item.QuestionNumber == _selectedQuestion.Number);
+            var answer = FindAnswerEntry(_selectedQuestion);
             if (answer is not null)
                 answer.Marks = marks;
         }
@@ -262,18 +942,32 @@ public partial class MainWindow : Window
             .ToList();
     }
 
+    private AnswerKeyEntry? FindAnswerEntry(QuestionItem question)
+    {
+        return _exam.AnswerKey.FirstOrDefault(answer =>
+                   string.Equals(answer.QuestionId, question.Id, StringComparison.Ordinal))
+            ?? _exam.AnswerKey.FirstOrDefault(answer =>
+                   string.IsNullOrWhiteSpace(answer.QuestionId) && answer.QuestionNumber == question.Number);
+    }
+
     private AnswerKeyEntry GetOrCreateAnswerEntry(QuestionItem question)
     {
-        var entry = _exam.AnswerKey.FirstOrDefault(answer => answer.QuestionNumber == question.Number);
+        var entry = FindAnswerEntry(question);
         if (entry is null)
         {
             entry = new AnswerKeyEntry
             {
+                QuestionId = question.Id,
                 QuestionNumber = question.Number,
                 Answer = string.Empty,
                 Marks = question.Marks
             };
             _exam.AnswerKey.Add(entry);
+        }
+        else
+        {
+            entry.QuestionId = question.Id;
+            entry.QuestionNumber = question.Number;
         }
         return entry;
     }
@@ -309,13 +1003,26 @@ public partial class MainWindow : Window
         _exam.Letterhead.ProvinceOffice = ProvinceOfficeBox.Text.Trim();
         _exam.Letterhead.DistrictOffice = DistrictOfficeBox.Text.Trim();
         _exam.Letterhead.SchoolName = SchoolNameBox.Text.Trim();
+        _exam.Letterhead.SubjectName = SubjectNameBox.Text.Trim();
         _exam.Letterhead.ExamTitle = ExamTitleBox.Text.Trim();
         _exam.Letterhead.GradeAndTerm = GradeAndTermBox.Text.Trim();
         _exam.Letterhead.Duration = DurationBox.Text.Trim();
-        _exam.Letterhead.ExamDate = ExamDateBox.Text.Trim();
         _exam.Letterhead.StudentNameLabel = StudentNameBox.Text.Trim();
         _exam.Letterhead.ClassLabel = ClassLabelBox.Text.Trim();
         _exam.Letterhead.TeacherLabel = TeacherLabelBox.Text.Trim();
+        _exam.Letterhead.StudentClassNumberLabel = StudentClassNumberBox.Text.Trim();
+        _exam.Letterhead.StudentSeatNumberLabel = StudentSeatNumberBox.Text.Trim();
+        _exam.Letterhead.StudentIdNumberLabel = StudentIdNumberBox.Text.Trim();
+        _exam.Letterhead.ExamYear = SelectedNumber(ExamYearBox);
+        _exam.Letterhead.ExamMonth = SelectedNumber(ExamMonthBox);
+        _exam.Letterhead.ExamDay = SelectedNumber(ExamDayBox);
+        _exam.Letterhead.ExamHour = SelectedNumber(ExamHourBox);
+        _exam.Letterhead.ExamMinute = SelectedNumber(ExamMinuteBox);
+        _exam.Letterhead.ShowWeekday = ShowWeekdayCheck.IsChecked == true;
+        _exam.Letterhead.StudentColumnAlignment = AlignmentTag(StudentColumnAlignmentBox, "Right");
+        _exam.Letterhead.ExamColumnAlignment = AlignmentTag(ExamColumnAlignmentBox, "Right");
+        _exam.Letterhead.ExamDate = PersianExamDate.Format(_exam.Letterhead);
+        ExamDateBox.Text = _exam.Letterhead.ExamDate;
         _exam.Title = string.IsNullOrWhiteSpace(_exam.Letterhead.ExamTitle) ? "آزمون جدید" : _exam.Letterhead.ExamTitle;
     }
 
@@ -351,12 +1058,24 @@ public partial class MainWindow : Window
         {
             CommitQuestionEditor();
             ApplyLetterheadFields();
+            if (SectionTitleBox is not null && _exam.Sections.Count > 0)
+                GetCurrentSection().Title = SectionTitleBox.Text.Trim();
             var document = _showAnswerKey
                 ? _builder.BuildAnswerKeyDocument(_exam)
-                : _builder.BuildExamDocument(_exam);
+                : IncludeAnswerKeyCheck.IsChecked == true
+                    ? _builder.BuildExamWithAnswerKeyDocument(_exam)
+                    : _builder.BuildExamDocument(_exam);
             PreviewReader.Document = document;
             PreviewModeText.Text = _showAnswerKey ? "پاسخ‌نامه" : "برگه آزمون";
             UpdateMarksStatus();
+            if (_readyForEdits && !_restoringHistory)
+                _history.Capture(_exam);
+            if (_readyForEdits)
+            {
+                _hasPendingChanges = true;
+                _autosaveTimer.Stop();
+                _autosaveTimer.Start();
+            }
         }
         catch (Exception ex)
         {
@@ -367,26 +1086,102 @@ public partial class MainWindow : Window
     private void UpdateMarksStatus()
     {
         var assigned = MarkCalculator.SumAssignedMarks(_exam);
-        MarksStatusText.Text = $"{PersianDigits.FormatMark(assigned)} از {PersianDigits.FormatMark(_exam.TotalMarks)} نمره تخصیص یافت";
+        var remaining = _exam.TotalMarks - assigned;
+        MarksStatusText.Text = assigned == _exam.TotalMarks
+            ? $"بارم‌بندی کامل است: {PersianDigits.FormatMark(assigned)} از {PersianDigits.FormatMark(_exam.TotalMarks)}"
+            : remaining > 0
+                ? $"باقی‌مانده بارم: {PersianDigits.FormatMark(remaining)} از نمره کل"
+                : $"مغایرت بارم: {PersianDigits.FormatMark(Math.Abs(remaining))} نمره بیشتر از حد مجاز";
         MarksStatusText.Foreground = assigned == _exam.TotalMarks
             ? new SolidColorBrush(Color.FromRgb(26, 128, 83))
             : assigned > _exam.TotalMarks
                 ? new SolidColorBrush(Color.FromRgb(190, 60, 55))
                 : new SolidColorBrush(Color.FromRgb(15, 76, 129));
+
+        var questions = AllQuestions.ToList();
+        var typeNames = new Dictionary<QuestionKind, string>
+        {
+            [QuestionKind.MultipleChoice] = "چندگزینه‌ای",
+            [QuestionKind.TrueFalse] = "صحیح/غلط",
+            [QuestionKind.Matching] = "وصل‌کردنی",
+            [QuestionKind.FillInTheBlank] = "جای‌خالی",
+            [QuestionKind.ShortAnswer] = "پاسخ کوتاه",
+            [QuestionKind.Essay] = "تشریحی",
+            [QuestionKind.FourImageChoice] = "چهار تصویری",
+            [QuestionKind.Mixed] = "ترکیبی"
+        };
+        var breakdown = questions.GroupBy(question => question.Kind)
+            .OrderBy(group => group.Key)
+            .Select(group => $"{typeNames.GetValueOrDefault(group.Key, group.Key.ToString())}: {PersianDigits.ToPersian(group.Count().ToString(CultureInfo.InvariantCulture))}")
+            .ToList();
+
+        var pageCount = 0;
+        try
+        {
+            if (PreviewReader.Document is IDocumentPaginatorSource source)
+            {
+                var paginator = source.DocumentPaginator;
+                if (!paginator.IsPageCountValid)
+                    paginator.ComputePageCount();
+                pageCount = Math.Max(1, paginator.PageCount);
+            }
+        }
+        catch
+        {
+            pageCount = 0;
+        }
+
+        StatsStatusText.Text = $"{PersianDigits.ToPersian(questions.Count.ToString(CultureInfo.InvariantCulture))} سؤال | " +
+            $"{(pageCount > 0 ? PersianDigits.ToPersian(pageCount.ToString(CultureInfo.InvariantCulture)) : "—")} صفحه";
+        StatsStatusText.ToolTip = breakdown.Count == 0
+            ? "هنوز سؤالی در آزمون وجود ندارد."
+            : "تعداد سؤال‌ها به تفکیک نوع: " + string.Join("، ", breakdown);
     }
 
-    private void New_Click(object sender, RoutedEventArgs e)
+    private async Task<bool> SaveCurrentBeforeSwitchAsync()
     {
-        var answer = MessageBox.Show("یک آزمون جدید ساخته شود؟ تغییرات ذخیره‌نشده از بین می‌رود.",
+        _autosaveTimer.Stop();
+        try
+        {
+            CommitQuestionEditor();
+            ApplyLetterheadFields();
+            if (!_hasPendingChanges)
+                return true;
+
+            var savedPath = await _libraryService.SaveAutosaveAsync(_exam);
+            await _versionHistoryStore.CreateVersionAsync(_exam, "پیش از تعویض آزمون", force: true);
+            _hasPendingChanges = false;
+            StatusText.Text = "نسخه فعلی پیش از تعویض سند ذخیره شد: " + Path.GetFileName(savedPath);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                "تعویض سند انجام نشد تا تغییرات فعلی از دست نرود.\n" + exception.Message,
+                "ذخیره پیش از تعویض سند ناموفق بود",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return false;
+        }
+    }
+
+    private async void New_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show("یک آزمون جدید ساخته شود؟ ابتدا نسخه‌ای از وضعیت فعلی در کتابخانه محلی ذخیره می‌شود.",
             "آزمون جدید", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes)
             return;
 
+        if (!await SaveCurrentBeforeSwitchAsync())
+            return;
+
         _exam = new ExamDocument();
         _exam.Sections.Add(new QuestionSection { Title = "بخش اول" });
+        _selectedSection = _exam.Sections[0];
         _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
         _currentFilePath = null;
         _showAnswerKey = false;
+        _history.Reset(_exam);
         LoadEditorFromModel();
         RefreshQuestionList();
         UpdatePreview();
@@ -395,29 +1190,90 @@ public partial class MainWindow : Window
 
     private async void Open_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
-        {
-            Title = "باز کردن پرونده آزمون",
-            Filter = "پرونده آزمون قائم (*.qexam)|*.qexam|همه فایل‌ها (*.*)|*.*",
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog(this) != true)
+        if (!await SaveCurrentBeforeSwitchAsync())
             return;
 
         try
         {
-            _exam = await _fileStore.LoadAsync(dialog.FileName);
-            _currentFilePath = dialog.FileName;
+            var path = ChooseSavedExam(_libraryService.ListSavedExams());
+            if (path is null)
+                return;
+
+            var loaded = await _fileStore.LoadAsync(path);
+            _autosaveTimer.Stop();
+            _exam = loaded;
+            ExamNumbering.Renumber(_exam);
+            _selectedSection = _exam.Sections.FirstOrDefault();
+            _selectedQuestion = null;
+            _currentFilePath = null;
             _showAnswerKey = false;
+            _history.Reset(_exam);
             LoadEditorFromModel();
             RefreshQuestionList();
             UpdatePreview();
-            StatusText.Text = "پرونده آزمون باز شد.";
+            _autosaveTimer.Stop();
+            _hasPendingChanges = false;
+            StatusText.Text = "آزمون از کتابخانه داخلی باز شد.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show("باز کردن پرونده ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show("باز کردن آزمون ناموفق بود:\n" + ex.Message,
+                "باز کردن آزمون", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private string? ChooseSavedExam(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            MessageBox.Show("هنوز آزمونی در کتابخانه داخلی ذخیره نشده است.",
+                "آزمون‌های من", MessageBoxButton.OK, MessageBoxImage.Information);
+            return null;
+        }
+
+        var list = new ListBox { Margin = new Thickness(10), DisplayMemberPath = "DisplayText" };
+        foreach (var path in paths)
+        {
+            var fileName = Path.GetFileNameWithoutExtension(path);
+            var modified = File.GetLastWriteTime(path);
+            list.Items.Add(new SavedExamChoice(path, fileName.Replace('_', '،'), modified));
+        }
+        list.SelectedIndex = 0;
+
+        var open = new Button
+        {
+            Content = "باز کردن",
+            IsDefault = true,
+            Margin = new Thickness(10, 0, 10, 10),
+            Padding = new Thickness(16, 8, 16, 8)
+        };
+        var panel = new DockPanel();
+        DockPanel.SetDock(open, Dock.Bottom);
+        panel.Children.Add(open);
+        panel.Children.Add(list);
+
+        var window = new Window
+        {
+            Title = "آزمون‌های ذخیره‌شده",
+            Owner = this,
+            Content = panel,
+            Width = 560,
+            Height = 420,
+            FlowDirection = FlowDirection.RightToLeft,
+            FontFamily = FontFamily,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.CanResize
+        };
+        open.Click += (_, _) => window.DialogResult = true;
+        list.MouseDoubleClick += (_, _) => window.DialogResult = true;
+        return window.ShowDialog() == true
+            ? (list.SelectedItem as SavedExamChoice)?.Path
+            : null;
+    }
+
+    private sealed record SavedExamChoice(string Path, string Name, DateTime Modified)
+    {
+        public string DisplayText => $"{Name}  —  {Modified:yyyy/MM/dd  HH:mm}";
     }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -425,29 +1281,176 @@ public partial class MainWindow : Window
         CommitQuestionEditor();
         ApplyLetterheadFields();
 
-        if (_currentFilePath is null)
-        {
-            var dialog = new SaveFileDialog
-            {
-                Title = "ذخیره پرونده آزمون",
-                Filter = "پرونده آزمون قائم (*.qexam)|*.qexam",
-                DefaultExt = ".qexam",
-                AddExtension = true,
-                FileName = "آزمون_جدید.qexam"
-            };
-            if (dialog.ShowDialog(this) != true)
-                return;
-            _currentFilePath = dialog.FileName;
-        }
-
         try
         {
-            await _fileStore.SaveAsync(_exam, _currentFilePath);
-            StatusText.Text = "پرونده ذخیره شد: " + Path.GetFileName(_currentFilePath);
+            await _libraryService.SaveAutosaveAsync(_exam);
+            await _versionHistoryStore.CreateVersionAsync(_exam, "ذخیره دستی", force: true);
+            _autosaveTimer.Stop();
+            _hasPendingChanges = false;
+            StatusText.Text = "آزمون در کتابخانه داخلی ذخیره شد؛ نسخه تاریخچه نیز ثبت شد.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show("ذخیره پرونده ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show("ذخیره آزمون ناموفق بود:\n" + ex.Message,
+                "ذخیره آزمون", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void History_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var versions = await _versionHistoryStore.ListVersionsAsync(_exam.Id);
+            if (versions.Count == 0)
+            {
+                MessageBox.Show("برای این آزمون هنوز نسخه تاریخی ثبت نشده است.",
+                    "تاریخچه نسخه‌ها", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var list = new ListBox { Margin = new Thickness(10), DisplayMemberPath = "DisplayText" };
+            foreach (var version in versions)
+                list.Items.Add(version);
+            list.SelectedIndex = 0;
+
+            var restore = new Button
+            {
+                Content = "بازیابی نسخه انتخاب‌شده",
+                IsDefault = true,
+                Margin = new Thickness(10, 0, 10, 10),
+                Padding = new Thickness(14, 8, 14, 8)
+            };
+            var panel = new DockPanel();
+            DockPanel.SetDock(restore, Dock.Bottom);
+            panel.Children.Add(restore);
+            panel.Children.Add(list);
+
+            var window = new Window
+            {
+                Title = "تاریخچه نسخه‌های آزمون",
+                Owner = this,
+                Content = panel,
+                Width = 620,
+                Height = 440,
+                FlowDirection = FlowDirection.RightToLeft,
+                FontFamily = FontFamily,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            restore.Click += (_, _) => window.DialogResult = true;
+
+            if (window.ShowDialog() != true || list.SelectedItem is not ExamVersionInfo selected)
+                return;
+
+            var confirm = MessageBox.Show(
+                "نسخه انتخاب‌شده بازیابی می‌شود. وضعیت فعلی ابتدا در تاریخچه نگهداری خواهد شد. ادامه می‌دهید؟",
+                "بازیابی نسخه", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes)
+                return;
+
+            await _versionHistoryStore.CreateVersionAsync(_exam, "پیش از بازیابی نسخه", force: true);
+            var restored = await _versionHistoryStore.LoadVersionAsync(_exam.Id, selected.VersionId);
+
+            _autosaveTimer.Stop();
+            _restoringHistory = true;
+            try
+            {
+                _exam = restored;
+                ExamNumbering.Renumber(_exam);
+                _selectedSection = _exam.Sections.FirstOrDefault();
+                _selectedQuestion = null;
+                _currentFilePath = null;
+                _showAnswerKey = false;
+                _history.Reset(_exam);
+                LoadEditorFromModel();
+                RefreshQuestionList();
+                UpdatePreview();
+                await _libraryService.SaveAutosaveAsync(_exam);
+                await _versionHistoryStore.CreateVersionAsync(_exam, "بازیابی نسخه قدیمی", force: true);
+                _history.Reset(_exam);
+                _autosaveTimer.Stop();
+                _hasPendingChanges = false;
+            }
+            finally
+            {
+                _restoringHistory = false;
+            }
+
+            StatusText.Text = "نسخه انتخاب‌شده بازیابی شد؛ نسخه‌های قبلی و وضعیت پیشین محفوظ هستند.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("بازیابی نسخه ناموفق بود:\n" + ex.Message,
+                "تاریخچه نسخه‌ها", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ExportPdf_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        ApplyLetterheadFields();
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "خروجی PDF آماده چاپ",
+            Filter = "سند PDF (*.pdf)|*.pdf",
+            DefaultExt = ".pdf",
+            AddExtension = true,
+            FileName = string.IsNullOrWhiteSpace(_exam.Letterhead.ExamTitle)
+                ? "آزمون.pdf"
+                : _exam.Letterhead.ExamTitle + ".pdf",
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var document = _showAnswerKey
+                ? _builder.BuildAnswerKeyDocument(_exam)
+                : IncludeAnswerKeyCheck.IsChecked == true
+                    ? _builder.BuildExamWithAnswerKeyDocument(_exam)
+                    : _builder.BuildExamDocument(_exam);
+            _pdfExporter.Export(document, dialog.FileName,
+                _exam.Page.WidthMm, _exam.Page.HeightMm, dpi: 240);
+            StatusText.Text = "PDF آماده چاپ صادر شد؛ متن این نسخه تصویرمحور است و برای ویرایش از خروجی Word استفاده کنید.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("ساخت فایل PDF ناموفق بود:\n" + exception.Message,
+                "خروجی PDF", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ExportDocx_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        ApplyLetterheadFields();
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "خروجی Word قابل ویرایش",
+            Filter = "سند Word (*.docx)|*.docx",
+            DefaultExt = ".docx",
+            AddExtension = true,
+            FileName = string.IsNullOrWhiteSpace(_exam.Letterhead.ExamTitle)
+                ? "آزمون.docx"
+                : _exam.Letterhead.ExamTitle + ".docx",
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            _docxExporter.Export(_exam, dialog.FileName, IncludeAnswerKeyCheck.IsChecked == true);
+            StatusText.Text = "سند Word قابل ویرایش با موفقیت صادر شد.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("ساخت فایل Word ناموفق بود:\n" + exception.Message,
+                "خروجی Word", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -461,11 +1464,23 @@ public partial class MainWindow : Window
 
         try
         {
+            if (PrintDuplexCheck.IsChecked == true)
+            {
+                var ticket = dialog.PrintTicket ?? new System.Printing.PrintTicket();
+                ticket.Duplexing = System.Printing.Duplexing.TwoSidedLongEdge;
+                dialog.PrintTicket = ticket;
+            }
+
             var document = _showAnswerKey
                 ? _builder.BuildAnswerKeyDocument(_exam)
-                : _builder.BuildExamDocument(_exam);
-            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, _showAnswerKey ? "پاسخ‌نامه آزمون" : "برگه آزمون");
-            StatusText.Text = "فرمان چاپ ارسال شد. برای PDF چاپگر Microsoft Print to PDF را انتخاب کنید.";
+                : IncludeAnswerKeyCheck.IsChecked == true
+                    ? _builder.BuildExamWithAnswerKeyDocument(_exam)
+                    : _builder.BuildExamDocument(_exam);
+            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator,
+                _showAnswerKey ? "پاسخ‌نامه آزمون" : "برگه آزمون");
+            StatusText.Text = PrintDuplexCheck.IsChecked == true
+                ? "فرمان چاپ دورو ارسال شد. پشتیبانی نهایی به درایور چاپگر بستگی دارد."
+                : "فرمان چاپ ارسال شد. برای PDF چاپگر Microsoft Print to PDF را انتخاب کنید.";
         }
         catch (Exception ex)
         {
@@ -495,6 +1510,163 @@ public partial class MainWindow : Window
         LoadSelectedQuestion();
     }
 
+    private void AddSection_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        var section = new QuestionSection { Title = $"بخش {_exam.Sections.Count + 1}" };
+        _exam.Sections.Add(section);
+        _selectedSection = section;
+        _selectedQuestion = null;
+
+        _loadingUi = true;
+        try
+        {
+            QuestionList.SelectedItem = null;
+        }
+        finally
+        {
+            _loadingUi = false;
+        }
+
+        LoadSelectedQuestion();
+        SectionTitleBox.Text = section.Title;
+        UpdatePreview();
+        StatusText.Text = "بخش جدید اضافه شد؛ عنوان آن را می‌توانید تغییر دهید.";
+    }
+
+    private async void OpenQBank_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "فراخوانی فایل بانک سؤال قائم",
+            Filter = "بانک سؤال قائم (*.qbank)|*.qbank",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var bank = await _qbankReader.OpenAsync(dialog.FileName);
+            _openedBank = bank;
+            BankSubjectBox.Text = bank.Subject;
+            BankGradeBox.Text = string.Join(" / ", new[] { bank.Grade, bank.Term }
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+            BankSearchBox.Clear();
+            BankInfoText.Text = bank.Name + " — " + Path.GetFileName(dialog.FileName);
+            SearchBank_Click(this, new RoutedEventArgs());
+            StatusText.Text = "بانک «" + bank.Name + "» با " +
+                PersianDigits.ToPersian(bank.Questions.Count.ToString()) + " سؤال فقط‌خواندنی باز شد.";
+        }
+        catch (Exception ex)
+        {
+            _openedBank = null;
+            BankQuestionList.ItemsSource = null;
+            BankInfoText.Text = "هیچ بانکی باز نیست.";
+            MessageBox.Show("باز کردن بانک سؤال ناموفق بود:\n" + ex.Message,
+                "بانک سؤال قائم", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SearchBank_Click(object sender, RoutedEventArgs e)
+    {
+        if (_openedBank is null)
+        {
+            MessageBox.Show("ابتدا فایل بانک سؤال با پسوند .qbank را فراخوانی کنید.",
+                "بانک سؤال", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var subject = BankSubjectBox.Text.Trim();
+        var grade = BankGradeBox.Text.Trim();
+        var query = BankSearchBox.Text.Trim();
+        var results = _openedBank.Questions
+            .Where(record =>
+                (string.IsNullOrWhiteSpace(subject) || record.Subject.Contains(subject, StringComparison.CurrentCultureIgnoreCase)) &&
+                (string.IsNullOrWhiteSpace(grade) ||
+                 record.Grade.Contains(grade, StringComparison.CurrentCultureIgnoreCase) ||
+                 record.Term.Contains(grade, StringComparison.CurrentCultureIgnoreCase)) &&
+                (string.IsNullOrWhiteSpace(query) ||
+                 record.Prompt.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                 record.Options.Any(option => option.Contains(query, StringComparison.CurrentCultureIgnoreCase)) ||
+                 record.GroupTitle.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
+            .ToList();
+
+        BankQuestionList.ItemsSource = null;
+        BankQuestionList.ItemsSource = results;
+        StatusText.Text = results.Count == 0
+            ? "سؤالی با این معیارها در فایل بانک پیدا نشد."
+            : PersianDigits.ToPersian(results.Count.ToString()) + " سؤال از بانک فقط‌خواندنی پیدا شد.";
+    }
+
+    private void ClearBankSelection_Click(object sender, RoutedEventArgs e)
+    {
+        BankQuestionList.SelectedItems.Clear();
+        StatusText.Text = "انتخاب سؤال‌های بانک پاک شد؛ خود فایل بانک تغییری نکرده است.";
+    }
+
+    private void AddBankQuestion_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = BankQuestionList.SelectedItems.Cast<QBankQuestionRecord>().ToList();
+        if (selected.Count == 0)
+        {
+            MessageBox.Show("ابتدا یک یا چند سؤال از فهرست بانک انتخاب کنید.",
+                "بانک سؤال", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var section = GetCurrentSection();
+        var nextNumber = AllQuestions.Select(question => question.Number).DefaultIfEmpty(0).Max() + 1;
+        QuestionItem? lastAdded = null;
+
+        foreach (var record in selected)
+        {
+            var question = new QuestionItem
+            {
+                Number = nextNumber,
+                Kind = record.Kind,
+                Prompt = record.Prompt,
+                Marks = 0m,
+                Parts = [.. record.Parts],
+                Options = [.. record.Options],
+                ImageOptions = record.ImageOptions.Select(option => new QuestionImageOption
+                {
+                    Label = option.Label,
+                    ImageBase64 = option.ImageBase64
+                }).ToList(),
+                SourceQBankId = record.BankId,
+                SourceQBankQuestionId = record.Id,
+                SourceQBankQuestionJson = record.RawQuestionJson,
+                SourceQBankAssetsBase64 = new Dictionary<string, string>(record.AssetBase64ById, StringComparer.OrdinalIgnoreCase),
+                RichContentPackageBase64 = QBankRichContentRenderer.CreatePackage(
+                    record.RawQuestionJson,
+                    record.AssetBase64ById,
+                    _exam.Page.PersianFontFamily,
+                    _exam.Page.QuestionFontSizePt)
+            };
+
+            section.Questions.Add(question);
+            _exam.AnswerKey.Add(new AnswerKeyEntry
+            {
+                QuestionId = question.Id,
+                QuestionNumber = nextNumber,
+                Answer = record.Answer,
+                Marks = 0m
+            });
+            lastAdded = question;
+            nextNumber++;
+        }
+
+        ExamNumbering.Renumber(_exam);
+        _showAnswerKey = false;
+        RefreshQuestionList(lastAdded);
+        UpdatePreview();
+        BankQuestionList.SelectedItems.Clear();
+        StatusText.Text = PersianDigits.ToPersian(selected.Count.ToString()) +
+            " سؤال به‌صورت نسخه مستقل از بانک وارد آزمون شد؛ بانک اصلی بدون تغییر باقی ماند.";
+    }
+
     private void AddQuestion_Click(object sender, RoutedEventArgs e)
     {
         var section = GetCurrentSection();
@@ -508,10 +1680,11 @@ public partial class MainWindow : Window
             Number = nextNumber,
             Kind = kind,
             Prompt = "متن سؤال جدید را وارد کنید.",
-            Marks = 1m
+            Marks = 0m
         };
         section.Questions.Add(question);
-        _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionNumber = nextNumber, Answer = "", Marks = 1m });
+        _exam.AnswerKey.Add(new AnswerKeyEntry { QuestionId = question.Id, QuestionNumber = nextNumber, Answer = "", Marks = 0m });
+        ExamNumbering.Renumber(_exam);
         RefreshQuestionList(question);
         _showAnswerKey = false;
         UpdatePreview();
@@ -525,9 +1698,13 @@ public partial class MainWindow : Window
 
         var section = GetCurrentSection();
         var number = _selectedQuestion.Number;
+        var questionId = _selectedQuestion.Id;
         section.Questions.Remove(_selectedQuestion);
-        _exam.AnswerKey.RemoveAll(answer => answer.QuestionNumber == number);
+        _exam.AnswerKey.RemoveAll(answer =>
+            string.Equals(answer.QuestionId, questionId, StringComparison.Ordinal) ||
+            (string.IsNullOrWhiteSpace(answer.QuestionId) && answer.QuestionNumber == number));
         _selectedQuestion = null;
+        ExamNumbering.Renumber(_exam);
         RefreshQuestionList();
         UpdatePreview();
         StatusText.Text = "سؤال حذف شد.";
@@ -546,6 +1723,390 @@ public partial class MainWindow : Window
         StatusText.Text = "تغییرات سؤال ثبت شد.";
     }
 
+    private void MathSymbol_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            MathSymbolBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+            return;
+
+        QuestionEditor.Focus();
+        QuestionEditor.Selection.Text = item.Tag.ToString();
+        MathSymbolBox.SelectedIndex = 0;
+        UpdatePreview();
+    }
+
+    private void QuestionEditorLive_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        UpdatePreview();
+    }
+
+    private void LetterheadTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        UpdatePreview();
+    }
+
+    private void LetterheadCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        UpdatePreview();
+    }
+
+    private void AnswerKeyPrintOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        if (!_showAnswerKey)
+            UpdatePreview();
+    }
+
+    private void ExamDateSelection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || _updatingDateSelectors || !_readyForEdits)
+            return;
+        if (ReferenceEquals(sender, ExamYearBox) || ReferenceEquals(sender, ExamMonthBox))
+            UpdateDayItems();
+        UpdatePreview();
+    }
+
+
+    private void FinalCheck_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            CommitQuestionEditor();
+            var issues = ExamPreflightValidator.Validate(_exam);
+            var errors = issues.Count(issue => issue.Severity == PreflightSeverity.Error);
+            var warnings = issues.Count - errors;
+
+            var dialog = new Window
+            {
+                Title = "گزارش بررسی نهایی آزمون",
+                Owner = this,
+                Width = 680,
+                Height = 500,
+                MinWidth = 540,
+                MinHeight = 360,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                FlowDirection = FlowDirection.RightToLeft,
+                FontFamily = FontFamily
+            };
+
+            var root = new DockPanel { Margin = new Thickness(16) };
+            var summary = new TextBlock
+            {
+                Text = issues.Count == 0
+                    ? "هیچ خطا یا هشداری شناسایی نشد. آزمون از نظر بررسی‌های خودکار آماده خروجی است."
+                    : $"خطا: {PersianDigits.ToPersian(errors.ToString(CultureInfo.InvariantCulture))}   |   هشدار: {PersianDigits.ToPersian(warnings.ToString(CultureInfo.InvariantCulture))}\nبرای رفتن به محل هر مورد، روی آن کلیک کنید.",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12),
+                FontWeight = FontWeights.SemiBold
+            };
+            DockPanel.SetDock(summary, Dock.Top);
+            root.Children.Add(summary);
+
+            var list = new ListBox
+            {
+                ItemsSource = issues.Select(issue =>
+                    $"{(issue.Severity == PreflightSeverity.Error ? "خطا" : "هشدار")}  •  {issue.Message}").ToList(),
+                DisplayMemberPath = null
+            };
+            list.SelectionChanged += (_, _) =>
+            {
+                if (list.SelectedIndex < 0 || list.SelectedIndex >= issues.Count)
+                    return;
+
+                var issue = issues[list.SelectedIndex];
+                if (issue.QuestionId is null)
+                    return;
+
+                var question = AllQuestions.FirstOrDefault(item =>
+                    string.Equals(item.Id, issue.QuestionId, StringComparison.Ordinal));
+                if (question is null)
+                    return;
+
+                QuestionList.SelectedItem = question;
+                QuestionEditor.Focus();
+                StatusText.Text = $"به سؤال {PersianDigits.ToPersian(question.Number.ToString(CultureInfo.InvariantCulture))} منتقل شدید؛ مورد گزارش‌شده را اصلاح کنید.";
+            };
+            root.Children.Add(list);
+
+            var footer = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 12, 0, 0)
+            };
+            var close = new Button { Content = "بستن", MinWidth = 90, IsCancel = true };
+            close.Click += (_, _) => dialog.Close();
+            footer.Children.Add(close);
+            DockPanel.SetDock(footer, Dock.Bottom);
+            root.Children.Add(footer);
+
+            dialog.Content = root;
+            dialog.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("بررسی نهایی آزمون ناموفق بود:\n" + exception.Message,
+                "بررسی نهایی", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void FindReplace_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Window
+        {
+            Title = "جست‌وجو و جایگزینی در کل آزمون",
+            Owner = this,
+            Width = 480,
+            Height = 310,
+            MinWidth = 420,
+            MinHeight = 280,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.CanResize,
+            FlowDirection = FlowDirection.RightToLeft,
+            FontFamily = FontFamily
+        };
+
+        var root = new StackPanel { Margin = new Thickness(18) };
+        root.Children.Add(new TextBlock { Text = "عبارت مورد جست‌وجو", Margin = new Thickness(0, 0, 0, 5) });
+        var searchBox = new TextBox
+        {
+            Height = 34,
+            Margin = new Thickness(0, 0, 0, 12),
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Right
+        };
+        root.Children.Add(searchBox);
+        root.Children.Add(new TextBlock { Text = "جایگزین با", Margin = new Thickness(0, 0, 0, 5) });
+        var replacementBox = new TextBox
+        {
+            Height = 34,
+            Margin = new Thickness(0, 0, 0, 8),
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Right
+        };
+        root.Children.Add(replacementBox);
+        var matchCase = new CheckBox
+        {
+            Content = "تمایز حروف بزرگ و کوچک انگلیسی",
+            Margin = new Thickness(0, 2, 0, 8)
+        };
+        root.Children.Add(matchCase);
+        var resultText = new TextBlock
+        {
+            Text = "جست‌وجو در سربرگ، سؤال‌ها، جدول‌ها، گزینه‌ها و کلید پاسخ انجام می‌شود.",
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.FromRgb(90, 105, 120)),
+            Margin = new Thickness(0, 4, 0, 12)
+        };
+        root.Children.Add(resultText);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        var replaceButton = new Button
+        {
+            Content = "جایگزینی در کل آزمون",
+            MinWidth = 150,
+            IsDefault = true
+        };
+        var closeButton = new Button
+        {
+            Content = "بستن",
+            MinWidth = 80,
+            IsCancel = true
+        };
+        closeButton.Click += (_, _) => dialog.Close();
+        replaceButton.Click += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(searchBox.Text))
+            {
+                resultText.Text = "عبارت جست‌وجو را وارد کنید.";
+                searchBox.Focus();
+                return;
+            }
+
+            try
+            {
+                CommitQuestionEditor();
+                var count = ExamTextSearchService.ReplaceAll(
+                    _exam, searchBox.Text, replacementBox.Text, matchCase.IsChecked == true);
+
+                if (count > 0)
+                {
+                    LoadEditorFromModel();
+                    RefreshQuestionList(_selectedQuestion);
+                    UpdatePreview();
+                    StatusText.Text = $"{PersianDigits.ToPersian(count.ToString(CultureInfo.InvariantCulture))} مورد در کل آزمون جایگزین شد.";
+                    resultText.Text = $"{PersianDigits.ToPersian(count.ToString(CultureInfo.InvariantCulture))} مورد جایگزین شد. تغییرات در آزمون ثبت و ذخیره خودکار فعال شد.";
+                }
+                else
+                {
+                    resultText.Text = "موردی مطابق عبارت جست‌وجو پیدا نشد.";
+                }
+            }
+            catch (Exception exception)
+            {
+                resultText.Text = "جایگزینی انجام نشد: " + exception.Message;
+            }
+        };
+        actions.Children.Add(replaceButton);
+        actions.Children.Add(closeButton);
+        root.Children.Add(actions);
+        dialog.Content = root;
+        dialog.ShowDialog();
+    }
+
+    private void Undo_Click(object sender, RoutedEventArgs e)
+    {
+        RestoreHistorySnapshot(_history.Undo(_exam), "آخرین تغییر بازگردانده شد.");
+    }
+
+    private void Redo_Click(object sender, RoutedEventArgs e)
+    {
+        RestoreHistorySnapshot(_history.Redo(_exam), "تغییر بازگردانی‌شده دوباره اعمال شد.");
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control)
+            return;
+
+        // Let the focused WPF text editor undo/redo its own current typing operation first.
+        if (Keyboard.FocusedElement is TextBoxBase textEditor &&
+            ((e.Key == Key.Z && textEditor.CanUndo) || (e.Key == Key.Y && textEditor.CanRedo)))
+            return;
+
+        if (e.Key == Key.Z)
+        {
+            Undo_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Y)
+        {
+            Redo_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+    }
+
+    private void RestoreHistorySnapshot(ExamDocument? restored, string message)
+    {
+        if (restored is null)
+        {
+            StatusText.Text = "تغییری برای بازگردانی وجود ندارد.";
+            return;
+        }
+
+        var selectedQuestionId = _selectedQuestion?.Id;
+        _autosaveTimer.Stop();
+        _restoringHistory = true;
+        try
+        {
+            _exam = restored;
+            ExamNumbering.Renumber(_exam);
+            _selectedSection = _exam.Sections.FirstOrDefault();
+            _selectedQuestion = string.IsNullOrWhiteSpace(selectedQuestionId)
+                ? null
+                : _exam.Sections.SelectMany(section => section.Questions)
+                    .FirstOrDefault(question => string.Equals(question.Id, selectedQuestionId, StringComparison.Ordinal));
+            if (_selectedQuestion is not null)
+                _selectedSection = _exam.Sections.First(section => section.Questions.Contains(_selectedQuestion));
+
+            LoadEditorFromModel();
+            RefreshQuestionList(_selectedQuestion);
+            UpdatePreview();
+            _hasPendingChanges = true;
+            _autosaveTimer.Stop();
+            _autosaveTimer.Start();
+            StatusText.Text = message;
+        }
+        finally
+        {
+            _restoringHistory = false;
+        }
+    }
+
+    private async void AutoSaveTimer_Tick(object? sender, EventArgs e)
+    {
+        _autosaveTimer.Stop();
+        if (!_hasPendingChanges)
+            return;
+
+        _autoSaveInProgress = true;
+        try
+        {
+            CommitQuestionEditor();
+            ApplyLetterheadFields();
+            var path = await _libraryService.SaveAutosaveAsync(_exam);
+            await _versionHistoryStore.CreateVersionAsync(
+                _exam, "ذخیره خودکار", force: false, minimumInterval: TimeSpan.FromMinutes(5));
+            _hasPendingChanges = false;
+            StatusText.Text = "ذخیره خودکار انجام شد: " + Path.GetFileName(path);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ذخیره خودکار ناموفق بود: " + ex.Message;
+            if (_closeRequestedAfterAutoSave)
+                MessageBox.Show("ذخیره خودکار انجام نشد؛ برنامه باز می‌ماند تا اطلاعات از دست نرود.\n" + ex.Message,
+                    "خطای ذخیره خودکار", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _autoSaveInProgress = false;
+            if (_closeRequestedAfterAutoSave && !_hasPendingChanges)
+            {
+                _closeRequestedAfterAutoSave = false;
+                Close();
+            }
+            else
+            {
+                _closeRequestedAfterAutoSave = false;
+            }
+        }
+    }
+
+    private async void MainWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_closeAfterSaved || !_hasPendingChanges)
+            return;
+
+        e.Cancel = true;
+        _autosaveTimer.Stop();
+
+        if (_autoSaveInProgress)
+        {
+            _closeRequestedAfterAutoSave = true;
+            return;
+        }
+
+        _autoSaveInProgress = true;
+        try
+        {
+            CommitQuestionEditor();
+            ApplyLetterheadFields();
+            await _libraryService.SaveAutosaveAsync(_exam);
+            await _versionHistoryStore.CreateVersionAsync(_exam, "ذخیره هنگام بستن برنامه", force: true);
+            _hasPendingChanges = false;
+            _closeAfterSaved = true;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ذخیره نهایی ناموفق بود؛ برنامه بسته نشد.";
+            MessageBox.Show("برای جلوگیری از ازدست‌رفتن اطلاعات، برنامه بسته نشد.\n" + ex.Message,
+                "خطای ذخیره‌سازی", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _autoSaveInProgress = false;
+        }
+    }
+
     private void QuestionEditor_LostFocus(object sender, RoutedEventArgs e)
     {
         CommitQuestionEditor();
@@ -562,7 +2123,7 @@ public partial class MainWindow : Window
             return;
         }
         _selectedQuestion.Marks = mark;
-        var answer = _exam.AnswerKey.FirstOrDefault(item => item.QuestionNumber == _selectedQuestion.Number);
+        var answer = FindAnswerEntry(_selectedQuestion);
         if (answer is not null)
             answer.Marks = mark;
         UpdatePreview();
@@ -631,6 +2192,28 @@ public partial class MainWindow : Window
         // Changes are applied by the explicit button so partial input is not rejected while tabbing.
     }
 
+    private void BodyFontSize_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loadingUi && IsLoaded)
+            ApplyBodyFontSize();
+    }
+
+    private void BodyFontSize_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (!_loadingUi)
+            ApplyBodyFontSize();
+    }
+
+    private void ApplyBodyFontSize()
+    {
+        var text = PersianDigits.ToLatin(BodyFontSizeBox.Text);
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var size) ||
+            size is < 8 or > 36)
+            return;
+        _exam.Page.BodyFontSizePt = size;
+        UpdatePreview();
+    }
+
     private void FontFamily_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingUi)
@@ -654,6 +2237,7 @@ public partial class MainWindow : Window
         {
             _selectedQuestion.Kind = kind;
             StatusText.Text = "نوع سؤال تغییر کرد.";
+            UpdatePreview();
         }
     }
 
@@ -712,5 +2296,259 @@ public partial class MainWindow : Window
     {
         QuestionEditor.Focus();
         EditingCommands.AlignCenter.Execute(null, QuestionEditor);
+    }
+
+    private void AlignLeft_Click(object sender, RoutedEventArgs e)
+    {
+        QuestionEditor.Focus();
+        EditingCommands.AlignLeft.Execute(null, QuestionEditor);
+    }
+
+    private void TableCellAlignment_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            TableCellAlignmentBox.SelectedItem is not ComboBoxItem item ||
+            !Enum.TryParse<TextAlignment>(item.Tag?.ToString(), out var alignment))
+            return;
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellAlignment(editor, alignment),
+            "تراز متن سلول تغییر کرد.");
+    }
+
+    private void TableCellBackground_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            TableCellBackgroundBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+            return;
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellBackground(editor, item.Tag.ToString()!),
+            "پس‌زمینه سلول تغییر کرد.");
+    }
+
+    private void TableCellBorder_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            TableCellBorderBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+            return;
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellBorderPreset(editor, item.Tag.ToString()!),
+            "مرزهای سلول تغییر کرد.");
+    }
+
+    private void ApplyTablePreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (TablePresetBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+        {
+            StatusText.Text = "قالب جدول انتخاب نشده است.";
+            return;
+        }
+
+        ApplyTableOperation(
+            editor => RichTextTableEditor.ApplyTablePreset(editor, item.Tag.ToString()!),
+            "قالب حرفه‌ای روی کل جدول اعمال شد.");
+    }
+
+    private void ApplyTableBorder_Click(object sender, RoutedEventArgs e)
+    {
+        if (TableBorderSideBox.SelectedItem is not ComboBoxItem sideItem ||
+            TableBorderStyleBox.SelectedItem is not ComboBoxItem styleItem ||
+            TableBorderColorBox.SelectedItem is not ComboBoxItem colorItem ||
+            TableBorderThicknessBox.SelectedItem is not ComboBoxItem widthItem ||
+            string.IsNullOrWhiteSpace(sideItem.Tag?.ToString()) ||
+            string.IsNullOrWhiteSpace(styleItem.Tag?.ToString()) ||
+            string.IsNullOrWhiteSpace(colorItem.Tag?.ToString()) ||
+            !double.TryParse(widthItem.Tag?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var width))
+        {
+            StatusText.Text = "تنظیمات خطوط جدول معتبر نیست.";
+            return;
+        }
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellBorder(
+                editor, sideItem.Tag!.ToString()!, styleItem.Tag!.ToString()!,
+                colorItem.Tag!.ToString()!, width),
+            "نوع، رنگ و ضخامت ضلع انتخاب‌شده ذخیره شد.");
+    }
+
+    private void TableCellPadding_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            TableCellPaddingBox.SelectedItem is not ComboBoxItem item ||
+            !double.TryParse(item.Tag?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var padding))
+            return;
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellPadding(editor, padding),
+            "فاصله داخلی سلول تغییر کرد.");
+    }
+
+    private void InsertTable_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null)
+        {
+            StatusText.Text = "ابتدا یک سؤال را انتخاب کنید.";
+            return;
+        }
+
+        ApplyTableOperation(editor => RichTextTableEditor.InsertTable(editor, 2, 2),
+            "جدول ۲×۲ در متن سؤال درج شد.");
+    }
+
+    private void MergeTableCell_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.MergeWithNextCell,
+            "سلول با سلول بعدی ادغام شد.", requiresSimpleGrid: true);
+
+    private void SplitTableCell_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.SplitCell, "سلول ادغام‌شده تفکیک شد.");
+
+    private void AddTableRow_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.AddRow, "یک ردیف به جدول افزوده شد.", requiresSimpleGrid: true);
+
+    private void DeleteTableRow_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.DeleteRow, "ردیف جاری حذف یا در جدول تک‌ردیفی خالی شد.", requiresSimpleGrid: true);
+
+    private void AddTableColumn_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.AddColumn, "یک ستون به جدول افزوده شد.", requiresSimpleGrid: true);
+
+    private void DeleteTableColumn_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.DeleteColumn, "ستون جاری حذف یا محتوای تنها ستون پاک شد.", requiresSimpleGrid: true);
+
+    private void ApplyTableOperation(
+        Func<RichTextBox, bool> operation,
+        string successMessage,
+        bool requiresSimpleGrid = false)
+    {
+        QuestionEditor.Focus();
+        if (!operation(QuestionEditor))
+        {
+            if (RichTextTableEditor.GetSelectedTable(QuestionEditor) is null)
+                StatusText.Text = "برای تغییر ساختار، نشانگر را داخل یکی از سلول‌های جدول قرار دهید.";
+            else if (requiresSimpleGrid && !RichTextTableEditor.SupportsStructuralEditing(QuestionEditor))
+                StatusText.Text = "این جدول سلول ادغام‌شده یا ساختار نامنظم دارد؛ ابتدا سلول‌ها را تفکیک کنید.";
+            else
+                StatusText.Text = "این عملیات برای سلول جاری امکان‌پذیر نیست؛ سلول مجاور یا وضعیت ادغام آن را بررسی کنید.";
+            return;
+        }
+
+        CommitQuestionEditor();
+        UpdatePreview();
+        StatusText.Text = successMessage;
+    }
+
+    private void ShrinkImage_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.ResizeSelectedImage(editor, 0.85),
+            "اندازه تصویر ۱۵٪ کوچک شد.");
+
+    private void EnlargeImage_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.ResizeSelectedImage(editor, 1.15),
+            "اندازه تصویر ۱۵٪ بزرگ شد.");
+
+    private void ApplyImageWidth_Click(object sender, RoutedEventArgs e)
+    {
+        if (!double.TryParse(PersianDigits.ToLatin(ImageWidthBox.Text), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var width) || !double.IsFinite(width) || width <= 0)
+        {
+            StatusText.Text = "عرض تصویر باید یک عدد مثبت باشد.";
+            return;
+        }
+
+        ApplyImageOperation(editor => RichTextImageEditor.SetSelectedImageWidth(editor, width),
+            "عرض دستی تصویر با حفظ نسبت تصویر اعمال شد.");
+    }
+
+    private void FitImage_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(RichTextImageEditor.FitSelectedImageToEditorWidth,
+            "اندازه تصویر متناسب با عرض ناحیه سؤال تنظیم شد.");
+
+    private void CenterImage_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.SetSelectedImageAlignment(editor, TextAlignment.Center),
+            "تصویر وسط‌چین شد.");
+
+    private void AlignImageRight_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.SetSelectedImageAlignment(editor, TextAlignment.Right),
+            "تصویر راست‌چین شد.");
+
+    private void AlignImageLeft_Click(object sender, RoutedEventArgs e) =>
+        ApplyImageOperation(editor => RichTextImageEditor.SetSelectedImageAlignment(editor, TextAlignment.Left),
+            "تصویر چپ‌چین شد.");
+
+    private void ApplyImageOperation(Func<RichTextBox, bool> operation, string successMessage)
+    {
+        if (!operation(QuestionEditor))
+        {
+            StatusText.Text = "ابتدا تصویر موردنظر را در متن سؤال انتخاب کنید.";
+            return;
+        }
+
+        CommitQuestionEditor();
+        UpdatePreview();
+        StatusText.Text = successMessage;
+    }
+
+    private void InsertImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null)
+        {
+            StatusText.Text = "ابتدا یک سؤال را انتخاب کنید تا تصویر درون همان سؤال درج شود.";
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "انتخاب تصویر سؤال",
+            Filter = "تصاویر|*.png;*.jpg;*.jpeg;*.bmp;*.gif|همه فایل‌ها|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(dialog.FileName, UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+
+            BitmapSource source = bitmap;
+            if (ImageGrayscaleCheck.IsChecked == true)
+            {
+                var grey = new FormatConvertedBitmap(bitmap, PixelFormats.Gray8, null, 0);
+                grey.Freeze();
+                source = grey;
+            }
+
+            var initialWidth = Math.Min(source.Width, 420d);
+            var image = new System.Windows.Controls.Image
+            {
+                Source = source,
+                Width = initialWidth,
+                Height = initialWidth * source.Height / source.Width,
+                MaxWidth = 440,
+                MaxHeight = 1200,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(4),
+                SnapsToDevicePixels = true
+            };
+
+            var paragraph = QuestionEditor.CaretPosition.Paragraph;
+            if (paragraph is null)
+            {
+                paragraph = new Paragraph();
+                QuestionEditor.Document.Blocks.Add(paragraph);
+            }
+            _ = new InlineUIContainer(image, QuestionEditor.CaretPosition);
+            QuestionEditor.Focus();
+            UpdatePreview();
+            StatusText.Text = "تصویر به سؤال افزوده شد؛ اندازه آن در محدوده برگه تنظیم می‌شود.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("درج تصویر ناموفق بود:\n" + ex.Message, "تصویر سؤال",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 }

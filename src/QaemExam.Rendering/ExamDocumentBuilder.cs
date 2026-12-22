@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Markup;
 using QaemExam.Domain.Models;
 using QaemExam.Domain.Services;
@@ -19,33 +20,57 @@ public sealed class ExamDocumentBuilder
         ArgumentNullException.ThrowIfNull(exam);
         var document = CreateDocument(exam);
 
-        if (exam.Letterhead.ShowBismillah)
-        {
-            document.Blocks.Add(new Paragraph(new Run("بسمه تعالی"))
-            {
-                TextAlignment = TextAlignment.Center,
-                FlowDirection = FlowDirection.RightToLeft,
-                FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 0, 0, 3)
-            });
-        }
-
-        // RTL table order: student block on the right, Ministry/school in the centre,
-        // and exam details on the left, matching the supplied school-paper reference.
+        // The Ministry crest occupies its own centered top row. All three information
+        // columns begin together on the next row, below the crest.
         var letterhead = CreateTable([57, 66, 57]);
-        var headerRow = new TableRow();
-        headerRow.Cells.Add(CreateCell(
-            $"{exam.Letterhead.StudentNameLabel}\n{exam.Letterhead.ClassLabel}\n{exam.Letterhead.TeacherLabel}",
-            TextAlignment.Right));
-        headerRow.Cells.Add(CreateMinistryCell(
-            $"{exam.Letterhead.ProvinceOffice}\n{exam.Letterhead.DistrictOffice}\n{exam.Letterhead.SchoolName}"));
-        headerRow.Cells.Add(CreateCell(
-            $"{exam.Letterhead.ExamTitle}\n{exam.Letterhead.GradeAndTerm}\nمدت زمان آزمون: {exam.Letterhead.Duration}\nتاریخ: {exam.Letterhead.ExamDate}",
-            TextAlignment.Right));
-        foreach (var cell in headerRow.Cells)
+        var logoRow = new TableRow();
+        var logoCell = CreateMinistryLogoCell();
+        logoCell.ColumnSpan = 3;
+        logoCell.Padding = new Thickness(4);
+        logoRow.Cells.Add(logoCell);
+        letterhead.RowGroups[0].Rows.Add(logoRow);
+
+        var studentLines = new List<string>
+        {
+            exam.Letterhead.StudentNameLabel,
+            exam.Letterhead.ClassLabel,
+            exam.Letterhead.TeacherLabel
+        };
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentClassNumberLabel))
+            studentLines.Add(exam.Letterhead.StudentClassNumberLabel);
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentSeatNumberLabel))
+            studentLines.Add(exam.Letterhead.StudentSeatNumberLabel);
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentIdNumberLabel))
+            studentLines.Add(exam.Letterhead.StudentIdNumberLabel);
+
+        var examLines = new List<string>();
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.ExamTitle))
+            examLines.Add(exam.Letterhead.ExamTitle);
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.SubjectName))
+            examLines.Add($"درس: {exam.Letterhead.SubjectName}");
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.GradeAndTerm))
+            examLines.Add(exam.Letterhead.GradeAndTerm);
+        if (!string.IsNullOrWhiteSpace(exam.Letterhead.Duration))
+            examLines.Add($"مدت زمان آزمون: {exam.Letterhead.Duration}");
+        var formattedDate = PersianExamDate.Format(exam.Letterhead);
+        if (!string.IsNullOrWhiteSpace(formattedDate))
+            examLines.Add($"تاریخ: {formattedDate}");
+
+        var detailsRow = new TableRow();
+        detailsRow.Cells.Add(CreateCell(
+            string.Join("\n", studentLines.Where(line => !string.IsNullOrWhiteSpace(line))),
+            ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
+        detailsRow.Cells.Add(CreateMinistryTextCell(
+            string.Join("\n", new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName }
+                .Where(line => !string.IsNullOrWhiteSpace(line))),
+            exam.Letterhead.ShowBismillah));
+        detailsRow.Cells.Add(CreateCell(
+            string.Join("\n", examLines),
+            ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
+        foreach (var cell in detailsRow.Cells)
             cell.Padding = new Thickness(4);
 
-        letterhead.RowGroups[0].Rows.Add(headerRow);
+        letterhead.RowGroups[0].Rows.Add(detailsRow);
         document.Blocks.Add(letterhead);
 
         document.Blocks.Add(new Paragraph(new Run("برگه آزمون"))
@@ -84,7 +109,7 @@ public sealed class ExamDocumentBuilder
         var totalLabel = CreateCell("جمع نمرات", TextAlignment.Center, Grey, true);
         totalLabel.ColumnSpan = 2;
         totalRow.Cells.Add(totalLabel);
-        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(exam.TotalMarks), TextAlignment.Center, Grey, true));
+        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam)), TextAlignment.Center, Grey, true));
         questionsTable.RowGroups[0].Rows.Add(totalRow);
         document.Blocks.Add(questionsTable);
 
@@ -115,41 +140,114 @@ public sealed class ExamDocumentBuilder
     {
         ArgumentNullException.ThrowIfNull(exam);
         var document = CreateDocument(exam);
-        document.Blocks.Add(new Paragraph(new Run($"پاسخ‌نامه آزمون {exam.Title}"))
+        var answers = exam.AnswerKey
+            .Where(item => !string.IsNullOrWhiteSpace(item.Answer))
+            .OrderBy(item => item.QuestionNumber)
+            .ToList();
+
+        if (answers.Count == 0)
+            return document;
+
+        document.Blocks.Add(new Paragraph(new Run("کلید پاسخ"))
         {
             TextAlignment = TextAlignment.Center,
             FlowDirection = FlowDirection.RightToLeft,
             FontWeight = FontWeights.Bold,
-            FontSize = 16,
-            Margin = new Thickness(0, 0, 0, 8)
+            FontSize = 14,
+            Margin = new Thickness(0, 0, 0, 2)
         });
-
-        var table = CreateTable([11, 160, 9]);
-        AddRow(table, "ردیف", "پاسخ صحیح", "بارم", Grey, true);
-        foreach (var answer in exam.AnswerKey.OrderBy(item => item.QuestionNumber))
+        if (!string.IsNullOrWhiteSpace(exam.Title))
         {
-            AddRow(table,
-                PersianDigits.ToPersian(answer.QuestionNumber.ToString()),
-                answer.Answer,
-                PersianDigits.FormatMark(answer.Marks));
+            document.Blocks.Add(new Paragraph(new Run($"آزمون: {exam.Title}"))
+            {
+                TextAlignment = TextAlignment.Center,
+                FlowDirection = FlowDirection.RightToLeft,
+                FontSize = 8,
+                Margin = new Thickness(0, 0, 0, 5)
+            });
         }
 
-        AddRow(table, "جمع نمرات", "", PersianDigits.FormatMark(exam.TotalMarks), Grey, true);
+        var rows = (int)Math.Ceiling(answers.Count / 3d);
+        var pageHeightPoints = (exam.Page.HeightMm - exam.Page.TopMarginMm - exam.Page.BottomMarginMm) * 72d / 25.4d;
+        var availablePoints = Math.Max(120d, pageHeightPoints - 42d);
+        var keyFontPt = Math.Clamp(availablePoints / Math.Max(1d, rows * 1.55d), 5.5d, 10d);
+        var contentWidthMm = exam.Page.WidthMm - exam.Page.LeftMarginMm - exam.Page.RightMarginMm;
+        var columnWidthMm = contentWidthMm / 3d;
+        var table = CreateTable([columnWidthMm, columnWidthMm, columnWidthMm]);
+
+        for (var rowIndex = 0; rowIndex < rows; rowIndex++)
+        {
+            var row = new TableRow();
+            for (var columnIndex = 0; columnIndex < 3; columnIndex++)
+            {
+                var index = rowIndex * 3 + columnIndex;
+                var cell = new TableCell
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    BorderBrush = Border,
+                    BorderThickness = new Thickness(0.35),
+                    Padding = new Thickness(1, 0, 1, 0),
+                    Background = Brushes.White,
+                    TextAlignment = TextAlignment.Right
+                };
+
+                var text = index < answers.Count
+                    ? $"{PersianDigits.ToPersian(answers[index].QuestionNumber.ToString())}- {answers[index].Answer.Trim()}"
+                    : string.Empty;
+                var paragraph = new Paragraph(new Run(text))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    FontSize = keyFontPt * 96d / 72d,
+                    Margin = new Thickness(0),
+                    LineHeight = keyFontPt * 96d / 72d * 1.08d
+                };
+                cell.Blocks.Add(paragraph);
+                row.Cells.Add(cell);
+            }
+            table.RowGroups[0].Rows.Add(row);
+        }
+
         document.Blocks.Add(table);
+        return document;
+    }
+
+    public FlowDocument BuildExamWithAnswerKeyDocument(ExamDocument exam)
+    {
+        ArgumentNullException.ThrowIfNull(exam);
+        var document = BuildExamDocument(exam);
+        var answerKey = BuildAnswerKeyDocument(exam);
+
+        var firstBlock = true;
+        foreach (var block in answerKey.Blocks.ToList())
+        {
+            answerKey.Blocks.Remove(block);
+            if (firstBlock && block is Paragraph heading)
+                heading.BreakPageBefore = true;
+            document.Blocks.Add(block);
+            firstBlock = false;
+        }
+
         return document;
     }
 
     private static void AddQuestionContent(TableCell cell, QuestionItem question, double fontSizePt)
     {
+        var richContentLoaded = false;
         if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
         {
             try
             {
                 var bytes = Convert.FromBase64String(question.RichContentPackageBase64);
                 using var stream = new MemoryStream(bytes);
-                var richDocument = new FlowDocument { FlowDirection = FlowDirection.RightToLeft, Language = XmlLanguage.GetLanguage("fa-IR") };
+                var richDocument = new FlowDocument
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    Language = XmlLanguage.GetLanguage("fa-IR")
+                };
                 var range = new TextRange(richDocument.ContentStart, richDocument.ContentEnd);
                 range.Load(stream, DataFormats.XamlPackage);
+                TableCellBorderMetadataStore.Apply(richDocument, question.RichContentTableMetadataJson);
 
                 var blocks = richDocument.Blocks.ToList();
                 foreach (var block in blocks)
@@ -159,22 +257,25 @@ public sealed class ExamDocumentBuilder
                     cell.Blocks.Add(block);
                 }
 
-                if (blocks.Count > 0)
-                    return;
+                richContentLoaded = blocks.Any(block => block is not Paragraph paragraph ||
+                    !string.IsNullOrWhiteSpace(new TextRange(paragraph.ContentStart, paragraph.ContentEnd).Text));
             }
-            catch (Exception ex) when (ex is FormatException or InvalidDataException or ArgumentException or System.Windows.Markup.XamlParseException)
+            catch (Exception exception) when (exception is FormatException or InvalidDataException or ArgumentException or System.Windows.Markup.XamlParseException)
             {
                 // A damaged or incompatible rich-text package falls back to the plain prompt.
             }
         }
 
-        cell.Blocks.Add(new Paragraph(new Run(question.Prompt ?? string.Empty))
+        if (!richContentLoaded)
         {
-            FlowDirection = FlowDirection.RightToLeft,
-            TextAlignment = TextAlignment.Right,
-            FontSize = fontSizePt * 96d / 72d,
-            Margin = new Thickness(1, 2, 1, 2)
-        });
+            cell.Blocks.Add(new Paragraph(new Run(question.Prompt ?? string.Empty))
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right,
+                FontSize = fontSizePt * 96d / 72d,
+                Margin = new Thickness(1, 2, 1, 2)
+            });
+        }
 
         foreach (var part in question.Parts)
         {
@@ -195,6 +296,87 @@ public sealed class ExamDocumentBuilder
                 Margin = new Thickness(1, 2, 1, 2)
             });
         }
+
+        AddImageOptions(cell, question.ImageOptions);
+    }
+
+    private static void AddImageOptions(TableCell parent, IReadOnlyList<QuestionImageOption>? options)
+    {
+        if (options is null || options.All(option => string.IsNullOrWhiteSpace(option.ImageBase64)))
+            return;
+
+        var table = CreateTable([80, 80]);
+        for (var startIndex = 0; startIndex < 4; startIndex += 2)
+        {
+            var row = new TableRow();
+            for (var column = 0; column < 2; column++)
+            {
+                var index = startIndex + column;
+                var option = index < options.Count
+                    ? options[index]
+                    : new QuestionImageOption { Label = index switch { 0 => "الف", 1 => "ب", 2 => "ج", _ => "د" } };
+
+                var optionCell = new TableCell
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Center,
+                    BorderBrush = Border,
+                    BorderThickness = new Thickness(0.5),
+                    Padding = new Thickness(3),
+                    Background = Brushes.White
+                };
+
+                if (!string.IsNullOrWhiteSpace(option.ImageBase64))
+                {
+                    try
+                    {
+                        var imageBytes = Convert.FromBase64String(option.ImageBase64);
+                        using var imageStream = new MemoryStream(imageBytes);
+                        var bitmap = new BitmapImage();
+                        bitmap.BeginInit();
+                        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                        bitmap.StreamSource = imageStream;
+                        bitmap.EndInit();
+                        bitmap.Freeze();
+
+                        var image = new Image
+                        {
+                            Source = bitmap,
+                            MaxWidth = 250,
+                            MaxHeight = 115,
+                            Stretch = Stretch.Uniform,
+                            HorizontalAlignment = HorizontalAlignment.Center
+                        };
+                        optionCell.Blocks.Add(new BlockUIContainer(image)
+                        {
+                            TextAlignment = TextAlignment.Center,
+                            Margin = new Thickness(1, 2, 1, 2)
+                        });
+                    }
+                    catch (Exception exception) when (exception is FormatException or InvalidDataException or ArgumentException or NotSupportedException)
+                    {
+                        optionCell.Blocks.Add(new Paragraph(new Run("تصویر قابل نمایش نیست"))
+                        {
+                            FlowDirection = FlowDirection.RightToLeft,
+                            TextAlignment = TextAlignment.Center,
+                            Foreground = Brushes.DarkRed
+                        });
+                    }
+                }
+
+                optionCell.Blocks.Add(new Paragraph(new Run($"گزینه {option.Label}"))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Center,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(1, 1, 1, 2)
+                });
+                row.Cells.Add(optionCell);
+            }
+            table.RowGroups[0].Rows.Add(row);
+        }
+
+        parent.Blocks.Add(table);
     }
 
     private static FlowDocument CreateDocument(ExamDocument exam) => new()
@@ -228,7 +410,15 @@ public sealed class ExamDocumentBuilder
         return table;
     }
 
-    private static TableCell CreateMinistryCell(string text)
+    private static TextAlignment ParseAlignment(string? alignment) =>
+        alignment?.ToLowerInvariant() switch
+        {
+            "left" => TextAlignment.Left,
+            "center" => TextAlignment.Center,
+            _ => TextAlignment.Right
+        };
+
+    private static TableCell CreateMinistryLogoCell()
     {
         var cell = new TableCell
         {
@@ -249,8 +439,33 @@ public sealed class ExamDocumentBuilder
             HorizontalAlignment = HorizontalAlignment.Center
         };
         cell.Blocks.Add(new BlockUIContainer(logo) { TextAlignment = TextAlignment.Center });
+        return cell;
+    }
 
-        foreach (var line in text.Split('\n'))
+    private static TableCell CreateMinistryTextCell(string text, bool showBismillah)
+    {
+        var cell = new TableCell
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            BorderBrush = Border,
+            BorderThickness = new Thickness(0.6),
+            Padding = new Thickness(3),
+            Background = Brushes.White,
+            TextAlignment = TextAlignment.Center
+        };
+
+        if (showBismillah)
+        {
+            cell.Blocks.Add(new Paragraph(new Run("بسمه تعالی"))
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Center,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(1, 1, 1, 3)
+            });
+        }
+
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             cell.Blocks.Add(new Paragraph(new Run(line))
             {
@@ -260,6 +475,10 @@ public sealed class ExamDocumentBuilder
                 Margin = new Thickness(1, 2, 1, 2)
             });
         }
+
+        if (cell.Blocks.Count == 0)
+            cell.Blocks.Add(new Paragraph());
+
         return cell;
     }
 
