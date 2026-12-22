@@ -48,7 +48,7 @@ public sealed class FlowDocumentPdfExporter
 
         using var output = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None);
         WriteAscii(output, "%PDF-1.4\n%");
-        output.Write([0xE2, 0xE3, 0xCF, 0xD3]);
+        output.Write(new byte[] { 0xE2, 0xE3, 0xCF, 0xD3 });
         WriteAscii(output, "\n");
 
         var objectCount = 2 + pageCount * 3;
@@ -124,7 +124,7 @@ public sealed class FlowDocumentPdfExporter
             context.Pop();
         }
 
-        var bitmap = new RenderTargetBitmap(pixelWidth, pixelHeight, dpi, dpi, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap(pixelWidth, pixelHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(composite);
 
         var encoder = new JpegBitmapEncoder { QualityLevel = 92 };
