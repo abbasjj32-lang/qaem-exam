@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private readonly ExamDocumentHistory _history = new();
     private QBankBank? _openedBank;
     private readonly DispatcherTimer _autosaveTimer = new();
+    private readonly DispatcherTimer _previewTimer = new();
     private readonly IReadOnlyList<string> _installedFonts;
     private ExamDocument _exam;
     private QuestionItem? _selectedQuestion;
@@ -54,6 +55,12 @@ public partial class MainWindow : Window
 
         _autosaveTimer.Interval = TimeSpan.FromSeconds(3);
         _autosaveTimer.Tick += AutoSaveTimer_Tick;
+        _previewTimer.Interval = TimeSpan.FromMilliseconds(350);
+        _previewTimer.Tick += (_, _) =>
+        {
+            _previewTimer.Stop();
+            UpdatePreview();
+        };
 
         _installedFonts = FontCatalog.GetInstalledFonts();
         _exam = new ExamDocument();
@@ -1054,6 +1061,7 @@ public partial class MainWindow : Window
 
     private void UpdatePreview()
     {
+        _previewTimer.Stop();
         try
         {
             CommitQuestionEditor();
@@ -1492,6 +1500,7 @@ public partial class MainWindow : Window
     {
         _showAnswerKey = false;
         UpdatePreview();
+        WorkspaceTabs.SelectedIndex = 1;
     }
 
     private void ShowAnswerKey_Click(object sender, RoutedEventArgs e)
@@ -1499,6 +1508,7 @@ public partial class MainWindow : Window
         CommitQuestionEditor();
         _showAnswerKey = true;
         UpdatePreview();
+        WorkspaceTabs.SelectedIndex = 1;
     }
 
     private void QuestionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1508,6 +1518,7 @@ public partial class MainWindow : Window
         CommitQuestionEditor();
         _selectedQuestion = QuestionList.SelectedItem as QuestionItem;
         LoadSelectedQuestion();
+        UpdatePreview();
     }
 
     private void AddSection_Click(object sender, RoutedEventArgs e)
@@ -1736,25 +1747,27 @@ public partial class MainWindow : Window
         UpdatePreview();
     }
 
-    private void QuestionEditorLive_TextChanged(object sender, TextChangedEventArgs e)
+    private void SchedulePreviewRefresh()
     {
         if (_loadingUi || !_readyForEdits)
             return;
-        UpdatePreview();
+        _previewTimer.Stop();
+        _previewTimer.Start();
+    }
+
+    private void QuestionEditorLive_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        SchedulePreviewRefresh();
     }
 
     private void LetterheadTextChanged(object sender, TextChangedEventArgs e)
     {
-        if (_loadingUi || !_readyForEdits)
-            return;
-        UpdatePreview();
+        SchedulePreviewRefresh();
     }
 
     private void LetterheadCombo_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_loadingUi || !_readyForEdits)
-            return;
-        UpdatePreview();
+        SchedulePreviewRefresh();
     }
 
     private void AnswerKeyPrintOption_Changed(object sender, RoutedEventArgs e)
@@ -2077,6 +2090,7 @@ public partial class MainWindow : Window
 
         e.Cancel = true;
         _autosaveTimer.Stop();
+        _previewTimer.Stop();
 
         if (_autoSaveInProgress)
         {
