@@ -2,6 +2,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using System.Windows;
+using System.Windows.Documents;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using QaemExam.Domain.Models;
@@ -104,6 +106,33 @@ public partial class App : System.Windows.Application
                 encoder.Save(imageStream);
                 var imageBase64 = Convert.ToBase64String(imageStream.ToArray());
 
+                var richDocument = new FlowDocument { FlowDirection = FlowDirection.RightToLeft };
+                var richTable = new Table { CellSpacing = 0, FlowDirection = FlowDirection.RightToLeft };
+                richTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+                var richRow = new TableRow();
+                var richCell = new TableCell
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Center,
+                    Background = new SolidColorBrush(Color.FromRgb(232, 242, 252)),
+                    BorderBrush = Brushes.SlateGray,
+                    BorderThickness = new Thickness(0, 0.8, 0, 0.8),
+                    Padding = new Thickness(8)
+                };
+                richCell.Blocks.Add(new Paragraph(new Run("سلول قالب‌بندی‌شده"))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Center
+                });
+                richRow.Cells.Add(richCell);
+                var richGroup = new TableRowGroup();
+                richGroup.Rows.Add(richRow);
+                richTable.RowGroups.Add(richGroup);
+                richDocument.Blocks.Add(richTable);
+                using var richStream = new MemoryStream();
+                new TextRange(richDocument.ContentStart, richDocument.ContentEnd).Save(richStream, DataFormats.XamlPackage);
+                var richContentPackageBase64 = Convert.ToBase64String(richStream.ToArray());
+
                 var exam = new ExamDocument
                 {
                     Title = "آزمون آزمایشی Word",
@@ -129,6 +158,7 @@ public partial class App : System.Windows.Application
                                     Kind = QuestionKind.FourImageChoice,
                                     Prompt = "گزینه صحیح را انتخاب کنید.",
                                     Marks = 2m,
+                                    RichContentPackageBase64 = richContentPackageBase64,
                                     ImageOptions =
                                     [
                                         new QuestionImageOption { Label = "الف", ImageBase64 = imageBase64 },
@@ -156,6 +186,11 @@ public partial class App : System.Windows.Application
 
                 if (!documentXml.Contains("کلید پاسخ", StringComparison.Ordinal))
                     throw new InvalidDataException("DOCX does not contain the appended answer-key section.");
+                if (!documentXml.Contains("w:shd", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:fill=\"E8F2FC\"", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:tcBorders", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:tcMar", StringComparison.Ordinal))
+                    throw new InvalidDataException("DOCX does not preserve rich table cell shading, borders and padding.");
                 var embeddedImages = archive.Entries
                     .Where(entry => entry.FullName.Contains("media/", StringComparison.OrdinalIgnoreCase))
                     .Select(entry => entry.FullName)
