@@ -149,7 +149,7 @@ begin
 
   if Length(KeyText) <> 16 then
   begin
-    MsgBox('سریال باید شامل ۱۶ حرف یا رقم باشد.', mbError, MB_OK);
+    MsgBox('سریال باید دقیقاً ۱۶ رقم باشد.', mbError, MB_OK);
     Result := False;
     Exit;
   end;
