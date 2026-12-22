@@ -126,6 +126,7 @@ public partial class MainWindow : Window
             !RichTextTableEditor.SetSelectedCellPadding(testEditor, 8))
             throw new InvalidOperationException("The table editor could not format the selected cell.");
         if (styledCell.TextAlignment != TextAlignment.Center ||
+            styledCell.Blocks.OfType<Paragraph>().Single().TextAlignment != TextAlignment.Center ||
             styledCell.Background is not SolidColorBrush background ||
             background.Color != Color.FromRgb(232, 242, 252) ||
             styledCell.BorderThickness.Left != 0 ||
