@@ -119,6 +119,20 @@ public partial class MainWindow : Window
         if (rows.Count != 2 || rows.Any(row => row.Cells.Count != 2))
             throw new InvalidOperationException("The inserted table does not have the requested 2×2 shape.");
 
+        var styledCell = rows[0].Cells[0];
+        if (!RichTextTableEditor.SetSelectedCellAlignment(testEditor, TextAlignment.Center) ||
+            !RichTextTableEditor.SetSelectedCellBackground(testEditor, "blue") ||
+            !RichTextTableEditor.SetSelectedCellBorderPreset(testEditor, "horizontal") ||
+            !RichTextTableEditor.SetSelectedCellPadding(testEditor, 8))
+            throw new InvalidOperationException("The table editor could not format the selected cell.");
+        if (styledCell.TextAlignment != TextAlignment.Center ||
+            styledCell.Background is not SolidColorBrush background ||
+            background.Color != Color.FromRgb(232, 242, 252) ||
+            styledCell.BorderThickness.Left != 0 ||
+            styledCell.BorderThickness.Top <= 0 ||
+            styledCell.Padding.Left != 8)
+            throw new InvalidOperationException("The table editor did not apply cell formatting as requested.");
+
         if (!RichTextTableEditor.AddRow(testEditor))
             throw new InvalidOperationException("The table editor could not add a row.");
         if (!RichTextTableEditor.AddColumn(testEditor))
