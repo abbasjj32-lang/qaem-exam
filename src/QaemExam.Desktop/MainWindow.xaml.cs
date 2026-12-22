@@ -1686,6 +1686,89 @@ public partial class MainWindow : Window
     }
 
 
+    private void FinalCheck_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            CommitQuestionEditor();
+            var issues = ExamPreflightValidator.Validate(_exam);
+            var errors = issues.Count(issue => issue.Severity == PreflightSeverity.Error);
+            var warnings = issues.Count - errors;
+
+            var dialog = new Window
+            {
+                Title = "گزارش بررسی نهایی آزمون",
+                Owner = this,
+                Width = 680,
+                Height = 500,
+                MinWidth = 540,
+                MinHeight = 360,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                FlowDirection = FlowDirection.RightToLeft,
+                FontFamily = FontFamily
+            };
+
+            var root = new DockPanel { Margin = new Thickness(16) };
+            var summary = new TextBlock
+            {
+                Text = issues.Count == 0
+                    ? "هیچ خطا یا هشداری شناسایی نشد. آزمون از نظر بررسی‌های خودکار آماده خروجی است."
+                    : $"خطا: {PersianDigits.ToPersian(errors.ToString(CultureInfo.InvariantCulture))}   |   هشدار: {PersianDigits.ToPersian(warnings.ToString(CultureInfo.InvariantCulture))}\nبرای رفتن به محل هر مورد، روی آن کلیک کنید.",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12),
+                FontWeight = FontWeights.SemiBold
+            };
+            DockPanel.SetDock(summary, Dock.Top);
+            root.Children.Add(summary);
+
+            var list = new ListBox
+            {
+                ItemsSource = issues.Select(issue =>
+                    $"{(issue.Severity == PreflightSeverity.Error ? "خطا" : "هشدار")}  •  {issue.Message}").ToList(),
+                DisplayMemberPath = null
+            };
+            list.SelectionChanged += (_, _) =>
+            {
+                if (list.SelectedIndex < 0 || list.SelectedIndex >= issues.Count)
+                    return;
+
+                var issue = issues[list.SelectedIndex];
+                if (issue.QuestionId is null)
+                    return;
+
+                var question = AllQuestions.FirstOrDefault(item =>
+                    string.Equals(item.Id, issue.QuestionId, StringComparison.Ordinal));
+                if (question is null)
+                    return;
+
+                QuestionList.SelectedItem = question;
+                QuestionEditor.Focus();
+                StatusText.Text = $"به سؤال {PersianDigits.ToPersian(question.Number.ToString(CultureInfo.InvariantCulture))} منتقل شدید؛ مورد گزارش‌شده را اصلاح کنید.";
+            };
+            root.Children.Add(list);
+
+            var footer = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 12, 0, 0)
+            };
+            var close = new Button { Content = "بستن", MinWidth = 90, IsCancel = true };
+            close.Click += (_, _) => dialog.Close();
+            footer.Children.Add(close);
+            DockPanel.SetDock(footer, Dock.Bottom);
+            root.Children.Add(footer);
+
+            dialog.Content = root;
+            dialog.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("بررسی نهایی آزمون ناموفق بود:\n" + exception.Message,
+                "بررسی نهایی", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void FindReplace_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Window
