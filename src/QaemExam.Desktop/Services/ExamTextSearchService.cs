@@ -148,18 +148,93 @@ public static class ExamTextSearchService
     private static int ReplaceInlines(InlineCollection inlines, string search, string replacement, bool matchCase)
     {
         var count = 0;
-        foreach (var inline in inlines)
+        var consecutiveRuns = new List<Run>();
+
+        void FlushRuns()
+        {
+            if (consecutiveRuns.Count == 0)
+                return;
+            count += ReplaceAcrossRuns(consecutiveRuns, search, replacement, matchCase);
+            consecutiveRuns.Clear();
+        }
+
+        foreach (var inline in inlines.ToList())
         {
             switch (inline)
             {
                 case Run run:
-                    run.Text = ReplaceText(run.Text, search, replacement, matchCase, ref count);
+                    consecutiveRuns.Add(run);
                     break;
                 case Span span:
+                    FlushRuns();
                     count += ReplaceInlines(span.Inlines, search, replacement, matchCase);
+                    break;
+                default:
+                    FlushRuns();
                     break;
             }
         }
+
+        FlushRuns();
         return count;
+    }
+
+    private static int ReplaceAcrossRuns(IReadOnlyList<Run> runs, string search, string replacement, bool matchCase)
+    {
+        if (runs.Count == 0)
+            return 0;
+
+        var text = string.Concat(runs.Select(run => run.Text));
+        if (text.Length == 0)
+            return 0;
+
+        var options = RegexOptions.CultureInvariant | (matchCase ? RegexOptions.None : RegexOptions.IgnoreCase);
+        var matches = Regex.Matches(text, Regex.Escape(search), options).Cast<Match>().ToList();
+        if (matches.Count == 0)
+            return 0;
+
+        var starts = new int[runs.Count];
+        var cursor = 0;
+        for (var index = 0; index < runs.Count; index++)
+        {
+            starts[index] = cursor;
+            cursor += runs[index].Text.Length;
+        }
+
+        for (var matchIndex = matches.Count - 1; matchIndex >= 0; matchIndex--)
+        {
+            var match = matches[matchIndex];
+            var startRunIndex = FindRunIndex(starts, runs, match.Index);
+            var endRunIndex = FindRunIndex(starts, runs, match.Index + match.Length - 1);
+            var startOffset = match.Index - starts[startRunIndex];
+            var endOffset = match.Index + match.Length - starts[endRunIndex];
+
+            if (startRunIndex == endRunIndex)
+            {
+                var value = runs[startRunIndex].Text;
+                runs[startRunIndex].Text = value[..startOffset] + replacement + value[endOffset..];
+                continue;
+            }
+
+            var firstRun = runs[startRunIndex];
+            var lastRun = runs[endRunIndex];
+            firstRun.Text = firstRun.Text[..startOffset] + replacement;
+            lastRun.Text = lastRun.Text[endOffset..];
+            for (var runIndex = startRunIndex + 1; runIndex < endRunIndex; runIndex++)
+                runs[runIndex].Text = string.Empty;
+        }
+
+        return matches.Count;
+    }
+
+    private static int FindRunIndex(IReadOnlyList<int> starts, IReadOnlyList<Run> runs, int offset)
+    {
+        for (var index = runs.Count - 1; index >= 0; index--)
+        {
+            if (offset >= starts[index] && offset < starts[index] + runs[index].Text.Length)
+                return index;
+        }
+
+        return runs.Count - 1;
     }
 }
