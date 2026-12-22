@@ -21,6 +21,76 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (e.Args.Any(argument => string.Equals(argument, "--pdf-smoke-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            var outputPath = Path.Combine(Path.GetTempPath(), $"QaemExam-pdf-{Guid.NewGuid():N}.pdf");
+            try
+            {
+                var exam = new ExamDocument
+                {
+                    Title = "آزمون آزمایشی PDF",
+                    Letterhead = new LetterheadSettings
+                    {
+                        ProvinceOffice = "اداره کل آموزش و پرورش",
+                        SchoolName = "مدرسه آزمون",
+                        SubjectName = "علوم",
+                        ExamTitle = "آزمون PDF",
+                        GradeAndTerm = "پایه نهم",
+                        ExamDate = "۱۴۰۵/۰۹/۰۱"
+                    },
+                    Sections =
+                    [
+                        new QuestionSection
+                        {
+                            Title = "بخش نخست",
+                            Questions =
+                            [
+                                new QuestionItem
+                                {
+                                    Number = 1,
+                                    Kind = QuestionKind.Essay,
+                                    Prompt = "یک سؤال آزمایشی برای بررسی خروجی PDF.",
+                                    Marks = 2m
+                                }
+                            ]
+                        }
+                    ],
+                    AnswerKey =
+                    [
+                        new AnswerKeyEntry { QuestionNumber = 1, Answer = "پاسخ آزمایشی", Marks = 2m }
+                    ]
+                };
+
+                var document = new ExamDocumentBuilder().BuildExamWithAnswerKeyDocument(exam);
+                new FlowDocumentPdfExporter().Export(document, outputPath, 210, 297, dpi: 120);
+
+                var bytes = File.ReadAllBytes(outputPath);
+                var pdfText = Encoding.Latin1.GetString(bytes);
+                if (!pdfText.StartsWith("%PDF-1.4", StringComparison.Ordinal))
+                    throw new InvalidDataException("PDF header is missing.");
+                if (!pdfText.Contains("/Type /Pages", StringComparison.Ordinal) ||
+                    !pdfText.Contains("/Type /Page", StringComparison.Ordinal))
+                    throw new InvalidDataException("PDF page tree is missing.");
+                if (!pdfText.Contains("%%EOF", StringComparison.Ordinal))
+                    throw new InvalidDataException("PDF end marker is missing.");
+                if (bytes.Length < 1500)
+                    throw new InvalidDataException("PDF output is unexpectedly small.");
+
+                Shutdown(0);
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine(exception);
+                Shutdown(6);
+            }
+            finally
+            {
+                if (File.Exists(outputPath))
+                    File.Delete(outputPath);
+            }
+            return;
+        }
+
         if (e.Args.Any(argument => string.Equals(argument, "--docx-smoke-test", StringComparison.OrdinalIgnoreCase)))
         {
             var outputPath = Path.Combine(Path.GetTempPath(), $"QaemExam-docx-{Guid.NewGuid():N}.docx");
