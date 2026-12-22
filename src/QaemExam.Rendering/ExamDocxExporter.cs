@@ -92,7 +92,7 @@ public sealed class ExamDocxExporter
             }
         }
 
-        AddTableRow(questionsTable, ["", "جمع نمرات", PersianDigits.FormatMark(exam.TotalMarks)],
+        AddTableRow(questionsTable, ["", "جمع نمرات", PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam))],
             exam.Page.PersianFontFamily, true, true);
         body.Append(questionsTable);
 
