@@ -84,11 +84,14 @@ public static class ExamTextSearchService
             return source ?? string.Empty;
 
         var options = RegexOptions.CultureInvariant | (matchCase ? RegexOptions.None : RegexOptions.IgnoreCase);
-        return Regex.Replace(source, Regex.Escape(search), match =>
+        var localCount = 0;
+        var result = Regex.Replace(source, Regex.Escape(search), _ =>
         {
-            count++;
+            localCount++;
             return replacement;
         }, options);
+        count += localCount;
+        return result;
     }
 
     private static int ReplaceRichContent(QuestionItem question, string search, string replacement, bool matchCase)
