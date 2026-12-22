@@ -22,6 +22,7 @@ public partial class MainWindow : Window
 {
     private readonly ExamDocumentBuilder _builder = new();
     private readonly ExamDocxExporter _docxExporter = new();
+    private readonly FlowDocumentPdfExporter _pdfExporter = new();
     private readonly QexamFileStore _fileStore = new();
     private readonly ExamLibraryService _libraryService = new();
     private readonly DispatcherTimer _autosaveTimer = new();
@@ -844,6 +845,44 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show("ذخیره پرونده ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ExportPdf_Click(object sender, RoutedEventArgs e)
+    {
+        CommitQuestionEditor();
+        ApplyLetterheadFields();
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "خروجی PDF آماده چاپ",
+            Filter = "سند PDF (*.pdf)|*.pdf",
+            DefaultExt = ".pdf",
+            AddExtension = true,
+            FileName = string.IsNullOrWhiteSpace(_exam.Letterhead.ExamTitle)
+                ? "آزمون.pdf"
+                : _exam.Letterhead.ExamTitle + ".pdf",
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var document = _showAnswerKey
+                ? _builder.BuildAnswerKeyDocument(_exam)
+                : IncludeAnswerKeyCheck.IsChecked == true
+                    ? _builder.BuildExamWithAnswerKeyDocument(_exam)
+                    : _builder.BuildExamDocument(_exam);
+            _pdfExporter.Export(document, dialog.FileName,
+                _exam.Page.WidthMm, _exam.Page.HeightMm, dpi: 180);
+            StatusText.Text = "فایل PDF آماده چاپ با موفقیت صادر شد.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("ساخت فایل PDF ناموفق بود:\n" + exception.Message,
+                "خروجی PDF", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
