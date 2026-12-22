@@ -1810,6 +1810,50 @@ public partial class MainWindow : Window
         EditingCommands.AlignLeft.Execute(null, QuestionEditor);
     }
 
+    private void TableCellAlignment_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            TableCellAlignmentBox.SelectedItem is not ComboBoxItem item ||
+            !Enum.TryParse<TextAlignment>(item.Tag?.ToString(), out var alignment))
+            return;
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellAlignment(editor, alignment),
+            "تراز متن سلول تغییر کرد.");
+    }
+
+    private void TableCellBackground_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            TableCellBackgroundBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+            return;
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellBackground(editor, item.Tag.ToString()!),
+            "پس‌زمینه سلول تغییر کرد.");
+    }
+
+    private void TableCellBorder_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            TableCellBorderBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+            return;
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellBorderPreset(editor, item.Tag.ToString()!),
+            "مرزهای سلول تغییر کرد.");
+    }
+
+    private void TableCellPadding_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            TableCellPaddingBox.SelectedItem is not ComboBoxItem item ||
+            !double.TryParse(item.Tag?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var padding))
+            return;
+
+        ApplyTableOperation(editor => RichTextTableEditor.SetSelectedCellPadding(editor, padding),
+            "فاصله داخلی سلول تغییر کرد.");
+    }
+
     private void InsertTable_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedQuestion is null)
