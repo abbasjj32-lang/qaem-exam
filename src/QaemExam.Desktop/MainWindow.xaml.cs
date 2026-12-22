@@ -134,6 +134,15 @@ public partial class MainWindow : Window
             styledCell.Padding.Left != 8)
             throw new InvalidOperationException("The table editor did not apply cell formatting as requested.");
 
+        if (!RichTextTableEditor.MergeWithNextCell(testEditor))
+            throw new InvalidOperationException("The table editor could not merge the selected cell with its neighbor.");
+        if (rows[0].Cells.Count != 1 || rows[0].Cells[0].ColumnSpan != 2)
+            throw new InvalidOperationException("The table editor did not merge adjacent cells into a two-column cell.");
+        if (!RichTextTableEditor.SplitCell(testEditor))
+            throw new InvalidOperationException("The table editor could not split a merged cell.");
+        if (rows[0].Cells.Count != 2 || rows[0].Cells.Any(cell => cell.ColumnSpan != 1))
+            throw new InvalidOperationException("The table editor did not restore independent cells after splitting.");
+
         if (!RichTextTableEditor.AddRow(testEditor))
             throw new InvalidOperationException("The table editor could not add a row.");
         if (!RichTextTableEditor.AddColumn(testEditor))
