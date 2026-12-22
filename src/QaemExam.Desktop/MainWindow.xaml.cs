@@ -518,7 +518,9 @@ public partial class MainWindow : Window
             ApplyLetterheadFields();
             var document = _showAnswerKey
                 ? _builder.BuildAnswerKeyDocument(_exam)
-                : _builder.BuildExamDocument(_exam);
+                : IncludeAnswerKeyCheck.IsChecked == true
+                    ? _builder.BuildExamWithAnswerKeyDocument(_exam)
+                    : _builder.BuildExamDocument(_exam);
             PreviewReader.Document = document;
             PreviewModeText.Text = _showAnswerKey ? "پاسخ‌نامه" : "برگه آزمون";
             UpdateMarksStatus();
@@ -640,11 +642,23 @@ public partial class MainWindow : Window
 
         try
         {
+            if (PrintDuplexCheck.IsChecked == true)
+            {
+                var ticket = dialog.PrintTicket ?? new System.Printing.PrintTicket();
+                ticket.Duplexing = System.Printing.Duplexing.TwoSidedLongEdge;
+                dialog.PrintTicket = ticket;
+            }
+
             var document = _showAnswerKey
                 ? _builder.BuildAnswerKeyDocument(_exam)
-                : _builder.BuildExamDocument(_exam);
-            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, _showAnswerKey ? "پاسخ‌نامه آزمون" : "برگه آزمون");
-            StatusText.Text = "فرمان چاپ ارسال شد. برای PDF چاپگر Microsoft Print to PDF را انتخاب کنید.";
+                : IncludeAnswerKeyCheck.IsChecked == true
+                    ? _builder.BuildExamWithAnswerKeyDocument(_exam)
+                    : _builder.BuildExamDocument(_exam);
+            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator,
+                _showAnswerKey ? "پاسخ‌نامه آزمون" : "برگه آزمون");
+            StatusText.Text = PrintDuplexCheck.IsChecked == true
+                ? "فرمان چاپ دورو ارسال شد. پشتیبانی نهایی به درایور چاپگر بستگی دارد."
+                : "فرمان چاپ ارسال شد. برای PDF چاپگر Microsoft Print to PDF را انتخاب کنید.";
         }
         catch (Exception ex)
         {
@@ -744,6 +758,14 @@ public partial class MainWindow : Window
         if (_loadingUi || !_readyForEdits)
             return;
         UpdatePreview();
+    }
+
+    private void AnswerKeyPrintOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        if (!_showAnswerKey)
+            UpdatePreview();
     }
 
     private void ExamDateSelection_Changed(object sender, SelectionChangedEventArgs e)
