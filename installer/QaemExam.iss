@@ -71,8 +71,10 @@ begin
       '۸', '٨': Result := Result + '8';
       '۹', '٩': Result := Result + '9';
     else
-      if ((C >= '0') and (C <= '9')) or ((UpCase(C) >= 'A') and (UpCase(C) <= 'Z')) then
-        Result := Result + UpCase(C);
+      if ((C >= '0') and (C <= '9')) or
+         ((C >= 'A') and (C <= 'Z')) or
+         ((C >= 'a') and (C <= 'z')) then
+        Result := UpperCase(Result + C);
     end;
   end;
 end;
