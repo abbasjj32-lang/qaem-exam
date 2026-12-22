@@ -1,4 +1,5 @@
 using System.IO;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -299,7 +300,7 @@ internal static class QBankRichContentDocxWriter
                 budget.Consume();
                 var cell = new W.TableCell();
                 var properties = new W.TableCellProperties(
-                    new W.TableCellVerticalAlignment { Val = W.TableCellVerticalAlignmentValues.Center });
+                    new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center });
                 if (sourceCell.ColumnSpan > 1)
                     properties.Append(new W.GridSpan { Val = sourceCell.ColumnSpan });
                 cell.Append(properties);
