@@ -485,7 +485,12 @@
                     <Button Content="＋ بخش جدید" Click="AddSection_Click" Padding="8,3"/>
                 </StackPanel>
                 <TextBlock x:Name="StatusText" Text="آماده" VerticalAlignment="Center" Foreground="#475569"/>
-                <TextBlock x:Name="MarksStatusText" DockPanel.Dock="Left" Text="۰ از ۲۰ نمره تخصیص یافت" VerticalAlignment="Center" Foreground="#0F4C81" FontWeight="SemiBold"/>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatsStatusText" Text="۰ سؤال | ۱ صفحه" VerticalAlignment="Center"
+                               Foreground="#64748B" Margin="8,0" ToolTip="آمار زنده آزمون به تفکیک نوع سؤال"/>
+                    <TextBlock x:Name="MarksStatusText" Text="۰ از ۲۰ نمره تخصیص یافت" VerticalAlignment="Center"
+                               Foreground="#0F4C81" FontWeight="SemiBold" Margin="8,0"/>
+                </StackPanel>
             </DockPanel>
         </Border>
     </Grid>
