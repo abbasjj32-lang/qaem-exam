@@ -195,6 +195,13 @@
                         <ComboBoxItem Content="۳" Tag="3"/>
                     </ComboBox>
                     <Button Content="اعمال خط" Click="ApplyTableBorder_Click" ToolTip="اعمال تنظیمات خط به ضلع انتخاب‌شده"/>
+                    <ComboBox x:Name="TablePresetBox" Width="110" ToolTip="قالب‌های آماده جدول">
+                        <ComboBoxItem Content="جدول آموزشی" Tag="educational" IsSelected="True"/>
+                        <ComboBoxItem Content="مقایسه‌ای" Tag="comparison"/>
+                        <ComboBoxItem Content="پاسخ‌نامه" Tag="answer"/>
+                        <ComboBoxItem Content="داده علمی" Tag="science"/>
+                    </ComboBox>
+                    <Button Content="قالب جدول" Click="ApplyTablePreset_Click" ToolTip="اعمال قالب حرفه‌ای به کل جدول انتخاب‌شده"/>
                     <ComboBox x:Name="MathSymbolBox" Width="142" ToolTip="درج نماد ریاضی" SelectionChanged="MathSymbol_Changed">
                         <ComboBoxItem Content="نماد ریاضی..." Tag=""/>
                         <ComboBoxItem Content="π" Tag="π"/><ComboBoxItem Content="θ" Tag="θ"/>
