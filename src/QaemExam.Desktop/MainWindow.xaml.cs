@@ -97,6 +97,65 @@ public partial class MainWindow : Window
 
         VerifyRichTextTableEditorOperations();
         VerifyRichTextImageEditorOperations();
+        VerifyExamTextSearchOperations();
+    }
+
+    private static void VerifyExamTextSearchOperations()
+    {
+        var richDocument = new FlowDocument { FlowDirection = FlowDirection.RightToLeft };
+        var richParagraph = new Paragraph { FlowDirection = FlowDirection.RightToLeft };
+        richParagraph.Inlines.Add(new Run("نوشته "));
+        richParagraph.Inlines.Add(new Run("ویژه") { FontWeight = FontWeights.Bold });
+        richDocument.Blocks.Add(richParagraph);
+
+        using var richContent = new MemoryStream();
+        new TextRange(richDocument.ContentStart, richDocument.ContentEnd).Save(richContent, DataFormats.XamlPackage);
+
+        var exam = new ExamDocument
+        {
+            Title = "آزمون",
+            Letterhead = new LetterheadSettings { SchoolName = "مدرسه آزمون" },
+            Sections =
+            [
+                new QuestionSection
+                {
+                    Title = "بخش نخست",
+                    Questions =
+                    [
+                        new QuestionItem
+                        {
+                            Prompt = "سؤال آزمون",
+                            Parts = ["پیش از آزمون"],
+                            Options = ["آزمون"],
+                            RichContentPackageBase64 = Convert.ToBase64String(richContent.ToArray())
+                        }
+                    ]
+                }
+            ],
+            AnswerKey = [new AnswerKeyEntry { QuestionNumber = 1, Answer = "پاسخ آزمون" }]
+        };
+
+        var replacedPhraseCount = ExamTextSearchService.ReplaceAll(exam, "نوشته ویژه", "متن تازه");
+        if (replacedPhraseCount != 1)
+            throw new InvalidOperationException("Search and replace did not find a phrase split across rich-text runs.");
+
+        using var updatedRichContent = new MemoryStream(Convert.FromBase64String(
+            exam.Sections[0].Questions[0].RichContentPackageBase64!));
+        var updatedDocument = new FlowDocument();
+        new TextRange(updatedDocument.ContentStart, updatedDocument.ContentEnd)
+            .Load(updatedRichContent, DataFormats.XamlPackage);
+        if (!new TextRange(updatedDocument.ContentStart, updatedDocument.ContentEnd).Text.Contains("متن تازه", StringComparison.Ordinal))
+            throw new InvalidOperationException("The rich-text phrase was not persisted after replacement.");
+
+        var count = ExamTextSearchService.ReplaceAll(exam, "آزمون", "ارزیابی");
+        if (count != 6 ||
+            exam.Title != "ارزیابی" ||
+            exam.Letterhead.SchoolName != "مدرسه ارزیابی" ||
+            exam.Sections[0].Questions[0].Prompt != "سؤال ارزیابی" ||
+            exam.Sections[0].Questions[0].Parts[0] != "پیش از ارزیابی" ||
+            exam.Sections[0].Questions[0].Options[0] != "ارزیابی" ||
+            exam.AnswerKey[0].Answer != "پاسخ ارزیابی")
+            throw new InvalidOperationException("Exam-wide replacement did not update all expected exam fields.");
     }
 
     private static void VerifyRichTextImageEditorOperations()
