@@ -1,8 +1,8 @@
 <Window x:Class="QaemExam.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="آزمون‌ساز قائم"
-        Width="1280" Height="820" MinWidth="760" MinHeight="560"
+        Title="آزمون‌ساز قائم" Icon="pack://application:,,,/Assets/qaemexam.png"
+        Width="1440" Height="900" MinWidth="1180" MinHeight="720"
         WindowStartupLocation="CenterScreen"
         WindowStyle="SingleBorderWindow" ResizeMode="CanResize" SizeToContent="Manual" Closing="MainWindow_Closing"
         PreviewKeyDown="MainWindow_PreviewKeyDown"
@@ -56,11 +56,11 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="72"/>
-            <RowDefinition Height="58"/>
+            <RowDefinition Height="64"/>
+            <RowDefinition Height="52"/>
             <RowDefinition Height="42"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="36"/>
+            <RowDefinition Height="38"/>
         </Grid.RowDefinitions>
 
         <!-- Brand header -->
@@ -71,16 +71,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Viewbox Grid.Column="0" Width="48" Height="48" VerticalAlignment="Center">
-                    <Canvas Width="64" Height="64">
-                        <Ellipse Canvas.Left="3" Canvas.Top="3" Width="45" Height="45" Stroke="White" StrokeThickness="5" Fill="Transparent"/>
-                        <Line X1="39" Y1="40" X2="57" Y2="58" Stroke="#20A6A1" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                        <Rectangle Canvas.Left="17" Canvas.Top="12" Width="19" Height="27" RadiusX="2" RadiusY="2" Stroke="White" StrokeThickness="2.5" Fill="#0F4C81"/>
-                        <Line X1="21" Y1="20" X2="31" Y2="20" Stroke="White" StrokeThickness="2"/>
-                        <Line X1="21" Y1="26" X2="31" Y2="26" Stroke="White" StrokeThickness="2"/>
-                        <Path Data="M 21,32 L 24,35 L 31,28" Stroke="#20A6A1" StrokeThickness="2.8" Fill="Transparent" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                    </Canvas>
-                </Viewbox>
+                <Image Grid.Column="0" Width="48" Height="48" VerticalAlignment="Center" Stretch="Uniform" Source="/Assets/qaemexam.png" ToolTip="نشان قائم"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0">
                     <TextBlock Text="آزمون‌ساز قائم" Foreground="White" FontSize="23" FontWeight="Bold"/>
                     <TextBlock Text="Q.s  |  قائم سیستم  |  طراحی و صفحه‌آرایی آزمون‌های آموزشی" Foreground="#D7E5F0" FontSize="11" Margin="0,2,0,0"/>
@@ -225,17 +216,17 @@
         <!-- Editor and preview -->
         <Grid Grid.Row="3" Margin="12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2*" MinWidth="260" MaxWidth="440"/>
-                <ColumnDefinition Width="3*" MinWidth="360"/>
+                <ColumnDefinition Width="3*" MinWidth="560"/>
+                <ColumnDefinition Width="2*" MinWidth="360"/>
             </Grid.ColumnDefinitions>
 
             <!-- RTL sidebar on the right -->
-            <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,10,0">
+            <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,12,0">
                 <TabControl x:Name="EditorTabs" FlowDirection="RightToLeft">
-                    <TabItem Header="سؤالات">
+                    <TabItem Header="ویرایش برگه">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="8" FlowDirection="RightToLeft">
-                                <TextBlock Text="فهرست سؤالات" FontSize="16" FontWeight="Bold" Margin="0,2,0,8"/>
+                                <TextBlock Text="ویرایش برگه آزمون" FontSize="18" FontWeight="Bold" Margin="0,2,0,8"/>
                                 <ListBox x:Name="QuestionList" Height="155" SelectionChanged="QuestionList_SelectionChanged"
                                          BorderBrush="#DCE4EC" Background="#FAFCFE"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto">
@@ -461,7 +452,7 @@
             </Border>
 
             <!-- Paper preview -->
-            <Border Grid.Column="1" Background="#E7EDF3" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="8" Padding="14">
+            <Border Grid.Column="1" Background="#E9EEF4" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="10" Padding="12">
                 <DockPanel LastChildFill="True">
                     <Grid DockPanel.Dock="Top" Margin="4,0,4,10">
                         <Grid.ColumnDefinitions>
