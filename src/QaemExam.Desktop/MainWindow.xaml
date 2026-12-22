@@ -98,6 +98,7 @@
                     <Button Content="ذخیره" Click="Save_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
                     <Button Content="تاریخچه نسخه‌ها" Click="History_Click" ToolTip="مشاهده و بازیابی نسخه‌های قبلی"/>
                     <Button Content="جست‌وجو/جایگزینی" Click="FindReplace_Click" ToolTip="جست‌وجو و جایگزینی متن در تمام آزمون"/>
+                    <Button Content="بررسی نهایی" Click="FinalCheck_Click" ToolTip="بررسی خطاهای محتوا، بارم و آمادگی چاپ"/>
                     <Button Content="بازگشت" Click="Undo_Click" ToolTip="Ctrl+Z"/>
                     <Button Content="تکرار" Click="Redo_Click" ToolTip="Ctrl+Y"/>
                     <Separator Width="1" Margin="8,10" Background="#DCE4EC"/>
