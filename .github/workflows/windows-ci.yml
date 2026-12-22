@@ -50,7 +50,7 @@ jobs:
       - name: Install and verify machine-bound activation
         shell: pwsh
         env:
-          QAEM_TEST_SERIAL: D0B4D47A4635E923
+          QAEM_TEST_SERIAL: 7284916035821746
         run: |
           $setup = Resolve-Path "artifacts/QaemExam-Setup.exe"
           $invalidArguments = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SERIAL=0000000000000000")
