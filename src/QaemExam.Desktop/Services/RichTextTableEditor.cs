@@ -350,8 +350,12 @@ public static class RichTextTableEditor
 
         return preset switch
         {
-            "horizontal" => SetCellBorder(context.Cell, "horizontal", "single", color, width),
-            "vertical" => SetCellBorder(context.Cell, "vertical", "single", color, width),
+            "horizontal" =>
+                SetCellBorder(context.Cell, "all", "none", color, 0) &&
+                SetCellBorder(context.Cell, "horizontal", "single", color, width),
+            "vertical" =>
+                SetCellBorder(context.Cell, "all", "none", color, 0) &&
+                SetCellBorder(context.Cell, "vertical", "single", color, width),
             "none" => SetCellBorder(context.Cell, "all", "none", color, 0),
             _ => SetCellBorder(context.Cell, "all", "single", color, width)
         };
