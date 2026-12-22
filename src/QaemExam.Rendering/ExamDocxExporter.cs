@@ -68,10 +68,9 @@ public sealed class ExamDocxExporter
                 if (question.Options.Count > 0)
                     bodyCell.Append(CreateParagraph(string.Join("     ", question.Options), exam.Page.PersianFontFamily,
                         exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
-                if (question.ImageOptions.Count > 0)
-                    bodyCell.Append(CreateParagraph(
-                        string.Join("     ", question.ImageOptions.Select(option => option.Label)),
-                        exam.Page.PersianFontFamily, exam.Page.QuestionFontSizePt, false, W.JustificationValues.Center));
+                if (question.ImageOptions.Any(option => !string.IsNullOrWhiteSpace(option.ImageBase64)))
+                    AddImageOptionGrid(bodyCell, mainPart, question.ImageOptions,
+                        exam.Page.PersianFontFamily, exam.Page.QuestionFontSizePt);
                 row.Append(bodyCell);
 
                 row.Append(CreateTextCell(PersianDigits.FormatMark(question.Marks), exam.Page.PersianFontFamily,
@@ -164,7 +163,7 @@ public sealed class ExamDocxExporter
             var imagePart = mainPart.AddImagePart(ImagePartType.Png);
             imagePart.FeedData(png);
             var relationshipId = mainPart.GetIdOfPart(imagePart);
-            ministryCell.Append(CreatePictureParagraph(relationshipId, 48, 38));
+            ministryCell.Append(CreatePictureParagraph(relationshipId, 48, 38, 1U, 0U));
         }
         catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException)
         {
@@ -210,6 +209,64 @@ public sealed class ExamDocxExporter
 
         table.Append(row);
         body.Append(table);
+    }
+
+    private static void AddImageOptionGrid(
+        W.TableCell parentCell,
+        MainDocumentPart mainPart,
+        IReadOnlyList<QuestionImageOption> options,
+        string font,
+        double fontSize)
+    {
+        var visibleOptions = options.Take(4).ToArray();
+        var table = CreateTable([5000, 5000]);
+
+        for (var rowIndex = 0; rowIndex < 2; rowIndex++)
+        {
+            var row = new W.TableRow();
+            for (var columnIndex = 0; columnIndex < 2; columnIndex++)
+            {
+                var index = rowIndex * 2 + columnIndex;
+                var cell = new W.TableCell();
+                cell.Append(new W.TableCellProperties(
+                    new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center }));
+
+                if (index < visibleOptions.Length)
+                {
+                    var option = visibleOptions[index];
+                    cell.Append(CreateParagraph(option.Label, font, fontSize, true,
+                        W.JustificationValues.Center));
+
+                    if (!string.IsNullOrWhiteSpace(option.ImageBase64))
+                    {
+                        try
+                        {
+                            var bytes = Convert.FromBase64String(option.ImageBase64);
+                            using var imageStream = new MemoryStream(bytes);
+                            var imagePart = mainPart.AddImagePart(ImagePartType.Png);
+                            imagePart.FeedData(imageStream);
+                            var relationshipId = mainPart.GetIdOfPart(imagePart);
+                            cell.Append(CreatePictureParagraph(relationshipId, 120, 78,
+                                (uint)(index + 2), (uint)(index + 1)));
+                        }
+                        catch (Exception exception) when (exception is FormatException or IOException)
+                        {
+                            cell.Append(CreateParagraph("تصویر گزینه قابل بازیابی نیست", font, fontSize - 1,
+                                false, W.JustificationValues.Center));
+                        }
+                    }
+                }
+                else
+                {
+                    cell.Append(new W.Paragraph());
+                }
+
+                row.Append(cell);
+            }
+            table.Append(row);
+        }
+
+        parentCell.Append(table);
     }
 
     private static void AddAnswerKey(W.Body body, ExamDocument exam)
@@ -314,20 +371,21 @@ public sealed class ExamDocxExporter
         return paragraph;
     }
 
-    private static W.Paragraph CreatePictureParagraph(string relationshipId, double width, double height)
+    private static W.Paragraph CreatePictureParagraph(
+        string relationshipId, double width, double height, uint drawingId, uint pictureId)
     {
         var cx = (long)(width * EmusPerPixel);
         var cy = (long)(height * EmusPerPixel);
         var inline = new DW.Inline(
             new DW.Extent { Cx = cx, Cy = cy },
             new DW.EffectExtent { LeftEdge = 0L, TopEdge = 0L, RightEdge = 0L, BottomEdge = 0L },
-            new DW.DocProperties { Id = 1U, Name = "Ministry crest" },
+            new DW.DocProperties { Id = drawingId, Name = "Document image" },
             new DW.NonVisualGraphicFrameDrawingProperties(new A.GraphicFrameLocks { NoChangeAspect = true }),
             new A.Graphic(
                 new A.GraphicData(
                     new PIC.Picture(
                         new PIC.NonVisualPictureProperties(
-                            new PIC.NonVisualDrawingProperties { Id = 0U, Name = "ministry-crest.png" },
+                            new PIC.NonVisualDrawingProperties { Id = pictureId, Name = "embedded-image.png" },
                             new PIC.NonVisualPictureDrawingProperties()),
                         new PIC.BlipFill(
                             new A.Blip { Embed = relationshipId },
