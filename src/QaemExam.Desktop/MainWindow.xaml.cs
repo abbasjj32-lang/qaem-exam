@@ -87,6 +87,50 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("A new installation should open a blank exam, not a city-specific sample.");
     }
 
+    public async Task<bool> OfferRestoreLatestAutosaveAsync()
+    {
+        try
+        {
+            var latestPath = await _libraryService.FindLatestAutosavePathAsync();
+            if (string.IsNullOrWhiteSpace(latestPath))
+                return false;
+
+            var savedAt = File.GetLastWriteTime(latestPath).ToString("yyyy/MM/dd HH:mm");
+            var answer = MessageBox.Show(
+                $"یک نسخه ذخیره خودکار از آزمون «{Path.GetFileNameWithoutExtension(latestPath)}» پیدا شد.\n" +
+                $"آخرین ذخیره: {savedAt}\n\nآیا می‌خواهید آن را بازیابی کنید؟",
+                "بازیابی آزمون ذخیره‌شده",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (answer != MessageBoxResult.Yes)
+                return false;
+
+            _autosaveTimer.Stop();
+            _exam = await _fileStore.LoadAsync(latestPath);
+            _selectedSection = _exam.Sections.FirstOrDefault();
+            _selectedQuestion = null;
+            _currentFilePath = null;
+            _showAnswerKey = false;
+            LoadEditorFromModel();
+            RefreshQuestionList();
+            UpdatePreview();
+            _autosaveTimer.Stop();
+            _hasPendingChanges = false;
+            StatusText.Text = "آخرین نسخه ذخیره خودکار بازیابی شد.";
+            return true;
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                "بازیابی نسخه خودکار ناموفق بود؛ فایل ذخیره‌شده حذف نشده است.\n" + exception.Message,
+                "خطا در بازیابی",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
+        }
+    }
+
     private void ConfigureWindowForDisplay()
     {
         var workArea = SystemParameters.WorkArea;
