@@ -103,7 +103,7 @@ public sealed class ExamLibraryServiceTests
     }
 
     [Fact]
-    public async Task SaveAutosave_CreatesExamFileAndSearchableQuestionBank()
+    public async Task SaveAutosave_CreatesInternalExamFileWithoutCreatingOrUpdatingABank()
     {
         var root = Path.Combine(Path.GetTempPath(), $"qaem-library-{Guid.NewGuid():N}");
         try
@@ -150,17 +150,10 @@ public sealed class ExamLibraryServiceTests
             });
 
             var savedPath = await service.SaveAutosaveAsync(exam);
-            var results = await service.SearchQuestionsAsync("ریاضی", "پایه دهم", "دامنه تابع");
 
             Assert.True(File.Exists(savedPath));
-            Assert.True(File.Exists(service.DatabasePath));
-            Assert.Single(results);
-            Assert.Equal(exam.Id, results[0].ExamId);
-            Assert.Equal("دامنه تابع را تعیین کنید.", results[0].Prompt);
-            Assert.Equal("مجموعه اعداد حقیقی", results[0].Answer);
-            Assert.Equal(QuestionKind.FourImageChoice, results[0].Kind);
-            Assert.Equal(2, results[0].ImageOptions.Count);
-            Assert.Equal("AQID", results[0].ImageOptions[1].ImageBase64);
+            Assert.False(File.Exists(service.DatabasePath));
+            Assert.Equal(".qexam", Path.GetExtension(savedPath), ignoreCase: true);
         }
         finally
         {
