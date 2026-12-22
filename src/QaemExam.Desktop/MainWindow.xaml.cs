@@ -1881,6 +1881,13 @@ public partial class MainWindow : Window
             "جدول ۲×۲ در متن سؤال درج شد.");
     }
 
+    private void MergeTableCell_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.MergeWithNextCell,
+            "سلول با سلول بعدی ادغام شد.", requiresSimpleGrid: true);
+
+    private void SplitTableCell_Click(object sender, RoutedEventArgs e) =>
+        ApplyTableOperation(RichTextTableEditor.SplitCell, "سلول ادغام‌شده تفکیک شد.");
+
     private void AddTableRow_Click(object sender, RoutedEventArgs e) =>
         ApplyTableOperation(RichTextTableEditor.AddRow, "یک ردیف به جدول افزوده شد.", requiresSimpleGrid: true);
 
@@ -1901,12 +1908,12 @@ public partial class MainWindow : Window
         QuestionEditor.Focus();
         if (!operation(QuestionEditor))
         {
-            if (requiresSimpleGrid &&
-                RichTextTableEditor.GetSelectedTable(QuestionEditor) is not null &&
-                !RichTextTableEditor.SupportsStructuralEditing(QuestionEditor))
-                StatusText.Text = "این جدول سلول ادغام‌شده یا ساختار نامنظم دارد؛ برای جلوگیری از به‌هم‌ریختگی، تغییر ردیف و ستون آن موقتاً غیرفعال است.";
-            else
+            if (RichTextTableEditor.GetSelectedTable(QuestionEditor) is null)
                 StatusText.Text = "برای تغییر ساختار، نشانگر را داخل یکی از سلول‌های جدول قرار دهید.";
+            else if (requiresSimpleGrid && !RichTextTableEditor.SupportsStructuralEditing(QuestionEditor))
+                StatusText.Text = "این جدول سلول ادغام‌شده یا ساختار نامنظم دارد؛ ابتدا سلول‌ها را تفکیک کنید.";
+            else
+                StatusText.Text = "این عملیات برای سلول جاری امکان‌پذیر نیست؛ سلول مجاور یا وضعیت ادغام آن را بررسی کنید.";
             return;
         }
 
