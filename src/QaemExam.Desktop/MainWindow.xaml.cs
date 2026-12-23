@@ -2659,6 +2659,7 @@ public partial class MainWindow : Window
         _exam.Page.PersianFontFamily = family;
         FontFamily = new FontFamily(family);
         ActiveQuestionEditor.FontFamily = new FontFamily(family);
+        MarkActiveQuestionDirty();
         UpdatePreview();
     }
 
@@ -2873,7 +2874,6 @@ public partial class MainWindow : Window
         }
 
         MarkActiveQuestionDirty();
-        MarkActiveQuestionDirty();
         CommitQuestionEditor();
         UpdatePreview();
         StatusText.Text = successMessage;
@@ -2924,6 +2924,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        MarkActiveQuestionDirty();
         CommitQuestionEditor();
         UpdatePreview();
         StatusText.Text = successMessage;
