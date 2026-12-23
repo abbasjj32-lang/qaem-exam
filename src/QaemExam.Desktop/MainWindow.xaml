@@ -58,7 +58,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="64"/>
             <RowDefinition Height="52"/>
-            <RowDefinition Height="42"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="38"/>
         </Grid.RowDefinitions>
@@ -106,99 +106,19 @@
             </DockPanel>
         </Border>
 
-        <!-- Word-like quick formatting and insertion ribbon -->
+        <!-- نوار ابزار کم‌حجم؛ ابزارهای تخصصی در بخش بازشونده -->
         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E0E7EF" BorderThickness="0,0,0,1">
-            <ToolBarTray IsLocked="True" FlowDirection="RightToLeft" Margin="6,0">
-                <ToolBar>
-                    <Button Content="پررنگ" FontWeight="Bold" Width="34" Click="Bold_Click" ToolTip="درشت"/>
-                    <Button Content="مورب" FontStyle="Italic" Width="34" Click="Italic_Click" ToolTip="مورب"/>
-                    <Button Content="زیرخط" Width="34" Click="Underline_Click" ToolTip="زیرخط"/>
-                    <Separator/>
-                    <Button Content="راست" Click="AlignRight_Click"/>
-                    <Button Content="وسط" Click="AlignCenter_Click"/>
-                    <Button Content="چپ" Click="AlignLeft_Click"/>
-                    <Separator/>
-                    <Button Content="تصویر" Click="InsertImage_Click"/>
-                    <Button Content="تصویر −" Click="ShrinkImage_Click" ToolTip="کوچک‌کردن تصویر انتخاب‌شده"/>
-                    <Button Content="تصویر +" Click="EnlargeImage_Click" ToolTip="بزرگ‌کردن تصویر انتخاب‌شده بدون تغییر نسبت"/>
-                    <TextBox x:Name="ImageWidthBox" Width="54" Height="25" Text="180" FlowDirection="RightToLeft"
-                             VerticalContentAlignment="Center" ToolTip="عرض تصویر بر حسب واحد اندازه‌گیری برنامه"/>
-                    <Button Content="اعمال عرض" Click="ApplyImageWidth_Click" ToolTip="اعمال اندازه دستی بدون تغییر نسبت تصویر"/>
-                    <Button Content="تناسب عرض" Click="FitImage_Click" ToolTip="تنظیم تصویر متناسب با عرض ناحیه سؤال"/>
-                    <Button Content="تصویر وسط" Click="CenterImage_Click" ToolTip="وسط‌چین کردن پاراگراف تصویر"/>
-                    <Button Content="تصویر راست" Click="AlignImageRight_Click"/>
-                    <Button Content="تصویر چپ" Click="AlignImageLeft_Click"/>
-                    <Separator/>
-                    <Button Content="جدول ۲×۲" Click="InsertTable_Click" ToolTip="درج جدول دو ردیف و دو ستون در محل نشانگر"/>
-                    <Button Content="ردیف +" Click="AddTableRow_Click" ToolTip="افزودن ردیف بعد از ردیف جاری"/>
-                    <Button Content="ردیف −" Click="DeleteTableRow_Click" ToolTip="حذف ردیف جاری"/>
-                    <Button Content="ستون +" Click="AddTableColumn_Click" ToolTip="افزودن ستون به جدول"/>
-                    <Button Content="ستون −" Click="DeleteTableColumn_Click" ToolTip="حذف ستون محل نشانگر"/>
-                    <Button Content="ادغام با سلول بعد" Click="MergeTableCell_Click" ToolTip="ادغام سلول جاری با سلول بعدی در همان ردیف"/>
-                    <Button Content="تفکیک سلول" Click="SplitTableCell_Click" ToolTip="بازگردانی سلول ادغام‌شده به سلول‌های مستقل"/>
-                    <ComboBox x:Name="TableCellAlignmentBox" Width="88" ToolTip="تراز متن سلول" SelectionChanged="TableCellAlignment_Changed">
-                        <ComboBoxItem Content="تراز سلول" Tag=""/>
-                        <ComboBoxItem Content="راست" Tag="Right"/>
-                        <ComboBoxItem Content="وسط" Tag="Center"/>
-                        <ComboBoxItem Content="چپ" Tag="Left"/>
-                    </ComboBox>
-                    <ComboBox x:Name="TableCellBackgroundBox" Width="100" ToolTip="رنگ پس‌زمینه سلول" SelectionChanged="TableCellBackground_Changed">
-                        <ComboBoxItem Content="پس‌زمینه" Tag=""/>
-                        <ComboBoxItem Content="سفید" Tag="white"/>
-                        <ComboBoxItem Content="خاکستری" Tag="grey"/>
-                        <ComboBoxItem Content="آبی ملایم" Tag="blue"/>
-                        <ComboBoxItem Content="زرد ملایم" Tag="yellow"/>
-                        <ComboBoxItem Content="سبز ملایم" Tag="green"/>
-                    </ComboBox>
-                    <ComboBox x:Name="TableCellBorderBox" Width="92" ToolTip="نمایش مرزهای سلول" SelectionChanged="TableCellBorder_Changed">
-                        <ComboBoxItem Content="مرزها" Tag=""/>
-                        <ComboBoxItem Content="همه ضلع‌ها" Tag="all"/>
-                        <ComboBoxItem Content="فقط افقی" Tag="horizontal"/>
-                        <ComboBoxItem Content="فقط عمودی" Tag="vertical"/>
-                        <ComboBoxItem Content="بدون مرز" Tag="none"/>
-                    </ComboBox>
-                    <ComboBox x:Name="TableCellPaddingBox" Width="90" ToolTip="فاصله داخلی سلول" SelectionChanged="TableCellPadding_Changed">
-                        <ComboBoxItem Content="فاصله داخلی" Tag=""/>
-                        <ComboBoxItem Content="کم" Tag="2"/>
-                        <ComboBoxItem Content="معمولی" Tag="5"/>
-                        <ComboBoxItem Content="زیاد" Tag="8"/>
-                    </ComboBox>
-                    <ComboBox x:Name="TableBorderSideBox" Width="78" ToolTip="ضلع موردنظر برای تنظیم مستقل">
-                        <ComboBoxItem Content="همه ضلع‌ها" Tag="all" IsSelected="True"/>
-                        <ComboBoxItem Content="بالا" Tag="top"/>
-                        <ComboBoxItem Content="راست" Tag="right"/>
-                        <ComboBoxItem Content="پایین" Tag="bottom"/>
-                        <ComboBoxItem Content="چپ" Tag="left"/>
-                    </ComboBox>
-                    <ComboBox x:Name="TableBorderStyleBox" Width="80" ToolTip="نوع خط ضلع">
-                        <ComboBoxItem Content="ساده" Tag="single" IsSelected="True"/>
-                        <ComboBoxItem Content="دوتایی" Tag="double"/>
-                        <ComboBoxItem Content="سه‌تایی" Tag="triple"/>
-                        <ComboBoxItem Content="بدون خط" Tag="none"/>
-                    </ComboBox>
-                    <ComboBox x:Name="TableBorderColorBox" Width="92" ToolTip="رنگ خط ضلع">
-                        <ComboBoxItem Content="خاکستری" Tag="#9BAAB9" IsSelected="True"/>
-                        <ComboBoxItem Content="مشکی" Tag="#222222"/>
-                        <ComboBoxItem Content="آبی" Tag="#2F6FAD"/>
-                        <ComboBoxItem Content="قرمز" Tag="#C43D3D"/>
-                        <ComboBoxItem Content="سبز" Tag="#3D8050"/>
-                    </ComboBox>
-                    <ComboBox x:Name="TableBorderThicknessBox" Width="66" ToolTip="ضخامت خط بر حسب پیکسل">
-                        <ComboBoxItem Content="۰٫۵" Tag="0.5"/>
-                        <ComboBoxItem Content="۰٫۸" Tag="0.8" IsSelected="True"/>
-                        <ComboBoxItem Content="۱٫۲" Tag="1.2"/>
-                        <ComboBoxItem Content="۲" Tag="2"/>
-                        <ComboBoxItem Content="۳" Tag="3"/>
-                    </ComboBox>
-                    <Button Content="اعمال خط" Click="ApplyTableBorder_Click" ToolTip="اعمال تنظیمات خط به ضلع انتخاب‌شده"/>
-                    <ComboBox x:Name="TablePresetBox" Width="110" ToolTip="قالب‌های آماده جدول">
-                        <ComboBoxItem Content="جدول آموزشی" Tag="educational" IsSelected="True"/>
-                        <ComboBoxItem Content="مقایسه‌ای" Tag="comparison"/>
-                        <ComboBoxItem Content="پاسخ‌نامه" Tag="answer"/>
-                        <ComboBoxItem Content="داده علمی" Tag="science"/>
-                    </ComboBox>
-                    <Button Content="قالب جدول" Click="ApplyTablePreset_Click" ToolTip="اعمال قالب حرفه‌ای به کل جدول انتخاب‌شده"/>
-                    <ComboBox x:Name="MathSymbolBox" Width="142" ToolTip="درج نماد ریاضی" SelectionChanged="MathSymbol_Changed">
+            <DockPanel Margin="8,3" LastChildFill="True" FlowDirection="RightToLeft">
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button Content="پررنگ" FontWeight="Bold" Click="Bold_Click" ToolTip="درشت‌کردن متن"/>
+                    <Button Content="مورب" FontStyle="Italic" Click="Italic_Click" ToolTip="مورب‌کردن متن"/>
+                    <Button Content="زیرخط" Click="Underline_Click" ToolTip="زیرخط‌دار کردن متن"/>
+                    <Separator Width="1" Margin="5,4"/>
+                    <Button Content="راست‌چین" Click="AlignRight_Click"/>
+                    <Button Content="وسط‌چین" Click="AlignCenter_Click"/>
+                    <Button Content="چپ‌چین" Click="AlignLeft_Click"/>
+                    <Button Content="درج تصویر" Click="InsertImage_Click"/>
+                    <ComboBox x:Name="MathSymbolBox" Width="132" ToolTip="درج نماد ریاضی" SelectionChanged="MathSymbol_Changed">
                         <ComboBoxItem Content="نماد ریاضی..." Tag=""/>
                         <ComboBoxItem Content="π" Tag="π"/><ComboBoxItem Content="θ" Tag="θ"/>
                         <ComboBoxItem Content="α" Tag="α"/><ComboBoxItem Content="β" Tag="β"/>
@@ -209,8 +129,93 @@
                         <ComboBoxItem Content="÷" Tag="÷"/><ComboBoxItem Content="□/□" Tag="□/□"/>
                         <ComboBoxItem Content="x²" Tag="x²"/><ComboBoxItem Content="□ = □" Tag="□ = □"/>
                     </ComboBox>
-                </ToolBar>
-            </ToolBarTray>
+                </WrapPanel>
+                <Expander Header="ابزارهای پیشرفته" IsExpanded="False" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <WrapPanel FlowDirection="RightToLeft" Margin="4">
+                            <CheckBox x:Name="ImageGrayscaleCheck" Content="تصویر سیاه‌وسفید" Margin="6,3"/>
+                            <Button Content="تصویر کوچک‌تر" Click="ShrinkImage_Click" ToolTip="کوچک‌کردن تصویر انتخاب‌شده"/>
+                            <Button Content="تصویر بزرگ‌تر" Click="EnlargeImage_Click" ToolTip="بزرگ‌کردن تصویر بدون تغییر نسبت"/>
+                            <TextBox x:Name="ImageWidthBox" Width="72" Height="30" Text="180" ToolTip="عرض تصویر"/>
+                            <Button Content="اعمال عرض" Click="ApplyImageWidth_Click"/>
+                            <Button Content="تناسب عرض" Click="FitImage_Click"/>
+                            <Button Content="تصویر وسط" Click="CenterImage_Click"/>
+                            <Button Content="تصویر راست" Click="AlignImageRight_Click"/>
+                            <Button Content="تصویر چپ" Click="AlignImageLeft_Click"/>
+                            <Separator Width="1" Margin="5,3"/>
+                            <Button Content="جدول ۲×۲" Click="InsertTable_Click" ToolTip="درج جدول دو ردیف و دو ستون"/>
+                            <Button Content="ردیف +" Click="AddTableRow_Click"/>
+                            <Button Content="ردیف −" Click="DeleteTableRow_Click"/>
+                            <Button Content="ستون +" Click="AddTableColumn_Click"/>
+                            <Button Content="ستون −" Click="DeleteTableColumn_Click"/>
+                            <Button Content="ادغام سلول" Click="MergeTableCell_Click"/>
+                            <Button Content="تفکیک سلول" Click="SplitTableCell_Click"/>
+                            <ComboBox x:Name="TableCellAlignmentBox" Width="88" ToolTip="تراز متن سلول" SelectionChanged="TableCellAlignment_Changed">
+                                <ComboBoxItem Content="تراز سلول" Tag=""/>
+                                <ComboBoxItem Content="راست" Tag="Right"/>
+                                <ComboBoxItem Content="وسط" Tag="Center"/>
+                                <ComboBoxItem Content="چپ" Tag="Left"/>
+                            </ComboBox>
+                            <ComboBox x:Name="TableCellBackgroundBox" Width="100" ToolTip="پس‌زمینه سلول" SelectionChanged="TableCellBackground_Changed">
+                                <ComboBoxItem Content="پس‌زمینه" Tag=""/>
+                                <ComboBoxItem Content="سفید" Tag="white"/>
+                                <ComboBoxItem Content="خاکستری" Tag="grey"/>
+                                <ComboBoxItem Content="آبی ملایم" Tag="blue"/>
+                                <ComboBoxItem Content="زرد ملایم" Tag="yellow"/>
+                                <ComboBoxItem Content="سبز ملایم" Tag="green"/>
+                            </ComboBox>
+                            <ComboBox x:Name="TableCellBorderBox" Width="92" ToolTip="نمایش مرزهای سلول" SelectionChanged="TableCellBorder_Changed">
+                                <ComboBoxItem Content="مرزها" Tag=""/>
+                                <ComboBoxItem Content="همه ضلع‌ها" Tag="all"/>
+                                <ComboBoxItem Content="فقط افقی" Tag="horizontal"/>
+                                <ComboBoxItem Content="فقط عمودی" Tag="vertical"/>
+                                <ComboBoxItem Content="بدون مرز" Tag="none"/>
+                            </ComboBox>
+                            <ComboBox x:Name="TableCellPaddingBox" Width="90" ToolTip="فاصله داخلی سلول" SelectionChanged="TableCellPadding_Changed">
+                                <ComboBoxItem Content="فاصله داخلی" Tag=""/>
+                                <ComboBoxItem Content="کم" Tag="2"/>
+                                <ComboBoxItem Content="معمولی" Tag="5"/>
+                                <ComboBoxItem Content="زیاد" Tag="8"/>
+                            </ComboBox>
+                            <ComboBox x:Name="TableBorderSideBox" Width="78" ToolTip="ضلع موردنظر">
+                                <ComboBoxItem Content="همه ضلع‌ها" Tag="all" IsSelected="True"/>
+                                <ComboBoxItem Content="بالا" Tag="top"/>
+                                <ComboBoxItem Content="راست" Tag="right"/>
+                                <ComboBoxItem Content="پایین" Tag="bottom"/>
+                                <ComboBoxItem Content="چپ" Tag="left"/>
+                            </ComboBox>
+                            <ComboBox x:Name="TableBorderStyleBox" Width="80" ToolTip="نوع خط">
+                                <ComboBoxItem Content="ساده" Tag="single" IsSelected="True"/>
+                                <ComboBoxItem Content="دوتایی" Tag="double"/>
+                                <ComboBoxItem Content="سه‌تایی" Tag="triple"/>
+                                <ComboBoxItem Content="بدون خط" Tag="none"/>
+                            </ComboBox>
+                            <ComboBox x:Name="TableBorderColorBox" Width="92" ToolTip="رنگ خط">
+                                <ComboBoxItem Content="خاکستری" Tag="#9BAAB9" IsSelected="True"/>
+                                <ComboBoxItem Content="مشکی" Tag="#222222"/>
+                                <ComboBoxItem Content="آبی" Tag="#2F6FAD"/>
+                                <ComboBoxItem Content="قرمز" Tag="#C43D3D"/>
+                                <ComboBoxItem Content="سبز" Tag="#3D8050"/>
+                            </ComboBox>
+                            <ComboBox x:Name="TableBorderThicknessBox" Width="66" ToolTip="ضخامت خط">
+                                <ComboBoxItem Content="۰٫۵" Tag="0.5"/>
+                                <ComboBoxItem Content="۰٫۸" Tag="0.8" IsSelected="True"/>
+                                <ComboBoxItem Content="۱٫۲" Tag="1.2"/>
+                                <ComboBoxItem Content="۲" Tag="2"/>
+                                <ComboBoxItem Content="۳" Tag="3"/>
+                            </ComboBox>
+                            <Button Content="اعمال خط" Click="ApplyTableBorder_Click"/>
+                            <ComboBox x:Name="TablePresetBox" Width="110" ToolTip="قالب‌های آماده جدول">
+                                <ComboBoxItem Content="جدول آموزشی" Tag="educational" IsSelected="True"/>
+                                <ComboBoxItem Content="مقایسه‌ای" Tag="comparison"/>
+                                <ComboBoxItem Content="پاسخ‌نامه" Tag="answer"/>
+                                <ComboBoxItem Content="داده علمی" Tag="science"/>
+                            </ComboBox>
+                            <Button Content="اعمال قالب جدول" Click="ApplyTablePreset_Click"/>
+                        </WrapPanel>
+                    </ScrollViewer>
+                </Expander>
+            </DockPanel>
         </Border>
 
         <!-- فضای کاری: فهرست و ابزارهای جانبی در کنار برگه تعاملی -->
@@ -311,7 +316,7 @@
                 <TabItem Header="ویرایش روی برگه">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                   Background="#E9EEF4">
-                        <Border Width="900" MinHeight="1000" Margin="20" Padding="30"
+                        <Border Width="794" MinHeight="1123" Margin="20" Padding="28"
                                 Background="White" BorderBrush="#CFD8E3" BorderThickness="1"
                                 HorizontalAlignment="Center">
                             <StackPanel FlowDirection="RightToLeft">
