@@ -1,4 +1,7 @@
 using System.IO;
+using System.Globalization;
+using System.Threading;
+using System.Windows.Markup;
 using System.IO.Compression;
 using System.Text;
 using System.Windows;
@@ -16,6 +19,20 @@ public partial class App : System.Windows.Application
 {
     protected override async void OnStartup(StartupEventArgs e)
     {
+        // تمام پنجره‌ها و رشته‌های رابط، مستقل از تنظیمات منطقه‌ای ویندوز،
+        // با فرهنگ فارسی و جهت راست‌به‌چپ آغاز می‌شوند.
+        var persianCulture = CultureInfo.GetCultureInfo("fa-IR");
+        CultureInfo.DefaultThreadCurrentCulture = persianCulture;
+        CultureInfo.DefaultThreadCurrentUICulture = persianCulture;
+        Thread.CurrentThread.CurrentCulture = persianCulture;
+        Thread.CurrentThread.CurrentUICulture = persianCulture;
+        FrameworkElement.LanguageProperty.OverrideMetadata(
+            typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("fa-IR")));
+        FrameworkContentElement.LanguageProperty.OverrideMetadata(
+            typeof(FrameworkContentElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("fa-IR")));
+
         base.OnStartup(e);
 
         if (e.Args.Any(argument => string.Equals(argument, "--activation-test", StringComparison.OrdinalIgnoreCase)))
