@@ -331,8 +331,13 @@ public partial class App : System.Windows.Application
         if (!ActivationService.IsActivated())
         {
             MessageBox.Show(
+                null,
                 "این نسخه از آزمون‌ساز قائم برای این رایانه فعال نشده است.\nلطفاً برنامه را از طریق نصب‌کننده رسمی و با سریال معتبر نصب کنید.",
-                "نیاز به فعال‌سازی", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "نیاز به فعال‌سازی",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning,
+                MessageBoxResult.OK,
+                MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading);
             Shutdown(2);
             return;
         }
