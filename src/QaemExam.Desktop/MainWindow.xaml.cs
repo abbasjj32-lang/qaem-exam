@@ -119,6 +119,30 @@ public partial class MainWindow : Window
         if (PreviewReader.Document?.FlowDirection != FlowDirection.RightToLeft)
             throw new InvalidOperationException("The exam preview document is not right-to-left.");
 
+        if (MinistryHeaderLogo.Source is null)
+            throw new InvalidOperationException("The Ministry crest is missing from the editable central letterhead column.");
+
+        var rtlInputs = new TextBox[]
+        {
+            StudentNameBox, ClassLabelBox, TeacherLabelBox,
+            ProvinceOfficeBox, DistrictOfficeBox, SchoolNameBox,
+            ExamTitleBox, SubjectNameBox, GradeAndTermBox,
+            StudentClassNumberBox, StudentSeatNumberBox, StudentIdNumberBox
+        };
+        if (rtlInputs.Any(input => input.FlowDirection != FlowDirection.RightToLeft ||
+                                   input.TextAlignment != TextAlignment.Right))
+            throw new InvalidOperationException("A primary letterhead text input is not Persian RTL/right-aligned.");
+
+        if (StudentNameBox.ContextMenu is null ||
+            StudentNameBox.ContextMenu.FlowDirection != FlowDirection.RightToLeft ||
+            ActiveQuestionEditor.ContextMenu is null ||
+            ActiveQuestionEditor.ContextMenu.FlowDirection != FlowDirection.RightToLeft)
+            throw new InvalidOperationException("Persian RTL editing context menus are not available on text inputs.");
+
+        if (QuestionList.FlowDirection != FlowDirection.RightToLeft ||
+            WorkspaceTabs.FlowDirection != FlowDirection.RightToLeft)
+            throw new InvalidOperationException("The navigation and workspace tabs are not right-to-left.");
+
         if (!_installedFonts.Contains(_exam.Page.PersianFontFamily, StringComparer.CurrentCultureIgnoreCase))
             throw new InvalidOperationException("The selected Persian font is not installed.");
 
@@ -1074,7 +1098,7 @@ public partial class MainWindow : Window
                         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                         AcceptsTab = true,
                         Tag = question.Id,
-                        ToolTip = "متن سؤال را مانند نرم‌افزار Word همین‌جا ویرایش کنید."
+                        ToolTip = "متن سؤال را مستقیماً در همین محل ویرایش کنید."
                     };
                     editor.GotFocus += (_, _) => SelectQuestionInPaper(question, editor);
                     editor.PreviewMouseDown += (_, _) => SelectQuestionInPaper(question, editor);
