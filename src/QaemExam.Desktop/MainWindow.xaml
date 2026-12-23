@@ -331,66 +331,107 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <Expander Header="مشخصات سربرگ و اطلاعات آزمون" IsExpanded="False"
-                                          Margin="0,0,0,14" Background="#F8FAFC">
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="420">
-                                        <StackPanel Margin="12" FlowDirection="RightToLeft">
-                                    
-                                <TextBlock Text="مشخصات سربرگ سه‌ستونه" FontSize="16" FontWeight="Bold" Margin="0,2,0,10"/>
-                                <CheckBox x:Name="ShowBismillahCheck" Content="نمایش «بسمه تعالی»" Margin="0,0,0,9" Checked="LetterheadOption_Changed" Unchecked="LetterheadOption_Changed"/>
-                                <TextBlock Text="نام اداره کل (اختیاری)"/>
-                                <TextBox x:Name="ProvinceOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="نام اداره / ناحیه (اختیاری)"/>
-                                <TextBox x:Name="DistrictOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="نام مدرسه"/>
-                                <TextBox x:Name="SchoolNameBox" AcceptsReturn="True" Height="48" TextWrapping="Wrap" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="نام درس (برای کتابخانه سؤال)"/>
-                                <TextBox x:Name="SubjectNameBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="عنوان آزمون"/>
-                                <TextBox x:Name="ExamTitleBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="پایه و نوبت امتحان"/>
-                                <TextBox x:Name="GradeAndTermBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="مدت آزمون"/>
-                                <ComboBox x:Name="DurationBox" IsEditable="True" Text="" SelectionChanged="LetterheadCombo_Changed" LostFocus="LetterheadField_LostFocus">
-                                    <ComboBoxItem Content="۳۰ دقیقه"/><ComboBoxItem Content="۴۵ دقیقه"/><ComboBoxItem Content="۶۰ دقیقه"/><ComboBoxItem Content="۷۵ دقیقه"/><ComboBoxItem Content="۹۰ دقیقه"/><ComboBoxItem Content="۱۲۰ دقیقه"/>
-                                </ComboBox>
-                                <TextBlock Text="تاریخ شمسی آزمون (اجزای نامشخص با .... نمایش داده می‌شوند)" FontWeight="SemiBold"/>
-                                <UniformGrid Columns="3">
-                                    <StackPanel><TextBlock Text="سال"/><ComboBox x:Name="ExamYearBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
-                                    <StackPanel><TextBlock Text="ماه"/><ComboBox x:Name="ExamMonthBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
-                                    <StackPanel><TextBlock Text="روز"/><ComboBox x:Name="ExamDayBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
-                                </UniformGrid>
-                                <CheckBox x:Name="ShowWeekdayCheck" Content="نمایش روز هفته" Checked="LetterheadOption_Changed" Unchecked="LetterheadOption_Changed"/>
-                                <TextBlock Text="ساعت آزمون (اختیاری)"/>
-                                <UniformGrid Columns="2">
-                                    <StackPanel><TextBlock Text="ساعت"/><ComboBox x:Name="ExamHourBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
-                                    <StackPanel><TextBlock Text="دقیقه"/><ComboBox x:Name="ExamMinuteBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
-                                </UniformGrid>
-                                <TextBox x:Name="ExamDateBox" IsReadOnly="True" ToolTip="پیش‌نمایش تاریخ انتخاب‌شده"/>
-                                <TextBlock Text="مشخصات دانش‌آموز"/>
-                                <TextBox x:Name="StudentNameBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBox x:Name="ClassLabelBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBox x:Name="TeacherLabelBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="فیلدهای اختیاری دانش‌آموز"/>
-                                <TextBlock Text="شماره کلاس (اختیاری)"/>
-                                <TextBox x:Name="StudentClassNumberBox" ToolTip="شماره کلاس" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="شماره صندلی (اختیاری)"/>
-                                <TextBox x:Name="StudentSeatNumberBox" ToolTip="شماره صندلی" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="شماره دانش‌آموزی (اختیاری)"/>
-                                <TextBox x:Name="StudentIdNumberBox" ToolTip="شماره دانش‌آموزی" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                <TextBlock Text="تراز ستون دانش‌آموز"/>
-                                <ComboBox x:Name="StudentColumnAlignmentBox" SelectionChanged="LetterheadCombo_Changed">
-                                    <ComboBoxItem Content="راست‌چین" Tag="Right"/><ComboBoxItem Content="وسط‌چین" Tag="Center"/><ComboBoxItem Content="چپ‌چین" Tag="Left"/>
-                                </ComboBox>
-                                <TextBlock Text="تراز ستون اطلاعات آزمون"/>
-                                <ComboBox x:Name="ExamColumnAlignmentBox" SelectionChanged="LetterheadCombo_Changed">
-                                    <ComboBoxItem Content="راست‌چین" Tag="Right"/><ComboBoxItem Content="وسط‌چین" Tag="Center"/><ComboBoxItem Content="چپ‌چین" Tag="Left"/>
-                                </ComboBox>
-                                <Button Content="اعمال تنظیمات سربرگ" Click="ApplyLetterhead_Click" Background="#0F4C81" Foreground="White"/>
-                            
-                                </StackPanel>
-                                    </ScrollViewer>
-                                </Expander>
+                                <Border BorderBrush="#CBD5E1" BorderThickness="1" Background="#F8FAFC"
+                                        CornerRadius="8" Padding="9" Margin="0,0,0,14">
+                                    <Grid FlowDirection="RightToLeft">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- ستون مشخصات دانش‌آموز -->
+                                        <Border Grid.Column="0" BorderBrush="#DCE4EC" BorderThickness="0,0,1,0" Padding="8">
+                                            <StackPanel FlowDirection="RightToLeft">
+                                                <TextBlock Text="مشخصات دانش‌آموز" FontWeight="Bold" FontSize="13" Margin="0,0,0,7"/>
+                                                <TextBlock Text="نام و نام خانوادگی"/>
+                                                <TextBox x:Name="StudentNameBox" ToolTip="نام دانش‌آموز"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="کلاس"/>
+                                                <TextBox x:Name="ClassLabelBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="نام دبیر"/>
+                                                <TextBox x:Name="TeacherLabelBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="شماره کلاس (اختیاری)"/>
+                                                <TextBox x:Name="StudentClassNumberBox" ToolTip="شماره کلاس"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="شماره صندلی (اختیاری)"/>
+                                                <TextBox x:Name="StudentSeatNumberBox" ToolTip="شماره صندلی"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="شماره دانش‌آموزی (اختیاری)"/>
+                                                <TextBox x:Name="StudentIdNumberBox" ToolTip="شماره دانش‌آموزی"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="تراز اطلاعات دانش‌آموز" FontSize="11" Foreground="#64748B"/>
+                                                <ComboBox x:Name="StudentColumnAlignmentBox" SelectionChanged="LetterheadCombo_Changed">
+                                                    <ComboBoxItem Content="راست‌چین" Tag="Right"/>
+                                                    <ComboBoxItem Content="وسط‌چین" Tag="Center"/>
+                                                    <ComboBoxItem Content="چپ‌چین" Tag="Left"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- ستون مرکزی آموزش‌وپرورش و مدرسه -->
+                                        <Border Grid.Column="1" BorderBrush="#DCE4EC" BorderThickness="0,0,1,0" Padding="8">
+                                            <StackPanel FlowDirection="RightToLeft">
+                                                <TextBlock Text="اداره و مدرسه" FontWeight="Bold" FontSize="13" Margin="0,0,0,7"
+                                                           TextAlignment="Center"/>
+                                                <Image x:Name="MinistryHeaderLogo" Height="62" MaxWidth="90" Stretch="Uniform"
+                                                       HorizontalAlignment="Center" Margin="0,0,0,6"/>
+                                                <CheckBox x:Name="ShowBismillahCheck" Content="نمایش «بسمه تعالی»"
+                                                          HorizontalAlignment="Center" Margin="0,0,0,5"
+                                                          Checked="LetterheadOption_Changed" Unchecked="LetterheadOption_Changed"/>
+                                                <TextBlock Text="نام اداره کل (اختیاری)"/>
+                                                <TextBox x:Name="ProvinceOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="نام اداره / ناحیه (اختیاری)"/>
+                                                <TextBox x:Name="DistrictOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="نام مدرسه"/>
+                                                <TextBox x:Name="SchoolNameBox" AcceptsReturn="True" Height="48" TextWrapping="Wrap"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- ستون مشخصات آزمون -->
+                                        <Border Grid.Column="2" Padding="8">
+                                            <StackPanel FlowDirection="RightToLeft">
+                                                <TextBlock Text="مشخصات آزمون" FontWeight="Bold" FontSize="13" Margin="0,0,0,7"/>
+                                                <TextBlock Text="عنوان آزمون"/>
+                                                <TextBox x:Name="ExamTitleBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="نام درس"/>
+                                                <TextBox x:Name="SubjectNameBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="پایه و نوبت"/>
+                                                <TextBox x:Name="GradeAndTermBox" LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="مدت آزمون"/>
+                                                <ComboBox x:Name="DurationBox" IsEditable="True" Text=""
+                                                          SelectionChanged="LetterheadCombo_Changed" LostFocus="LetterheadField_LostFocus">
+                                                    <ComboBoxItem Content="۳۰ دقیقه"/><ComboBoxItem Content="۴۵ دقیقه"/>
+                                                    <ComboBoxItem Content="۶۰ دقیقه"/><ComboBoxItem Content="۷۵ دقیقه"/>
+                                                    <ComboBoxItem Content="۹۰ دقیقه"/><ComboBoxItem Content="۱۲۰ دقیقه"/>
+                                                </ComboBox>
+                                                <TextBlock Text="تاریخ شمسی"/>
+                                                <UniformGrid Columns="3">
+                                                    <StackPanel><TextBlock Text="سال" FontSize="10"/><ComboBox x:Name="ExamYearBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
+                                                    <StackPanel><TextBlock Text="ماه" FontSize="10"/><ComboBox x:Name="ExamMonthBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
+                                                    <StackPanel><TextBlock Text="روز" FontSize="10"/><ComboBox x:Name="ExamDayBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
+                                                </UniformGrid>
+                                                <CheckBox x:Name="ShowWeekdayCheck" Content="نمایش روز هفته"
+                                                          Checked="LetterheadOption_Changed" Unchecked="LetterheadOption_Changed" Margin="0,3"/>
+                                                <TextBlock Text="ساعت آزمون (اختیاری)"/>
+                                                <UniformGrid Columns="2">
+                                                    <StackPanel><TextBlock Text="ساعت" FontSize="10"/><ComboBox x:Name="ExamHourBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
+                                                    <StackPanel><TextBlock Text="دقیقه" FontSize="10"/><ComboBox x:Name="ExamMinuteBox" SelectionChanged="ExamDateSelection_Changed"/></StackPanel>
+                                                </UniformGrid>
+                                                <TextBox x:Name="ExamDateBox" IsReadOnly="True" ToolTip="پیش‌نمایش تاریخ انتخاب‌شده"/>
+                                                <TextBlock Text="تراز اطلاعات آزمون" FontSize="11" Foreground="#64748B"/>
+                                                <ComboBox x:Name="ExamColumnAlignmentBox" SelectionChanged="LetterheadCombo_Changed">
+                                                    <ComboBoxItem Content="راست‌چین" Tag="Right"/>
+                                                    <ComboBoxItem Content="وسط‌چین" Tag="Center"/>
+                                                    <ComboBoxItem Content="چپ‌چین" Tag="Left"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
 
                                 <Border BorderBrush="#CBD5E1" BorderThickness="0,1,0,1" Padding="0,10" Margin="0,0,0,10">
                                     <DockPanel LastChildFill="True">
