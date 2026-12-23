@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _autosaveTimer = new();
     private readonly DispatcherTimer _previewTimer = new();
     private readonly Dictionary<string, RichTextBox> _paperEditors = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _dirtyPaperQuestions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBox> _paperMarkEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBox> _paperAnswerEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Image[]> _paperImagePreviews = new(StringComparer.Ordinal);
@@ -825,11 +826,13 @@ public partial class MainWindow : Window
         _activePaperEditor = null;
         try
         {
+            CommitQuestionEditor();
             QuestionPaperHost.Children.Clear();
             _paperEditors.Clear();
             _paperMarkEditors.Clear();
             _paperAnswerEditors.Clear();
             _paperImagePreviews.Clear();
+            _dirtyPaperQuestions.Clear();
 
             if (_exam.Sections.Count == 0 || !_exam.Sections.Any(section => section.Questions.Count > 0))
             {
@@ -929,7 +932,7 @@ public partial class MainWindow : Window
                         BorderThickness = new Thickness(0),
                         Padding = new Thickness(10, 8, 10, 8),
                         MinHeight = 105,
-                        Height = 175,
+                        MaxHeight = 1200,
                         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                         AcceptsTab = true,
@@ -943,7 +946,7 @@ public partial class MainWindow : Window
                         if (_buildingPaper || _loadingUi)
                             return;
                         SelectQuestionInPaper(question, editor);
-                        CommitQuestionContent(question, editor);
+                        _dirtyPaperQuestions.Add(question.Id);
                         SchedulePreviewUpdate();
                     };
                     editor.LostFocus += (_, _) => CommitQuestionContent(question, editor);
@@ -1178,6 +1181,7 @@ public partial class MainWindow : Window
             question.RichContentIncludesStructuredContent = true;
             question.Parts.Clear();
             question.Options.Clear();
+            _dirtyPaperQuestions.Remove(question.Id);
         }
         catch (InvalidOperationException)
         {
@@ -1337,28 +1341,17 @@ public partial class MainWindow : Window
 
     private void CommitQuestionEditor()
     {
-        if (_loadingUi || _buildingPaper)
+        if (_loadingUi || _buildingPaper || _dirtyPaperQuestions.Count == 0)
             return;
 
-        foreach (var section in _exam.Sections)
+        foreach (var questionId in _dirtyPaperQuestions.ToArray())
         {
-            foreach (var question in section.Questions)
-            {
-                if (_paperEditors.TryGetValue(question.Id, out var editor))
-                    CommitQuestionContent(question, editor);
-
-                if (_paperMarkEditors.TryGetValue(question.Id, out var marksEditor) &&
-                    PersianDigits.TryParseMark(marksEditor.Text, out var marks) && marks >= 0)
-                {
-                    question.Marks = marks;
-                    var answer = FindAnswerEntry(question);
-                    if (answer is not null)
-                        answer.Marks = marks;
-                }
-
-                if (_paperAnswerEditors.TryGetValue(question.Id, out var answerEditor))
-                    GetOrCreateAnswerEntry(question).Answer = answerEditor.Text;
-            }
+            var question = AllQuestions.FirstOrDefault(item =>
+                string.Equals(item.Id, questionId, StringComparison.Ordinal));
+            if (question is not null && _paperEditors.TryGetValue(questionId, out var editor))
+                CommitQuestionContent(question, editor);
+            else
+                _dirtyPaperQuestions.Remove(questionId);
         }
     }
 
