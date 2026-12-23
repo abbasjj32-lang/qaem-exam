@@ -41,6 +41,61 @@ public partial class MainWindow : Window
     private bool _buildingPaper;
 
     private RichTextBox ActiveQuestionEditor => _activePaperEditor ?? QuestionEditor;
+
+    private static ContextMenu CreatePersianEditingContextMenu()
+    {
+        var menu = new ContextMenu { FlowDirection = FlowDirection.RightToLeft };
+        var commands = new[]
+        {
+            ("برش", "Ctrl+X", ApplicationCommands.Cut),
+            ("کپی", "Ctrl+C", ApplicationCommands.Copy),
+            ("جای‌گذاری", "Ctrl+V", ApplicationCommands.Paste),
+            ("بازگردانی", "Ctrl+Z", ApplicationCommands.Undo),
+            ("تکرار", "Ctrl+Y", ApplicationCommands.Redo),
+            ("انتخاب همه", "Ctrl+A", ApplicationCommands.SelectAll)
+        };
+
+        for (var index = 0; index < commands.Length; index++)
+        {
+            if (index == 3 || index == 5)
+                menu.Items.Add(new Separator());
+
+            var (header, gesture, command) = commands[index];
+            menu.Items.Add(new MenuItem
+            {
+                Header = header,
+                InputGestureText = gesture,
+                Command = command,
+                FlowDirection = FlowDirection.RightToLeft
+            });
+        }
+
+        menu.Opened += (_, _) =>
+        {
+            foreach (var item in menu.Items.OfType<MenuItem>())
+                item.CommandTarget = menu.PlacementTarget;
+        };
+        return menu;
+    }
+
+    private static void ApplyPersianEditingContextMenus(DependencyObject root)
+    {
+        var pending = new Stack<DependencyObject>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (current is TextBoxBase textInput)
+                textInput.ContextMenu = CreatePersianEditingContextMenu();
+
+            foreach (var child in LogicalTreeHelper.GetChildren(current))
+            {
+                if (child is DependencyObject dependencyChild)
+                    pending.Push(dependencyChild);
+            }
+        }
+    }
+
     private readonly IReadOnlyList<string> _installedFonts;
     private ExamDocument _exam;
     private QuestionItem? _selectedQuestion;
@@ -75,6 +130,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ApplyPersianEditingContextMenus(this);
         MinistryHeaderLogo.Source = MinistryLogoImage.Get();
         ConfigureWindowForDisplay();
         PopulateDateSelectors();
@@ -1021,6 +1077,7 @@ public partial class MainWindow : Window
             {
                 var sectionTitle = new TextBox
                 {
+                    ContextMenu = CreatePersianEditingContextMenu(),
                     Text = section.Title,
                     FontSize = 14,
                     FontWeight = FontWeights.Bold,
@@ -1084,6 +1141,7 @@ public partial class MainWindow : Window
                     var contentStack = new StackPanel { FlowDirection = FlowDirection.RightToLeft };
                     var editor = new RichTextBox
                     {
+                        ContextMenu = CreatePersianEditingContextMenu(),
                         Document = CreateQuestionEditorDocument(question),
                         FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
                         FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d,
@@ -1130,6 +1188,7 @@ public partial class MainWindow : Window
                     };
                     var answerEditor = new TextBox
                     {
+                        ContextMenu = CreatePersianEditingContextMenu(),
                         Text = FindAnswerEntry(question)?.Answer ?? string.Empty,
                         AcceptsReturn = true,
                         TextWrapping = TextWrapping.Wrap,
@@ -1218,6 +1277,7 @@ public partial class MainWindow : Window
 
                     var marksEditor = new TextBox
                     {
+                        ContextMenu = CreatePersianEditingContextMenu(),
                         Text = PersianDigits.FormatMark(question.Marks),
                         Width = 58,
                         Height = 34,
