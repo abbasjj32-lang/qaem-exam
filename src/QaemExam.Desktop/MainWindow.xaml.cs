@@ -111,10 +111,93 @@ public partial class MainWindow : Window
         if (AllQuestions.Any())
             throw new InvalidOperationException("A new installation should open a blank exam, not a city-specific sample.");
 
+        VerifyInPaperEditingOperations();
         VerifyRichTextTableEditorOperations();
         VerifyRichTextImageEditorOperations();
         VerifyExamTextSearchOperations();
         VerifyExamPreflightOperations();
+    }
+
+    private void VerifyInPaperEditingOperations()
+    {
+        var section = _exam.Sections.FirstOrDefault()
+            ?? throw new InvalidOperationException("A blank exam must contain an editable section.");
+        var fixture = new QuestionItem
+        {
+            Id = "paper-editor-smoke-question",
+            Number = 1,
+            Kind = QuestionKind.Essay,
+            Prompt = "متن پایه",
+            Parts = ["زیرسؤال آزمایشی"],
+            Options = ["گزینه آزمایشی"],
+            Marks = 2m
+        };
+
+        section.Questions.Add(fixture);
+        try
+        {
+            BuildQuestionPaper();
+            if (!_paperEditors.TryGetValue(fixture.Id, out var editor))
+                throw new InvalidOperationException("The question was not rendered as an editable RichTextBox on the paper.");
+            if (!_paperMarkEditors.TryGetValue(fixture.Id, out var marksEditor) ||
+                !_paperAnswerEditors.TryGetValue(fixture.Id, out var answerEditor))
+                throw new InvalidOperationException("The paper does not expose inline mark and answer editors.");
+
+            var initialText = new TextRange(editor.Document.ContentStart, editor.Document.ContentEnd).Text;
+            if (!initialText.Contains("متن پایه", StringComparison.Ordinal) ||
+                !initialText.Contains("زیرسؤال آزمایشی", StringComparison.Ordinal) ||
+                !initialText.Contains("گزینه آزمایشی", StringComparison.Ordinal))
+                throw new InvalidOperationException("Legacy prompt, parts and options were not migrated into the on-paper editor.");
+
+            editor.Selection.Select(editor.Document.ContentEnd, editor.Document.ContentEnd);
+            editor.Selection.Text = " متن ویرایش‌شده";
+            marksEditor.Text = PersianDigits.FormatMark(2.5m);
+            answerEditor.Text = "پاسخ آزمایشی";
+            CommitQuestionEditor();
+
+            if (string.IsNullOrWhiteSpace(fixture.RichContentPackageBase64) ||
+                !fixture.RichContentIncludesStructuredContent ||
+                !fixture.Prompt.Contains("متن ویرایش‌شده", StringComparison.Ordinal) ||
+                fixture.Parts.Count != 0 || fixture.Options.Count != 0 ||
+                fixture.Marks != 2.5m ||
+                FindAnswerEntry(fixture)?.Answer != "پاسخ آزمایشی")
+                throw new InvalidOperationException("Inline paper edits were not persisted in the unified question model.");
+
+            var restored = CreateEmptyQuestionDocument();
+            using (var stream = new MemoryStream(Convert.FromBase64String(fixture.RichContentPackageBase64)))
+                new TextRange(restored.ContentStart, restored.ContentEnd).Load(stream, DataFormats.XamlPackage);
+
+            var persistedText = new TextRange(restored.ContentStart, restored.ContentEnd).Text;
+            if (!persistedText.Contains("زیرسؤال آزمایشی", StringComparison.Ordinal) ||
+                !persistedText.Contains("گزینه آزمایشی", StringComparison.Ordinal) ||
+                !persistedText.Contains("متن ویرایش‌شده", StringComparison.Ordinal))
+                throw new InvalidOperationException("The unified rich-text package did not survive a serialization round trip.");
+
+            var rendered = _builder.BuildExamDocument(_exam);
+            var renderedText = new TextRange(rendered.ContentStart, rendered.ContentEnd).Text;
+            if (renderedText.Split("زیرسؤال آزمایشی", StringSplitOptions.None).Length - 1 != 1 ||
+                renderedText.Split("گزینه آزمایشی", StringSplitOptions.None).Length - 1 != 1)
+                throw new InvalidOperationException("The print preview duplicated legacy parts or options after rich-content migration.");
+        }
+        finally
+        {
+            _dirtyPaperQuestions.Remove(fixture.Id);
+            section.Questions.Remove(fixture);
+            _exam.AnswerKey.RemoveAll(item => item.QuestionId == fixture.Id);
+            _selectedQuestion = null;
+            _activePaperEditor = null;
+            _selectedSection = section;
+            _loadingUi = true;
+            try
+            {
+                QuestionList.SelectedItem = null;
+            }
+            finally
+            {
+                _loadingUi = false;
+            }
+            BuildQuestionPaper();
+        }
     }
 
     private static void VerifyExamPreflightOperations()
