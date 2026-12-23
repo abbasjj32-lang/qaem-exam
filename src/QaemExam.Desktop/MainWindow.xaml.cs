@@ -56,6 +56,22 @@ public partial class MainWindow : Window
     private bool _closeAfterSaved;
     private bool _restoringHistory;
 
+    private MessageBoxResult ShowRtlMessageBox(
+        string message,
+        string caption,
+        MessageBoxButton buttons,
+        MessageBoxImage image)
+    {
+        return MessageBox.Show(
+            this,
+            message,
+            caption,
+            buttons,
+            image,
+            MessageBoxResult.None,
+            MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading);
+    }
+
     public MainWindow()
     {
         InitializeComponent();
@@ -534,7 +550,7 @@ public partial class MainWindow : Window
                 return false;
 
             var savedAt = File.GetLastWriteTime(latestPath).ToString("yyyy/MM/dd HH:mm");
-            var answer = MessageBox.Show(
+            var answer = ShowRtlMessageBox(
                 $"یک نسخه ذخیره خودکار از آزمون «{Path.GetFileNameWithoutExtension(latestPath)}» پیدا شد.\n" +
                 $"آخرین ذخیره: {savedAt}\n\nآیا می‌خواهید آن را بازیابی کنید؟",
                 "بازیابی آزمون ذخیره‌شده",
@@ -562,7 +578,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(
+            ShowRtlMessageBox(
                 "بازیابی نسخه خودکار ناموفق بود؛ فایل ذخیره‌شده حذف نشده است.\n" + exception.Message,
                 "خطا در بازیابی",
                 MessageBoxButton.OK,
@@ -1387,7 +1403,7 @@ public partial class MainWindow : Window
         if (_selectedQuestion is null || sender is not Button button ||
             !int.TryParse(button.Tag?.ToString(), out var index) || index is < 0 or > 3)
         {
-            MessageBox.Show("ابتدا یک سؤال را انتخاب کنید.", "گزینه تصویری",
+            ShowRtlMessageBox("ابتدا یک سؤال را انتخاب کنید.", "گزینه تصویری",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -1439,7 +1455,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show("بارگذاری تصویر گزینه ناموفق بود:\n" + exception.Message,
+            ShowRtlMessageBox("بارگذاری تصویر گزینه ناموفق بود:\n" + exception.Message,
                 "گزینه تصویری", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1693,7 +1709,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(
+            ShowRtlMessageBox(
                 "تعویض سند انجام نشد تا تغییرات فعلی از دست نرود.\n" + exception.Message,
                 "ذخیره پیش از تعویض سند ناموفق بود",
                 MessageBoxButton.OK,
@@ -1704,7 +1720,7 @@ public partial class MainWindow : Window
 
     private async void New_Click(object sender, RoutedEventArgs e)
     {
-        var answer = MessageBox.Show("یک آزمون جدید ساخته شود؟ ابتدا نسخه‌ای از وضعیت فعلی در کتابخانه محلی ذخیره می‌شود.",
+        var answer = ShowRtlMessageBox("یک آزمون جدید ساخته شود؟ ابتدا نسخه‌ای از وضعیت فعلی در کتابخانه محلی ذخیره می‌شود.",
             "آزمون جدید", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes)
             return;
@@ -1754,7 +1770,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show("باز کردن آزمون ناموفق بود:\n" + ex.Message,
+            ShowRtlMessageBox("باز کردن آزمون ناموفق بود:\n" + ex.Message,
                 "باز کردن آزمون", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -1763,7 +1779,7 @@ public partial class MainWindow : Window
     {
         if (paths.Count == 0)
         {
-            MessageBox.Show("هنوز آزمونی در کتابخانه داخلی ذخیره نشده است.",
+            ShowRtlMessageBox("هنوز آزمونی در کتابخانه داخلی ذخیره نشده است.",
                 "آزمون‌های من", MessageBoxButton.OK, MessageBoxImage.Information);
             return null;
         }
@@ -1828,7 +1844,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show("ذخیره آزمون ناموفق بود:\n" + ex.Message,
+            ShowRtlMessageBox("ذخیره آزمون ناموفق بود:\n" + ex.Message,
                 "ذخیره آزمون", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -1840,7 +1856,7 @@ public partial class MainWindow : Window
             var versions = await _versionHistoryStore.ListVersionsAsync(_exam.Id);
             if (versions.Count == 0)
             {
-                MessageBox.Show("برای این آزمون هنوز نسخه تاریخی ثبت نشده است.",
+                ShowRtlMessageBox("برای این آزمون هنوز نسخه تاریخی ثبت نشده است.",
                     "تاریخچه نسخه‌ها", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -1878,7 +1894,7 @@ public partial class MainWindow : Window
             if (window.ShowDialog() != true || list.SelectedItem is not ExamVersionInfo selected)
                 return;
 
-            var confirm = MessageBox.Show(
+            var confirm = ShowRtlMessageBox(
                 "نسخه انتخاب‌شده بازیابی می‌شود. وضعیت فعلی ابتدا در تاریخچه نگهداری خواهد شد. ادامه می‌دهید؟",
                 "بازیابی نسخه", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes)
@@ -1916,7 +1932,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show("بازیابی نسخه ناموفق بود:\n" + ex.Message,
+            ShowRtlMessageBox("بازیابی نسخه ناموفق بود:\n" + ex.Message,
                 "تاریخچه نسخه‌ها", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -1954,7 +1970,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show("ساخت فایل PDF ناموفق بود:\n" + exception.Message,
+            ShowRtlMessageBox("ساخت فایل PDF ناموفق بود:\n" + exception.Message,
                 "خروجی PDF", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -1986,7 +2002,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show("ساخت فایل Word ناموفق بود:\n" + exception.Message,
+            ShowRtlMessageBox("ساخت فایل Word ناموفق بود:\n" + exception.Message,
                 "خروجی Word", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -2021,7 +2037,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show("چاپ ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
+            ShowRtlMessageBox("چاپ ناموفق بود:\n" + ex.Message, "خطا", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -2102,7 +2118,7 @@ public partial class MainWindow : Window
             _openedBank = null;
             BankQuestionList.ItemsSource = null;
             BankInfoText.Text = "هیچ بانکی باز نیست.";
-            MessageBox.Show("باز کردن بانک سؤال ناموفق بود:\n" + ex.Message,
+            ShowRtlMessageBox("باز کردن بانک سؤال ناموفق بود:\n" + ex.Message,
                 "بانک سؤال قائم", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2111,7 +2127,7 @@ public partial class MainWindow : Window
     {
         if (_openedBank is null)
         {
-            MessageBox.Show("ابتدا فایل بانک سؤال با پسوند .qbank را فراخوانی کنید.",
+            ShowRtlMessageBox("ابتدا فایل بانک سؤال با پسوند .qbank را فراخوانی کنید.",
                 "بانک سؤال", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -2149,7 +2165,7 @@ public partial class MainWindow : Window
         var selected = BankQuestionList.SelectedItems.Cast<QBankQuestionRecord>().ToList();
         if (selected.Count == 0)
         {
-            MessageBox.Show("ابتدا یک یا چند سؤال از فهرست بانک انتخاب کنید.",
+            ShowRtlMessageBox("ابتدا یک یا چند سؤال از فهرست بانک انتخاب کنید.",
                 "بانک سؤال", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -2253,7 +2269,7 @@ public partial class MainWindow : Window
         CommitQuestionEditor();
         if (_selectedQuestion is not null && !PersianDigits.TryParseMark(QuestionMarksBox.Text, out _))
         {
-            MessageBox.Show("بارم سؤال را به‌صورت عدد معتبر وارد کنید؛ برای نیم نمره از ۰/۵ استفاده کنید.",
+            ShowRtlMessageBox("بارم سؤال را به‌صورت عدد معتبر وارد کنید؛ برای نیم نمره از ۰/۵ استفاده کنید.",
                 "بارم نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -2397,7 +2413,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show("بررسی نهایی آزمون ناموفق بود:\n" + exception.Message,
+            ShowRtlMessageBox("بررسی نهایی آزمون ناموفق بود:\n" + exception.Message,
                 "بررسی نهایی", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2596,7 +2612,7 @@ public partial class MainWindow : Window
         {
             StatusText.Text = "ذخیره خودکار ناموفق بود: " + ex.Message;
             if (_closeRequestedAfterAutoSave)
-                MessageBox.Show("ذخیره خودکار انجام نشد؛ برنامه باز می‌ماند تا اطلاعات از دست نرود.\n" + ex.Message,
+                ShowRtlMessageBox("ذخیره خودکار انجام نشد؛ برنامه باز می‌ماند تا اطلاعات از دست نرود.\n" + ex.Message,
                     "خطای ذخیره خودکار", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -2642,7 +2658,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "ذخیره نهایی ناموفق بود؛ برنامه بسته نشد.";
-            MessageBox.Show("برای جلوگیری از ازدست‌رفتن اطلاعات، برنامه بسته نشد.\n" + ex.Message,
+            ShowRtlMessageBox("برای جلوگیری از ازدست‌رفتن اطلاعات، برنامه بسته نشد.\n" + ex.Message,
                 "خطای ذخیره‌سازی", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
@@ -2727,7 +2743,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "تنظیمات صفحه", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowRtlMessageBox(ex.Message, "تنظیمات صفحه", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -3102,7 +3118,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show("درج تصویر ناموفق بود:\n" + ex.Message, "تصویر سؤال",
+            ShowRtlMessageBox("درج تصویر ناموفق بود:\n" + ex.Message, "تصویر سؤال",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
