@@ -66,9 +66,9 @@
                             <LineGeometry StartPoint="105,125" EndPoint="146,125"/>
                         </GeometryDrawing.Geometry>
                     </GeometryDrawing>
-                    <GeometryDrawing Brush="Transparent" Opacity="0.65">
+                    <GeometryDrawing Brush="Transparent">
                         <GeometryDrawing.Pen>
-                            <Pen Brush="#0F4C81" Thickness="6" StartLineCap="Round" EndLineCap="Round"/>
+                            <Pen Brush="#A60F4C81" Thickness="6" StartLineCap="Round" EndLineCap="Round"/>
                         </GeometryDrawing.Pen>
                         <GeometryDrawing.Geometry>
                             <LineGeometry StartPoint="105,138" EndPoint="137,138"/>
