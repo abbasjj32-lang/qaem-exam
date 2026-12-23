@@ -335,6 +335,8 @@
 
                                 <Expander Header="مشخصات سربرگ و اطلاعات آزمون" IsExpanded="False"
                                           Margin="0,0,0,14" Background="#F8FAFC">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="420">
+                                        <StackPanel Margin="12" FlowDirection="RightToLeft">
                                     
                                 <TextBlock Text="مشخصات سربرگ سه‌ستونه" FontSize="16" FontWeight="Bold" Margin="0,2,0,10"/>
                                 <CheckBox x:Name="ShowBismillahCheck" Content="نمایش «بسمه تعالی»" Margin="0,0,0,9" Checked="LetterheadOption_Changed" Unchecked="LetterheadOption_Changed"/>
@@ -388,6 +390,8 @@
                                 </ComboBox>
                                 <Button Content="اعمال تنظیمات سربرگ" Click="ApplyLetterhead_Click" Background="#0F4C81" Foreground="White"/>
                             
+                                </StackPanel>
+                                    </ScrollViewer>
                                 </Expander>
 
                                 <Border BorderBrush="#CBD5E1" BorderThickness="0,1,0,1" Padding="0,10" Margin="0,0,0,10">
