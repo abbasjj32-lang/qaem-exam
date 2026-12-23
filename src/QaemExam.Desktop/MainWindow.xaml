@@ -1,7 +1,7 @@
 <Window x:Class="QaemExam.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="آزمون‌ساز قائم" Icon="pack://application:,,,/Assets/qaemexam.png"
+        Title="آزمون‌ساز قائم" Icon="pack://application:,,,/Assets/qaemexam.ico"
         Width="1440" Height="900" MinWidth="1180" MinHeight="720"
         WindowStartupLocation="CenterScreen"
         WindowStyle="SingleBorderWindow" ResizeMode="CanResize" SizeToContent="Manual" Closing="MainWindow_Closing"
@@ -71,7 +71,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Image Grid.Column="0" Width="48" Height="48" VerticalAlignment="Center" Stretch="Uniform" Source="/Assets/qaemexam.png" ToolTip="نشان قائم"/>
+                <Image Grid.Column="0" Width="48" Height="48" VerticalAlignment="Center" Stretch="Uniform" Source="/Assets/qaemexam.ico" ToolTip="نشان قائم"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0">
                     <TextBlock Text="آزمون‌ساز قائم" Foreground="White" FontSize="23" FontWeight="Bold"/>
                     <TextBlock Text="قائم | طراحی و صفحه‌آرایی حرفه‌ای آزمون‌های آموزشی" Foreground="#D7E5F0" FontSize="11" Margin="0,2,0,0"/>
