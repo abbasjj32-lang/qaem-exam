@@ -95,7 +95,7 @@ public partial class MainWindow : Window
         if (FlowDirection != FlowDirection.RightToLeft)
             throw new InvalidOperationException("The main window is not right-to-left.");
 
-        if (QuestionEditor.FlowDirection != FlowDirection.RightToLeft)
+        if (ActiveQuestionEditor.FlowDirection != FlowDirection.RightToLeft)
             throw new InvalidOperationException("The question editor is not right-to-left.");
 
         if (PreviewReader.Document?.FlowDirection != FlowDirection.RightToLeft)
@@ -822,6 +822,7 @@ public partial class MainWindow : Window
             return;
 
         _buildingPaper = true;
+        _activePaperEditor = null;
         try
         {
             QuestionPaperHost.Children.Clear();
@@ -1477,8 +1478,6 @@ public partial class MainWindow : Window
         {
             CommitQuestionEditor();
             ApplyLetterheadFields();
-            if (SectionTitleBox is not null && _exam.Sections.Count > 0)
-                GetCurrentSection().Title = SectionTitleBox.Text.Trim();
             var document = _showAnswerKey
                 ? _builder.BuildAnswerKeyDocument(_exam)
                 : IncludeAnswerKeyCheck.IsChecked == true
@@ -2150,8 +2149,8 @@ public partial class MainWindow : Window
             string.IsNullOrWhiteSpace(item.Tag?.ToString()))
             return;
 
-        QuestionEditor.Focus();
-        QuestionEditor.Selection.Text = item.Tag.ToString();
+        ActiveQuestionEditor.Focus();
+        ActiveQuestionEditor.Selection.Text = item.Tag.ToString();
         MathSymbolBox.SelectedIndex = 0;
         UpdatePreview();
     }
@@ -2257,7 +2256,7 @@ public partial class MainWindow : Window
                     return;
 
                 QuestionList.SelectedItem = question;
-                QuestionEditor.Focus();
+                ActiveQuestionEditor.Focus();
                 StatusText.Text = $"به سؤال {PersianDigits.ToPersian(question.Number.ToString(CultureInfo.InvariantCulture))} منتقل شدید؛ مورد گزارش‌شده را اصلاح کنید.";
             };
             root.Children.Add(list);
@@ -2649,7 +2648,7 @@ public partial class MainWindow : Window
             return;
         _exam.Page.PersianFontFamily = family;
         FontFamily = new FontFamily(family);
-        QuestionEditor.FontFamily = new FontFamily(family);
+        ActiveQuestionEditor.FontFamily = new FontFamily(family);
         UpdatePreview();
     }
 
@@ -2688,45 +2687,45 @@ public partial class MainWindow : Window
             return;
 
         _exam.Page.QuestionFontSizePt = size;
-        QuestionEditor.FontSize = size * 96d / 72d;
-        if (!QuestionEditor.Selection.IsEmpty)
-            QuestionEditor.Selection.ApplyPropertyValue(TextElement.FontSizeProperty, size * 96d / 72d);
+        ActiveQuestionEditor.FontSize = size * 96d / 72d;
+        if (!ActiveQuestionEditor.Selection.IsEmpty)
+            ActiveQuestionEditor.Selection.ApplyPropertyValue(TextElement.FontSizeProperty, size * 96d / 72d);
         UpdatePreview();
     }
 
     private void Bold_Click(object sender, RoutedEventArgs e)
     {
-        QuestionEditor.Focus();
+        ActiveQuestionEditor.Focus();
         EditingCommands.ToggleBold.Execute(null, QuestionEditor);
     }
 
     private void Italic_Click(object sender, RoutedEventArgs e)
     {
-        QuestionEditor.Focus();
+        ActiveQuestionEditor.Focus();
         EditingCommands.ToggleItalic.Execute(null, QuestionEditor);
     }
 
     private void Underline_Click(object sender, RoutedEventArgs e)
     {
-        QuestionEditor.Focus();
+        ActiveQuestionEditor.Focus();
         EditingCommands.ToggleUnderline.Execute(null, QuestionEditor);
     }
 
     private void AlignRight_Click(object sender, RoutedEventArgs e)
     {
-        QuestionEditor.Focus();
+        ActiveQuestionEditor.Focus();
         EditingCommands.AlignRight.Execute(null, QuestionEditor);
     }
 
     private void AlignCenter_Click(object sender, RoutedEventArgs e)
     {
-        QuestionEditor.Focus();
+        ActiveQuestionEditor.Focus();
         EditingCommands.AlignCenter.Execute(null, QuestionEditor);
     }
 
     private void AlignLeft_Click(object sender, RoutedEventArgs e)
     {
-        QuestionEditor.Focus();
+        ActiveQuestionEditor.Focus();
         EditingCommands.AlignLeft.Execute(null, QuestionEditor);
     }
 
@@ -2845,7 +2844,7 @@ public partial class MainWindow : Window
         string successMessage,
         bool requiresSimpleGrid = false)
     {
-        QuestionEditor.Focus();
+        ActiveQuestionEditor.Focus();
         if (!operation(QuestionEditor))
         {
             if (RichTextTableEditor.GetSelectedTable(QuestionEditor) is null)
@@ -2960,14 +2959,14 @@ public partial class MainWindow : Window
                 SnapsToDevicePixels = true
             };
 
-            var paragraph = QuestionEditor.CaretPosition.Paragraph;
+            var paragraph = ActiveQuestionEditor.CaretPosition.Paragraph;
             if (paragraph is null)
             {
                 paragraph = new Paragraph();
-                QuestionEditor.Document.Blocks.Add(paragraph);
+                ActiveQuestionEditor.Document.Blocks.Add(paragraph);
             }
-            _ = new InlineUIContainer(image, QuestionEditor.CaretPosition);
-            QuestionEditor.Focus();
+            _ = new InlineUIContainer(image, ActiveQuestionEditor.CaretPosition);
+            ActiveQuestionEditor.Focus();
             UpdatePreview();
             StatusText.Text = "تصویر به سؤال افزوده شد؛ اندازه آن در محدوده برگه تنظیم می‌شود.";
         }
