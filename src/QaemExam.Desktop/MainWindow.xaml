@@ -74,9 +74,9 @@
                 <Image Grid.Column="0" Width="48" Height="48" VerticalAlignment="Center" Stretch="Uniform" Source="/Assets/qaemexam.png" ToolTip="نشان قائم"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0">
                     <TextBlock Text="آزمون‌ساز قائم" Foreground="White" FontSize="23" FontWeight="Bold"/>
-                    <TextBlock Text="Q.s  |  قائم سیستم  |  طراحی و صفحه‌آرایی آزمون‌های آموزشی" Foreground="#D7E5F0" FontSize="11" Margin="0,2,0,0"/>
+                    <TextBlock Text="قائم | طراحی و صفحه‌آرایی حرفه‌ای آزمون‌های آموزشی" Foreground="#D7E5F0" FontSize="11" Margin="0,2,0,0"/>
                 </StackPanel>
-                <TextBlock Grid.Column="2" Text="نسخه اولیه توسعه" Foreground="#D7E5F0" VerticalAlignment="Center" FontSize="11"/>
+                <TextBlock Grid.Column="2" Text="محیط طراحی و ویرایش آزمون" Foreground="#D7E5F0" VerticalAlignment="Center" FontSize="11"/>
             </Grid>
         </Border>
 
@@ -110,9 +110,9 @@
         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E0E7EF" BorderThickness="0,0,0,1">
             <ToolBarTray IsLocked="True" FlowDirection="RightToLeft" Margin="6,0">
                 <ToolBar>
-                    <Button Content="B" FontWeight="Bold" Width="34" Click="Bold_Click" ToolTip="درشت"/>
-                    <Button Content="I" FontStyle="Italic" Width="34" Click="Italic_Click" ToolTip="مورب"/>
-                    <Button Content="U" Width="34" Click="Underline_Click" ToolTip="زیرخط"/>
+                    <Button Content="پررنگ" FontWeight="Bold" Width="34" Click="Bold_Click" ToolTip="درشت"/>
+                    <Button Content="مورب" FontStyle="Italic" Width="34" Click="Italic_Click" ToolTip="مورب"/>
+                    <Button Content="زیرخط" Width="34" Click="Underline_Click" ToolTip="زیرخط"/>
                     <Separator/>
                     <Button Content="راست" Click="AlignRight_Click"/>
                     <Button Content="وسط" Click="AlignCenter_Click"/>
@@ -121,8 +121,8 @@
                     <Button Content="تصویر" Click="InsertImage_Click"/>
                     <Button Content="تصویر −" Click="ShrinkImage_Click" ToolTip="کوچک‌کردن تصویر انتخاب‌شده"/>
                     <Button Content="تصویر +" Click="EnlargeImage_Click" ToolTip="بزرگ‌کردن تصویر انتخاب‌شده بدون تغییر نسبت"/>
-                    <TextBox x:Name="ImageWidthBox" Width="54" Height="25" Text="180" FlowDirection="LeftToRight"
-                             VerticalContentAlignment="Center" ToolTip="عرض دستی تصویر بر حسب واحد WPF (۹۶ واحد در اینچ)"/>
+                    <TextBox x:Name="ImageWidthBox" Width="54" Height="25" Text="180" FlowDirection="RightToLeft"
+                             VerticalContentAlignment="Center" ToolTip="عرض تصویر بر حسب واحد اندازه‌گیری برنامه"/>
                     <Button Content="اعمال عرض" Click="ApplyImageWidth_Click" ToolTip="اعمال اندازه دستی بدون تغییر نسبت تصویر"/>
                     <Button Content="تناسب عرض" Click="FitImage_Click" ToolTip="تنظیم تصویر متناسب با عرض ناحیه سؤال"/>
                     <Button Content="تصویر وسط" Click="CenterImage_Click" ToolTip="وسط‌چین کردن پاراگراف تصویر"/>
@@ -213,21 +213,21 @@
             </ToolBarTray>
         </Border>
 
-        <!-- Editor and preview -->
+        <!-- فضای کاری: فهرست و ابزارهای جانبی در کنار برگه تعاملی -->
         <Grid Grid.Row="3" Margin="12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="3*" MinWidth="560"/>
-                <ColumnDefinition Width="2*" MinWidth="360"/>
+                <ColumnDefinition Width="270" MinWidth="245"/>
+                <ColumnDefinition Width="*" MinWidth="620"/>
             </Grid.ColumnDefinitions>
 
-            <!-- RTL sidebar on the right -->
-            <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,12,0">
+            <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#DCE4EC" BorderThickness="1"
+                    CornerRadius="10" Padding="8" Margin="0,0,12,0">
                 <TabControl x:Name="EditorTabs" FlowDirection="RightToLeft">
-                    <TabItem Header="ویرایش برگه">
+                    <TabItem Header="فهرست">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="8" FlowDirection="RightToLeft">
-                                <TextBlock Text="ویرایش برگه آزمون" FontSize="18" FontWeight="Bold" Margin="0,2,0,8"/>
-                                <ListBox x:Name="QuestionList" Height="155" SelectionChanged="QuestionList_SelectionChanged"
+                                <TextBlock Text="ساختار آزمون" FontSize="16" FontWeight="Bold" Margin="0,2,0,8"/>
+                                <ListBox x:Name="QuestionList" Height="380" SelectionChanged="QuestionList_SelectionChanged"
                                          BorderBrush="#DCE4EC" Background="#FAFCFE"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto">
                                     <ListBox.ItemTemplate>
@@ -243,97 +243,11 @@
                                     <Button Content="＋ سؤال جدید" Click="AddQuestion_Click" Background="#EAF5F4" BorderBrush="#B9DEDB"/>
                                     <Button Content="حذف سؤال" Click="DeleteQuestion_Click"/>
                                 </WrapPanel>
-                                <TextBlock Text="نوع سؤال" FontWeight="SemiBold"/>
-                                <ComboBox x:Name="QuestionKindBox" SelectedIndex="0" SelectionChanged="QuestionKind_Changed">
-                                    <ComboBoxItem Content="پاسخ تشریحی" Tag="Essay"/>
-                                    <ComboBoxItem Content="پاسخ کوتاه" Tag="ShortAnswer"/>
-                                    <ComboBoxItem Content="چهارگزینه‌ای" Tag="MultipleChoice"/>
-                                    <ComboBoxItem Content="درست / نادرست" Tag="TrueFalse"/>
-                                    <ComboBoxItem Content="جای خالی" Tag="FillInTheBlank"/>
-                                    <ComboBoxItem Content="وصل‌کردنی" Tag="Matching"/>
-                                    <ComboBoxItem Content="چهار تصویری" Tag="FourImageChoice"/>
-                                    <ComboBoxItem Content="ترکیبی" Tag="Mixed"/>
-                                </ComboBox>
-                                <TextBlock Text="متن سؤال" FontWeight="SemiBold"/>
-                                <WrapPanel HorizontalAlignment="Right" Margin="0,2,0,5">
-                                    <Button Content="B" FontWeight="Bold" Width="36" Padding="4" Focusable="False" Click="Bold_Click"/>
-                                    <Button Content="I" FontStyle="Italic" Width="36" Padding="4" Focusable="False" Click="Italic_Click"/>
-                                    <Button Content="U" Width="36" Padding="4" Focusable="False" Click="Underline_Click"/>
-                                    <Button Content="راست" Padding="8,4" Focusable="False" Click="AlignRight_Click"/>
-                                    <Button Content="وسط" Padding="8,4" Focusable="False" Click="AlignCenter_Click"/>
-                                    <Button Content="چپ" Padding="8,4" Focusable="False" Click="AlignLeft_Click"/>
-                                    <Button Content="درج تصویر" Padding="8,4" Focusable="False" Click="InsertImage_Click"/>
-                                </WrapPanel>
-                                <CheckBox x:Name="ImageGrayscaleCheck" Content="تصویر سیاه‌وسفید درج شود" Margin="0,0,0,5"/>
-                                <RichTextBox x:Name="QuestionEditor" Height="210" Padding="8"
-                                             FontSize="17" FlowDirection="RightToLeft"
-                                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                             BorderBrush="#C8D4DF" Background="#FFFFFF"
-                                             TextChanged="QuestionEditorLive_TextChanged"
-                                             LostFocus="QuestionEditor_LostFocus"/>
-                                <TextBlock Text="زیرسؤال‌ها / اجزای سؤال (هر مورد در یک سطر)" FontWeight="SemiBold" Margin="0,6,0,1"/>
-                                <TextBox x:Name="QuestionPartsBox" AcceptsReturn="True" TextWrapping="Wrap" Height="78"
-                                         VerticalScrollBarVisibility="Auto" TextChanged="QuestionEditorLive_TextChanged" LostFocus="QuestionParts_LostFocus"/>
-                                <TextBlock Text="گزینه‌ها (هر گزینه در یک سطر)" FontWeight="SemiBold" Margin="0,2,0,1"/>
-                                <TextBox x:Name="QuestionOptionsBox" AcceptsReturn="True" TextWrapping="Wrap" Height="58"
-                                         VerticalScrollBarVisibility="Auto" TextChanged="QuestionEditorLive_TextChanged" LostFocus="QuestionOptions_LostFocus"/>
-                                <TextBlock Text="گزینه‌های تصویری (برای سؤال چهار تصویری یا ترکیبی)" FontWeight="SemiBold" Margin="0,8,0,3"/>
-                                <UniformGrid Columns="2" Margin="0,0,0,6">
-                                    <StackPanel Margin="3">
-                                        <Button Content="انتخاب تصویر گزینه الف" Tag="0" Click="ChooseImageOption_Click"/>
-                                        <Border BorderBrush="#DCE4EC" BorderThickness="1" Padding="3" Height="92">
-                                            <Image x:Name="ImageOptionPreview0" Stretch="Uniform"/>
-                                        </Border>
-                                        <Button Content="حذف تصویر الف" Tag="0" Click="ClearImageOption_Click" Padding="5,2"/>
-                                    </StackPanel>
-                                    <StackPanel Margin="3">
-                                        <Button Content="انتخاب تصویر گزینه ب" Tag="1" Click="ChooseImageOption_Click"/>
-                                        <Border BorderBrush="#DCE4EC" BorderThickness="1" Padding="3" Height="92">
-                                            <Image x:Name="ImageOptionPreview1" Stretch="Uniform"/>
-                                        </Border>
-                                        <Button Content="حذف تصویر ب" Tag="1" Click="ClearImageOption_Click" Padding="5,2"/>
-                                    </StackPanel>
-                                    <StackPanel Margin="3">
-                                        <Button Content="انتخاب تصویر گزینه ج" Tag="2" Click="ChooseImageOption_Click"/>
-                                        <Border BorderBrush="#DCE4EC" BorderThickness="1" Padding="3" Height="92">
-                                            <Image x:Name="ImageOptionPreview2" Stretch="Uniform"/>
-                                        </Border>
-                                        <Button Content="حذف تصویر ج" Tag="2" Click="ClearImageOption_Click" Padding="5,2"/>
-                                    </StackPanel>
-                                    <StackPanel Margin="3">
-                                        <Button Content="انتخاب تصویر گزینه د" Tag="3" Click="ChooseImageOption_Click"/>
-                                        <Border BorderBrush="#DCE4EC" BorderThickness="1" Padding="3" Height="92">
-                                            <Image x:Name="ImageOptionPreview3" Stretch="Uniform"/>
-                                        </Border>
-                                        <Button Content="حذف تصویر د" Tag="3" Click="ClearImageOption_Click" Padding="5,2"/>
-                                    </StackPanel>
-                                </UniformGrid>
-                                <TextBlock Text="پاسخ / کلید تصحیح این سؤال" FontWeight="SemiBold" Margin="0,2,0,1"/>
-                                <TextBox x:Name="AnswerTextBox" AcceptsReturn="True" TextWrapping="Wrap" Height="78"
-                                         VerticalScrollBarVisibility="Auto" TextChanged="QuestionEditorLive_TextChanged" LostFocus="AnswerTextBox_LostFocus"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="105"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="بارم سؤال" FontWeight="SemiBold"/>
-                                        <TextBox x:Name="QuestionMarksBox" Text="۱" TextChanged="QuestionEditorLive_TextChanged" LostFocus="QuestionMarksBox_LostFocus"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                                        <TextBlock Text="اندازه متن" FontWeight="SemiBold"/>
-                                        <ComboBox x:Name="QuestionFontSizeBox" IsEditable="True" Text="13" SelectionChanged="QuestionFontSize_Changed" LostFocus="QuestionFontSize_LostFocus">
-                                            <ComboBoxItem Content="11"/><ComboBoxItem Content="12"/><ComboBoxItem Content="13"/><ComboBoxItem Content="14"/><ComboBoxItem Content="16"/><ComboBoxItem Content="18"/>
-                                        </ComboBox>
-                                    </StackPanel>
-                                </Grid>
-                                <Button Content="ثبت تغییرات و به‌روزرسانی پیش‌نمایش" Click="ApplyQuestion_Click" Background="#0F4C81" Foreground="White" BorderBrush="#0F4C81" Margin="0,2,0,10"/>
-                                <TextBlock Text="عنوان بخش جاری" FontWeight="SemiBold"/>
-                                <TextBox x:Name="SectionTitleBox" Text="بخش اول" TextChanged="QuestionEditorLive_TextChanged" LostFocus="SectionTitleBox_LostFocus"/>
+                                <TextBlock Text="برای ویرایش، سؤال را از فهرست انتخاب کنید یا مستقیماً روی متن آن در برگه کلیک کنید."
+                                           TextWrapping="Wrap" Foreground="#64748B" FontSize="11" Margin="2,8,2,2"/>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
-
                     <TabItem Header="بانک سؤال">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="10" FlowDirection="RightToLeft">
@@ -365,10 +279,58 @@
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
-
-                    <TabItem Header="سربرگ">
+                    <TabItem Header="صفحه و فونت">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="10" FlowDirection="RightToLeft">
+                                <TextBlock Text="تنظیمات صفحه و قلم" FontSize="16" FontWeight="Bold" Margin="0,2,0,10"/>
+                                <TextBlock Text="فونت فارسی (از فونت‌های نصب‌شده ویندوز)"/>
+                                <ComboBox x:Name="FontFamilyBox" IsEditable="True" SelectionChanged="FontFamily_Changed"/>
+                                <TextBlock Text="اندازه فونت عمومی برگه"/>
+                                <ComboBox x:Name="BodyFontSizeBox" IsEditable="True" Text="12" SelectionChanged="BodyFontSize_Changed" LostFocus="BodyFontSize_LostFocus">
+                                    <ComboBoxItem Content="9"/><ComboBoxItem Content="10"/><ComboBoxItem Content="11"/><ComboBoxItem Content="12"/><ComboBoxItem Content="13"/><ComboBoxItem Content="14"/><ComboBoxItem Content="16"/>
+                                </ComboBox>
+                                <TextBlock Text="نمره کل آزمون"/>
+                                <TextBox x:Name="TotalMarksBox" Text="۲۰" LostFocus="TotalMarksBox_LostFocus"/>
+                                <TextBlock Text="حاشیه راست (میلی‌متر)"/>
+                                <TextBox x:Name="RightMarginBox" Text="۱۵" LostFocus="PageSetting_LostFocus"/>
+                                <TextBlock Text="حاشیه چپ (میلی‌متر)"/>
+                                <TextBox x:Name="LeftMarginBox" Text="۱۵" LostFocus="PageSetting_LostFocus"/>
+                                <TextBlock Text="حاشیه بالا (میلی‌متر)"/>
+                                <TextBox x:Name="TopMarginBox" Text="۸" LostFocus="PageSetting_LostFocus"/>
+                                <TextBlock Text="حاشیه پایین (میلی‌متر)"/>
+                                <TextBox x:Name="BottomMarginBox" Text="۸" LostFocus="PageSetting_LostFocus"/>
+                                <Button Content="اعمال تنظیمات صفحه" Click="ApplyPageSettings_Click" Background="#0F4C81" Foreground="White"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                </TabControl>
+            </Border>
+
+            <TabControl x:Name="WorkspaceTabs" Grid.Column="1" FlowDirection="RightToLeft"
+                        Background="Transparent" BorderThickness="0">
+                <TabItem Header="ویرایش روی برگه">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                  Background="#E9EEF4">
+                        <Border Width="900" MinHeight="1000" Margin="20" Padding="30"
+                                Background="White" BorderBrush="#CFD8E3" BorderThickness="1"
+                                HorizontalAlignment="Center">
+                            <StackPanel FlowDirection="RightToLeft">
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="آزمون‌ساز قائم" FontSize="21" FontWeight="Bold" Foreground="#17324D"/>
+                                        <TextBlock Text="برگه تعاملی آزمون — برای ویرایش، مستقیماً در متن هر سؤال کلیک کنید."
+                                                   FontSize="11" Foreground="#64748B" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="＋ سؤال" Click="AddQuestion_Click" Padding="12,6" Background="#EAF5F4"/>
+                                        <Button Content="＋ بخش" Click="AddSection_Click" Padding="12,6"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Expander Header="مشخصات سربرگ و اطلاعات آزمون" IsExpanded="False"
+                                          Margin="0,0,0,14" Background="#F8FAFC">
+                                    
                                 <TextBlock Text="مشخصات سربرگ سه‌ستونه" FontSize="16" FontWeight="Bold" Margin="0,2,0,10"/>
                                 <CheckBox x:Name="ShowBismillahCheck" Content="نمایش «بسمه تعالی»" Margin="0,0,0,9" Checked="LetterheadOption_Changed" Unchecked="LetterheadOption_Changed"/>
                                 <TextBlock Text="نام اداره کل (اختیاری)"/>
@@ -420,48 +382,72 @@
                                     <ComboBoxItem Content="راست‌چین" Tag="Right"/><ComboBoxItem Content="وسط‌چین" Tag="Center"/><ComboBoxItem Content="چپ‌چین" Tag="Left"/>
                                 </ComboBox>
                                 <Button Content="اعمال تنظیمات سربرگ" Click="ApplyLetterhead_Click" Background="#0F4C81" Foreground="White"/>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </TabItem>
+                            
+                                </Expander>
 
-                    <TabItem Header="صفحه و فونت">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel Margin="10" FlowDirection="RightToLeft">
-                                <TextBlock Text="تنظیمات صفحه و قلم" FontSize="16" FontWeight="Bold" Margin="0,2,0,10"/>
-                                <TextBlock Text="فونت فارسی (از فونت‌های نصب‌شده ویندوز)"/>
-                                <ComboBox x:Name="FontFamilyBox" IsEditable="True" SelectionChanged="FontFamily_Changed"/>
-                                <TextBlock Text="اندازه فونت عمومی برگه"/>
-                                <ComboBox x:Name="BodyFontSizeBox" IsEditable="True" Text="12" SelectionChanged="BodyFontSize_Changed" LostFocus="BodyFontSize_LostFocus">
-                                    <ComboBoxItem Content="9"/><ComboBoxItem Content="10"/><ComboBoxItem Content="11"/><ComboBoxItem Content="12"/><ComboBoxItem Content="13"/><ComboBoxItem Content="14"/><ComboBoxItem Content="16"/>
-                                </ComboBox>
-                                <TextBlock Text="نمره کل آزمون"/>
-                                <TextBox x:Name="TotalMarksBox" Text="۲۰" LostFocus="TotalMarksBox_LostFocus"/>
-                                <TextBlock Text="حاشیه راست (میلی‌متر)"/>
-                                <TextBox x:Name="RightMarginBox" Text="۱۵" LostFocus="PageSetting_LostFocus"/>
-                                <TextBlock Text="حاشیه چپ (میلی‌متر)"/>
-                                <TextBox x:Name="LeftMarginBox" Text="۱۵" LostFocus="PageSetting_LostFocus"/>
-                                <TextBlock Text="حاشیه بالا (میلی‌متر)"/>
-                                <TextBox x:Name="TopMarginBox" Text="۸" LostFocus="PageSetting_LostFocus"/>
-                                <TextBlock Text="حاشیه پایین (میلی‌متر)"/>
-                                <TextBox x:Name="BottomMarginBox" Text="۸" LostFocus="PageSetting_LostFocus"/>
-                                <Button Content="اعمال تنظیمات صفحه" Click="ApplyPageSettings_Click" Background="#0F4C81" Foreground="White"/>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </TabItem>
-                </TabControl>
-            </Border>
+                                <Border BorderBrush="#CBD5E1" BorderThickness="0,1,0,1" Padding="0,10" Margin="0,0,0,10">
+                                    <DockPanel LastChildFill="True">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="ابزار متن:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <Button Content="پررنگ" FontWeight="Bold" Click="Bold_Click" Padding="8,4"/>
+                                            <Button Content="مورب" FontStyle="Italic" Click="Italic_Click" Padding="8,4"/>
+                                            <Button Content="زیرخط" Click="Underline_Click" Padding="8,4"/>
+                                            <Button Content="درج تصویر" Click="InsertImage_Click" Padding="8,4"/>
+                                        </StackPanel>
+                                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="نوع سؤال" VerticalAlignment="Center" Margin="4,0"/>
+                                            <ComboBox x:Name="QuestionKindBox" Width="128" SelectedIndex="0" SelectionChanged="QuestionKind_Changed">
+                                                <ComboBoxItem Content="تشریحی" Tag="Essay"/>
+                                                <ComboBoxItem Content="پاسخ کوتاه" Tag="ShortAnswer"/>
+                                                <ComboBoxItem Content="چهارگزینه‌ای" Tag="MultipleChoice"/>
+                                                <ComboBoxItem Content="درست / نادرست" Tag="TrueFalse"/>
+                                                <ComboBoxItem Content="جای خالی" Tag="FillInTheBlank"/>
+                                                <ComboBoxItem Content="وصل‌کردنی" Tag="Matching"/>
+                                                <ComboBoxItem Content="چهار تصویری" Tag="FourImageChoice"/>
+                                                <ComboBoxItem Content="ترکیبی" Tag="Mixed"/>
+                                            </ComboBox>
+                                            <TextBlock Text="اندازه متن" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                                            <ComboBox x:Name="QuestionFontSizeBox" Width="72" IsEditable="True" Text="13"
+                                                      SelectionChanged="QuestionFontSize_Changed" LostFocus="QuestionFontSize_LostFocus">
+                                                <ComboBoxItem Content="11"/><ComboBoxItem Content="12"/><ComboBoxItem Content="13"/>
+                                                <ComboBoxItem Content="14"/><ComboBoxItem Content="16"/><ComboBoxItem Content="18"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
 
-            <!-- Paper preview -->
-            <Border Grid.Column="1" Background="#E9EEF4" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="10" Padding="12">
-                <DockPanel LastChildFill="True">
+                                <TextBlock Text="برگه سؤال‌ها" FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+                                <StackPanel x:Name="QuestionPaperHost" FlowDirection="RightToLeft"/>
+
+                                <StackPanel Visibility="Collapsed">
+                                    <RichTextBox x:Name="QuestionEditor" Height="1" FlowDirection="RightToLeft"
+                                                 TextChanged="QuestionEditorLive_TextChanged" LostFocus="QuestionEditor_LostFocus"/>
+                                    <TextBox x:Name="QuestionPartsBox" TextChanged="QuestionEditorLive_TextChanged"/>
+                                    <TextBox x:Name="QuestionOptionsBox" TextChanged="QuestionEditorLive_TextChanged"/>
+                                    <TextBox x:Name="AnswerTextBox" TextChanged="QuestionEditorLive_TextChanged"/>
+                                    <TextBox x:Name="QuestionMarksBox" Text="۱" TextChanged="QuestionEditorLive_TextChanged" LostFocus="QuestionMarksBox_LostFocus"/>
+                                    <TextBox x:Name="SectionTitleBox" Text="بخش اول" TextChanged="QuestionEditorLive_TextChanged" LostFocus="SectionTitleBox_LostFocus"/>
+                                    <CheckBox x:Name="ImageGrayscaleCheck" Content="تصویر سیاه‌وسفید درج شود"/>
+                                    <Image x:Name="ImageOptionPreview0"/><Image x:Name="ImageOptionPreview1"/>
+                                    <Image x:Name="ImageOptionPreview2"/><Image x:Name="ImageOptionPreview3"/>
+                                    <Button Content="اعمال تغییرات سؤال" Click="ApplyQuestion_Click"/>
+                                </StackPanel>
+
+                                <TextBlock Text="پیش‌نمایش به‌صورت خودکار به‌روز می‌شود. برای مشاهده صفحه‌بندی نهایی، زبانه «پیش‌نمایش چاپ» را انتخاب کنید."
+                                           FontSize="11" Foreground="#64748B" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="پیش‌نمایش چاپ">
+                    <Border Background="#E9EEF4" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="10" Padding="14">
+                        <DockPanel LastChildFill="True">
                     <Grid DockPanel.Dock="Top" Margin="4,0,4,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="پیش‌نمایش برگه A4" FontSize="17" FontWeight="Bold"/>
-                            <TextBlock Text="نمایش نزدیک به خروجی چاپ" FontSize="11" Foreground="{StaticResource MutedText}"/>
+                            <TextBlock Text="پیش‌نمایش چاپ" FontSize="17" FontWeight="Bold"/>
+                            <TextBlock Text="نمای نهایی صفحات، مطابق سند خروجی" FontSize="11" Foreground="{StaticResource MutedText}"/>
                         </StackPanel>
                         <TextBlock x:Name="PreviewModeText" Grid.Column="1" Text="برگه آزمون" VerticalAlignment="Center" Foreground="#0F4C81" FontWeight="Bold"/>
                     </Grid>
@@ -469,7 +455,9 @@
                         <FlowDocumentReader x:Name="PreviewReader" ViewingMode="Page" IsFindEnabled="False" FlowDirection="RightToLeft" MinWidth="0"/>
                     </Border>
                 </DockPanel>
-            </Border>
+                    </Border>
+                </TabItem>
+            </TabControl>
         </Grid>
 
         <!-- Footer actions and status -->
