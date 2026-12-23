@@ -869,6 +869,11 @@ public partial class MainWindow : Window
                     Margin = new Thickness(0, 10, 0, 6),
                     ToolTip = "عنوان بخش را مستقیماً روی برگه ویرایش کنید."
                 };
+                sectionTitle.GotFocus += (_, _) =>
+                {
+                    _selectedSection = section;
+                    _selectedQuestion = null;
+                };
                 sectionTitle.TextChanged += (_, _) =>
                 {
                     if (_buildingPaper || _loadingUi)
@@ -970,10 +975,12 @@ public partial class MainWindow : Window
                         Margin = new Thickness(2, 5, 2, 5),
                         ToolTip = "پاسخ یا راهنمای تصحیح این سؤال"
                     };
+                    answerEditor.GotFocus += (_, _) => SelectQuestionInPaper(question, editor);
                     answerEditor.TextChanged += (_, _) =>
                     {
                         if (_buildingPaper || _loadingUi)
                             return;
+                        SelectQuestionInPaper(question, editor);
                         GetOrCreateAnswerEntry(question).Answer = answerEditor.Text;
                         SchedulePreviewUpdate();
                     };
@@ -1071,10 +1078,12 @@ public partial class MainWindow : Window
                         BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
                         ToolTip = "بارم سؤال را همین‌جا تغییر دهید."
                     };
+                    marksEditor.GotFocus += (_, _) => SelectQuestionInPaper(question, editor);
                     marksEditor.TextChanged += (_, _) =>
                     {
                         if (_buildingPaper || _loadingUi)
                             return;
+                        SelectQuestionInPaper(question, editor);
                         if (PersianDigits.TryParseMark(marksEditor.Text, out var mark) && mark >= 0)
                         {
                             question.Marks = mark;
@@ -2696,37 +2705,37 @@ public partial class MainWindow : Window
     private void Bold_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
-        EditingCommands.ToggleBold.Execute(null, QuestionEditor);
+        EditingCommands.ToggleBold.Execute(null, ActiveQuestionEditor);
     }
 
     private void Italic_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
-        EditingCommands.ToggleItalic.Execute(null, QuestionEditor);
+        EditingCommands.ToggleItalic.Execute(null, ActiveQuestionEditor);
     }
 
     private void Underline_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
-        EditingCommands.ToggleUnderline.Execute(null, QuestionEditor);
+        EditingCommands.ToggleUnderline.Execute(null, ActiveQuestionEditor);
     }
 
     private void AlignRight_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
-        EditingCommands.AlignRight.Execute(null, QuestionEditor);
+        EditingCommands.AlignRight.Execute(null, ActiveQuestionEditor);
     }
 
     private void AlignCenter_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
-        EditingCommands.AlignCenter.Execute(null, QuestionEditor);
+        EditingCommands.AlignCenter.Execute(null, ActiveQuestionEditor);
     }
 
     private void AlignLeft_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
-        EditingCommands.AlignLeft.Execute(null, QuestionEditor);
+        EditingCommands.AlignLeft.Execute(null, ActiveQuestionEditor);
     }
 
     private void TableCellAlignment_Changed(object sender, SelectionChangedEventArgs e)
@@ -2845,11 +2854,11 @@ public partial class MainWindow : Window
         bool requiresSimpleGrid = false)
     {
         ActiveQuestionEditor.Focus();
-        if (!operation(QuestionEditor))
+        if (!operation(ActiveQuestionEditor))
         {
-            if (RichTextTableEditor.GetSelectedTable(QuestionEditor) is null)
+            if (RichTextTableEditor.GetSelectedTable(ActiveQuestionEditor) is null)
                 StatusText.Text = "برای تغییر ساختار، نشانگر را داخل یکی از سلول‌های جدول قرار دهید.";
-            else if (requiresSimpleGrid && !RichTextTableEditor.SupportsStructuralEditing(QuestionEditor))
+            else if (requiresSimpleGrid && !RichTextTableEditor.SupportsStructuralEditing(ActiveQuestionEditor))
                 StatusText.Text = "این جدول سلول ادغام‌شده یا ساختار نامنظم دارد؛ ابتدا سلول‌ها را تفکیک کنید.";
             else
                 StatusText.Text = "این عملیات برای سلول جاری امکان‌پذیر نیست؛ سلول مجاور یا وضعیت ادغام آن را بررسی کنید.";
@@ -2900,7 +2909,7 @@ public partial class MainWindow : Window
 
     private void ApplyImageOperation(Func<RichTextBox, bool> operation, string successMessage)
     {
-        if (!operation(QuestionEditor))
+        if (!operation(ActiveQuestionEditor))
         {
             StatusText.Text = "ابتدا تصویر موردنظر را در متن سؤال انتخاب کنید.";
             return;
