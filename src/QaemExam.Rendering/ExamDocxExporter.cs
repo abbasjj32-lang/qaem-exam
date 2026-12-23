@@ -140,35 +140,7 @@ public sealed class ExamDocxExporter
     {
         var table = CreateTable([3400, 3400, 3400]);
 
-        // Row 1: the Ministry crest alone, centered across the complete letterhead.
-        var logoRow = new W.TableRow();
-        var logoCell = new W.TableCell();
-        logoCell.Append(new W.TableCellProperties(
-            new W.TableCellWidth { Width = "10200", Type = W.TableWidthUnitValues.Dxa },
-            new W.GridSpan { Val = 3 },
-            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center }));
-        try
-        {
-            var bitmap = MinistryLogoImage.Get();
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            using var png = new MemoryStream();
-            encoder.Save(png);
-            png.Position = 0;
-
-            var imagePart = mainPart.AddImagePart(ImagePartType.Png);
-            imagePart.FeedData(png);
-            var relationshipId = mainPart.GetIdOfPart(imagePart);
-            logoCell.Append(CreatePictureParagraph(relationshipId, 48, 38, 1U, 0U));
-        }
-        catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException)
-        {
-            throw new InvalidOperationException("The Ministry crest could not be embedded in the Word document.", exception);
-        }
-        logoRow.Append(logoCell);
-        table.Append(logoRow);
-
-        // Row 2: all three information columns start beneath the logo row.
+        // All three columns share one row; the crest is embedded in the central school column.
         var detailsRow = new W.TableRow();
         var studentLines = new List<string>
         {
@@ -197,11 +169,31 @@ public sealed class ExamDocxExporter
         detailsRow.Append(studentCell);
 
         var ministryTextCell = new W.TableCell();
-        ministryTextCell.Append(new W.TableCellProperties(new W.TableCellWidth
+        ministryTextCell.Append(new W.TableCellProperties(
+            new W.TableCellWidth
+            {
+                Width = "3400",
+                Type = W.TableWidthUnitValues.Dxa
+            },
+            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center }));
+        try
         {
-            Width = "3400",
-            Type = W.TableWidthUnitValues.Dxa
-        }));
+            var bitmap = MinistryLogoImage.Get();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var png = new MemoryStream();
+            encoder.Save(png);
+            png.Position = 0;
+
+            var imagePart = mainPart.AddImagePart(ImagePartType.Png);
+            imagePart.FeedData(png);
+            var relationshipId = mainPart.GetIdOfPart(imagePart);
+            ministryTextCell.Append(CreatePictureParagraph(relationshipId, 32, 26, 1U, 0U));
+        }
+        catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException)
+        {
+            throw new InvalidOperationException("The Ministry crest could not be embedded in the Word document.", exception);
+        }
         if (exam.Letterhead.ShowBismillah)
             ministryTextCell.Append(CreateParagraph("بسمه تعالی", exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
         foreach (var line in new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName })
