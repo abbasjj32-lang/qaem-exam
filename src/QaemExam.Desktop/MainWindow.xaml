@@ -98,8 +98,6 @@
                     <Button Content="چاپ" Click="Print_Click"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="پیش‌نمایش برگه آزمون" Click="ShowExam_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
-                    <Button Content="پیش‌نمایش پاسخ‌نامه" Click="ShowAnswerKey_Click"/>
                     <CheckBox x:Name="IncludeAnswerKeyCheck" Content="افزودن پاسخ‌نامه به انتهای برگه" Margin="8,0" VerticalAlignment="Center" Checked="AnswerKeyPrintOption_Changed" Unchecked="AnswerKeyPrintOption_Changed"/>
                     <CheckBox x:Name="PrintDuplexCheck" Content="چاپ دورو" Margin="8,0" VerticalAlignment="Center"/>
                 </StackPanel>
@@ -453,12 +451,20 @@
                     <Border Background="#E9EEF4" BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="10" Padding="14">
                         <DockPanel LastChildFill="True">
                     <Grid DockPanel.Dock="Top" Margin="4,0,4,10">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="پیش‌نمایش چاپ" FontSize="17" FontWeight="Bold"/>
                             <TextBlock Text="نمای نهایی صفحات، مطابق سند خروجی" FontSize="11" Foreground="{StaticResource MutedText}"/>
                         </StackPanel>
-                        <TextBlock x:Name="PreviewModeText" Grid.Column="1" Text="برگه آزمون" VerticalAlignment="Center" Foreground="#0F4C81" FontWeight="Bold"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
+                            <Button Content="نمایش برگه آزمون" Click="ShowExam_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
+                            <Button Content="نمایش پاسخ‌نامه" Click="ShowAnswerKey_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="PreviewModeText" Grid.Column="2" Text="برگه آزمون" VerticalAlignment="Center" Foreground="#0F4C81" FontWeight="Bold"/>
                     </Grid>
                     <Border Background="#FFFFFF" BorderBrush="#D1DCE6" BorderThickness="1" Padding="8" HorizontalAlignment="Center" VerticalAlignment="Stretch">
                         <FlowDocumentReader x:Name="PreviewReader" ViewingMode="Page" IsFindEnabled="False" FlowDirection="RightToLeft" MinWidth="0"/>
