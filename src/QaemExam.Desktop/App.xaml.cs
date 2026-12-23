@@ -1,7 +1,6 @@
 using System.IO;
 using System.Globalization;
 using System.Threading;
-using System.Windows.Markup;
 using System.IO.Compression;
 using System.Text;
 using System.Windows;
@@ -26,12 +25,9 @@ public partial class App : System.Windows.Application
         CultureInfo.DefaultThreadCurrentUICulture = persianCulture;
         Thread.CurrentThread.CurrentCulture = persianCulture;
         Thread.CurrentThread.CurrentUICulture = persianCulture;
-        FrameworkElement.LanguageProperty.OverrideMetadata(
-            typeof(FrameworkElement),
-            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("fa-IR")));
-        FrameworkContentElement.LanguageProperty.OverrideMetadata(
-            typeof(FrameworkContentElement),
-            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("fa-IR")));
+        // Language and FlowDirection are applied by implicit WPF styles in App.xaml
+        // and by the document/editor builders. Avoid global dependency-property
+        // metadata overrides after WPF types may already have initialized.
 
         base.OnStartup(e);
 
