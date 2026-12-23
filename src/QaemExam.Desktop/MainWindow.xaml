@@ -71,7 +71,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Image Grid.Column="0" Width="48" Height="48" VerticalAlignment="Center" Stretch="Uniform" Source="/Assets/qaemexam.ico" ToolTip="نشان قائم"/>
+                <Image Grid.Column="0" Width="48" Height="48" VerticalAlignment="Center" Stretch="Uniform" Source="{StaticResource QaemSoftwareMark}" ToolTip="نشان قائم"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0">
                     <TextBlock Text="آزمون‌ساز قائم" Foreground="White" FontSize="23" FontWeight="Bold"/>
                     <TextBlock Text="قائم | طراحی و صفحه‌آرایی حرفه‌ای آزمون‌های آموزشی" Foreground="#D7E5F0" FontSize="11" Margin="0,2,0,0"/>
