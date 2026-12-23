@@ -20,15 +20,9 @@ public sealed class ExamDocumentBuilder
         ArgumentNullException.ThrowIfNull(exam);
         var document = CreateDocument(exam);
 
-        // The Ministry crest occupies its own centered top row. All three information
-        // columns begin together on the next row, below the crest.
+        // The crest is part of the central Ministry/school column, never a
+        // separate row or a stand-alone table cell.
         var letterhead = CreateTable([57, 66, 57]);
-        var logoRow = new TableRow();
-        var logoCell = CreateMinistryLogoCell();
-        logoCell.ColumnSpan = 3;
-        logoCell.Padding = new Thickness(4);
-        logoRow.Cells.Add(logoCell);
-        letterhead.RowGroups[0].Rows.Add(logoRow);
 
         var studentLines = new List<string>
         {
@@ -424,7 +418,7 @@ public sealed class ExamDocumentBuilder
             _ => TextAlignment.Right
         };
 
-    private static TableCell CreateMinistryLogoCell()
+    private static TableCell CreateMinistryTextCell(string text, bool showBismillah)
     {
         var cell = new TableCell
         {
@@ -439,26 +433,17 @@ public sealed class ExamDocumentBuilder
         var logo = new Image
         {
             Source = MinistryLogoImage.Get(),
-            Width = 48,
-            Height = 38,
+            Width = 32,
+            Height = 26,
             Stretch = Stretch.Uniform,
-            HorizontalAlignment = HorizontalAlignment.Center
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 2)
         };
-        cell.Blocks.Add(new BlockUIContainer(logo) { TextAlignment = TextAlignment.Center });
-        return cell;
-    }
-
-    private static TableCell CreateMinistryTextCell(string text, bool showBismillah)
-    {
-        var cell = new TableCell
+        cell.Blocks.Add(new BlockUIContainer(logo)
         {
-            FlowDirection = FlowDirection.RightToLeft,
-            BorderBrush = Border,
-            BorderThickness = new Thickness(0.6),
-            Padding = new Thickness(3),
-            Background = Brushes.White,
-            TextAlignment = TextAlignment.Center
-        };
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0)
+        });
 
         if (showBismillah)
         {
