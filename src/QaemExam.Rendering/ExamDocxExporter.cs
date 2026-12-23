@@ -81,12 +81,15 @@ public sealed class ExamDocxExporter
                         exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
                 }
 
-                foreach (var part in question.Parts)
-                    bodyCell.Append(CreateParagraph(part, exam.Page.PersianFontFamily,
-                        exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
-                if (question.Options.Count > 0)
-                    bodyCell.Append(CreateParagraph(string.Join("     ", question.Options), exam.Page.PersianFontFamily,
-                        exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
+                if (!question.RichContentIncludesStructuredContent)
+                {
+                    foreach (var part in question.Parts)
+                        bodyCell.Append(CreateParagraph(part, exam.Page.PersianFontFamily,
+                            exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
+                    if (question.Options.Count > 0)
+                        bodyCell.Append(CreateParagraph(string.Join("     ", question.Options), exam.Page.PersianFontFamily,
+                            exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
+                }
                 if (question.ImageOptions.Any(option => !string.IsNullOrWhiteSpace(option.ImageBase64)))
                     AddImageOptionGrid(bodyCell, mainPart, question.ImageOptions,
                         exam.Page.PersianFontFamily, exam.Page.QuestionFontSizePt);
