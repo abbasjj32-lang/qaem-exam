@@ -32,6 +32,14 @@ public partial class MainWindow : Window
     private QBankBank? _openedBank;
     private readonly DispatcherTimer _autosaveTimer = new();
     private readonly DispatcherTimer _previewTimer = new();
+    private readonly Dictionary<string, RichTextBox> _paperEditors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TextBox> _paperMarkEditors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TextBox> _paperAnswerEditors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Image[]> _paperImagePreviews = new(StringComparer.Ordinal);
+    private RichTextBox? _activePaperEditor;
+    private bool _buildingPaper;
+
+    private RichTextBox ActiveQuestionEditor => _activePaperEditor ?? QuestionEditor;
     private readonly IReadOnlyList<string> _installedFonts;
     private ExamDocument _exam;
     private QuestionItem? _selectedQuestion;
@@ -676,88 +684,494 @@ public partial class MainWindow : Window
             else if (items.Count > 0)
                 QuestionList.SelectedIndex = 0;
             else
+            {
                 _selectedQuestion = null;
+                _selectedSection = _exam.Sections.FirstOrDefault();
+            }
         }
         finally
         {
             _loadingUi = false;
         }
 
+        BuildQuestionPaper();
         LoadSelectedQuestion();
     }
 
     private void LoadSelectedQuestion()
     {
-        if (QuestionList.SelectedItem is not QuestionItem question)
-        {
-            _selectedQuestion = null;
-            _loadingUi = true;
-            QuestionEditor.Document = new FlowDocument(new Paragraph(new Run(string.Empty)))
-            {
-                FlowDirection = FlowDirection.RightToLeft,
-                Language = XmlLanguage.GetLanguage("fa-IR"),
-                FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
-                FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d
-            };
-            QuestionMarksBox.Text = string.Empty;
-            QuestionPartsBox.Text = string.Empty;
-            QuestionOptionsBox.Text = string.Empty;
-            AnswerTextBox.Text = string.Empty;
-            UpdateImageOptionPreviews();
-            _loadingUi = false;
-            return;
-        }
-
-        _selectedQuestion = question;
-        _selectedSection = _exam.Sections.FirstOrDefault(section => section.Questions.Contains(question));
         _loadingUi = true;
         try
         {
+            if (QuestionList.SelectedItem is not QuestionItem question)
+            {
+                _selectedQuestion = null;
+                _activePaperEditor = null;
+                _selectedSection = _selectedSection is not null && _exam.Sections.Contains(_selectedSection)
+                    ? _selectedSection
+                    : _exam.Sections.FirstOrDefault();
+                QuestionEditor.Document = CreateEmptyQuestionDocument();
+                QuestionMarksBox.Text = string.Empty;
+                QuestionPartsBox.Text = string.Empty;
+                QuestionOptionsBox.Text = string.Empty;
+                AnswerTextBox.Text = string.Empty;
+                SectionTitleBox.Text = _selectedSection?.Title ?? string.Empty;
+                UpdateImageOptionPreviews();
+                return;
+            }
+
+            _selectedQuestion = question;
+            _selectedSection = _exam.Sections.FirstOrDefault(section => section.Questions.Contains(question));
             if (!_installedFonts.Contains(_exam.Page.PersianFontFamily, StringComparer.CurrentCultureIgnoreCase))
                 _exam.Page.PersianFontFamily = FontCatalog.ChoosePersianDefault(_installedFonts);
 
             FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
-            var document = new FlowDocument(new Paragraph(new Run(question.Prompt ?? string.Empty))
-            {
-                TextAlignment = TextAlignment.Right,
-                FlowDirection = FlowDirection.RightToLeft
-            })
-            {
-                FlowDirection = FlowDirection.RightToLeft,
-                FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
-                FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d
-            };
-            QuestionEditor.Document = document;
-
-            if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
-            {
-                try
-                {
-                    var bytes = Convert.FromBase64String(question.RichContentPackageBase64);
-                    using var stream = new MemoryStream(bytes);
-                    var range = new TextRange(QuestionEditor.Document.ContentStart, QuestionEditor.Document.ContentEnd);
-                    range.Load(stream, DataFormats.XamlPackage);
-                    TableCellBorderMetadataStore.Apply(QuestionEditor.Document, question.RichContentTableMetadataJson);
-                }
-                catch (Exception ex) when (ex is FormatException or InvalidDataException or ArgumentException or XamlParseException)
-                {
-                    StatusText.Text = "قالب متن غنی این سؤال قابل بازیابی نبود؛ متن ساده بارگذاری شد.";
-                }
-            }
-
-            QuestionEditor.FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
+            _paperEditors.TryGetValue(question.Id, out _activePaperEditor);
             QuestionMarksBox.Text = PersianDigits.FormatMark(question.Marks);
             QuestionPartsBox.Text = string.Join(Environment.NewLine, question.Parts);
             QuestionOptionsBox.Text = string.Join(Environment.NewLine, question.Options);
             AnswerTextBox.Text = FindAnswerEntry(question)?.Answer ?? string.Empty;
             QuestionKindBox.SelectedIndex = FindQuestionKindIndex(question.Kind);
+            SectionTitleBox.Text = _selectedSection?.Title ?? string.Empty;
             EnsureImageOptionSlots(question);
             UpdateImageOptionPreviews(question);
-            SectionTitleBox.Text = GetCurrentSection().Title;
         }
         finally
         {
             _loadingUi = false;
+        }
+    }
+
+    private FlowDocument CreateEmptyQuestionDocument()
+    {
+        return new FlowDocument(new Paragraph(new Run(string.Empty))
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            TextAlignment = TextAlignment.Right
+        })
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            Language = XmlLanguage.GetLanguage("fa-IR"),
+            FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
+            FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d,
+            PagePadding = new Thickness(0)
+        };
+    }
+
+    private FlowDocument CreateQuestionEditorDocument(QuestionItem question)
+    {
+        var document = CreateEmptyQuestionDocument();
+        var loaded = false;
+        if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
+        {
+            try
+            {
+                var bytes = Convert.FromBase64String(question.RichContentPackageBase64);
+                using var stream = new MemoryStream(bytes);
+                new TextRange(document.ContentStart, document.ContentEnd).Load(stream, DataFormats.XamlPackage);
+                TableCellBorderMetadataStore.Apply(document, question.RichContentTableMetadataJson);
+                loaded = document.Blocks.Count > 0;
+            }
+            catch (Exception exception) when (exception is FormatException or InvalidDataException or ArgumentException or XamlParseException)
+            {
+                StatusText.Text = "قالب متن غنی این سؤال قابل بازیابی نبود؛ متن ساده بارگذاری شد.";
+            }
+        }
+
+        if (!loaded)
+        {
+            document.Blocks.Clear();
+            document.Blocks.Add(new Paragraph(new Run(question.Prompt ?? string.Empty))
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right,
+                Margin = new Thickness(1, 3, 1, 3)
+            });
+        }
+
+        // محتوای قدیمی شامل متن اصلی و فهرست‌های جداگانه زیرسؤال/گزینه است.
+        // در اولین ویرایش، همه این اجزا به یک سند غنی قابل ویرایش تبدیل می‌شوند.
+        if (!question.RichContentIncludesStructuredContent)
+        {
+            foreach (var part in question.Parts)
+                document.Blocks.Add(new Paragraph(new Run(part))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    Margin = new Thickness(1, 3, 1, 3)
+                });
+
+            if (question.Options.Count > 0)
+                document.Blocks.Add(new Paragraph(new Run(string.Join("     ", question.Options)))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    Margin = new Thickness(1, 3, 1, 3)
+                });
+        }
+
+        document.FlowDirection = FlowDirection.RightToLeft;
+        document.Language = XmlLanguage.GetLanguage("fa-IR");
+        document.FontFamily = new FontFamily(_exam.Page.PersianFontFamily);
+        return document;
+    }
+
+    private void BuildQuestionPaper()
+    {
+        if (QuestionPaperHost is null)
+            return;
+
+        _buildingPaper = true;
+        try
+        {
+            QuestionPaperHost.Children.Clear();
+            _paperEditors.Clear();
+            _paperMarkEditors.Clear();
+            _paperAnswerEditors.Clear();
+            _paperImagePreviews.Clear();
+
+            if (_exam.Sections.Count == 0 || !_exam.Sections.Any(section => section.Questions.Count > 0))
+            {
+                QuestionPaperHost.Children.Add(new Border
+                {
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                    BorderThickness = new Thickness(1),
+                    Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(24),
+                    Margin = new Thickness(0, 4, 0, 12),
+                    Child = new TextBlock
+                    {
+                        Text = "هنوز سؤالی به برگه اضافه نشده است. از دکمه «سؤال» برای شروع استفاده کنید.",
+                        FontSize = 14,
+                        Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                        TextAlignment = TextAlignment.Center,
+                        TextWrapping = TextWrapping.Wrap
+                    }
+                });
+                return;
+            }
+
+            foreach (var section in _exam.Sections)
+            {
+                var sectionTitle = new TextBox
+                {
+                    Text = section.Title,
+                    FontSize = 14,
+                    FontWeight = FontWeights.Bold,
+                    TextAlignment = TextAlignment.Center,
+                    FlowDirection = FlowDirection.RightToLeft,
+                    Background = new SolidColorBrush(Color.FromRgb(238, 242, 246)),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                    BorderThickness = new Thickness(0, 1, 0, 1),
+                    Padding = new Thickness(10, 7, 10, 7),
+                    Margin = new Thickness(0, 10, 0, 6),
+                    ToolTip = "عنوان بخش را مستقیماً روی برگه ویرایش کنید."
+                };
+                sectionTitle.TextChanged += (_, _) =>
+                {
+                    if (_buildingPaper || _loadingUi)
+                        return;
+                    section.Title = sectionTitle.Text;
+                    if (ReferenceEquals(section, _selectedSection))
+                        SectionTitleBox.Text = section.Title;
+                    SchedulePreviewUpdate();
+                };
+                QuestionPaperHost.Children.Add(sectionTitle);
+
+                foreach (var question in section.Questions)
+                {
+                    EnsureImageOptionSlots(question);
+                    var row = new Grid
+                    {
+                        FlowDirection = FlowDirection.RightToLeft,
+                        Margin = new Thickness(0, 0, 0, 6),
+                        Background = Brushes.White
+                    };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
+
+                    var numberCell = new Border
+                    {
+                        BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                        BorderThickness = new Thickness(0, 0, 0, 1),
+                        Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                        Padding = new Thickness(4),
+                        Child = new TextBlock
+                        {
+                            Text = PersianDigits.ToPersian(question.Number.ToString(CultureInfo.InvariantCulture)),
+                            FontSize = 13,
+                            FontWeight = FontWeights.SemiBold,
+                            TextAlignment = TextAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            HorizontalAlignment = HorizontalAlignment.Center
+                        }
+                    };
+                    Grid.SetColumn(numberCell, 0);
+                    row.Children.Add(numberCell);
+
+                    var contentStack = new StackPanel { FlowDirection = FlowDirection.RightToLeft };
+                    var editor = new RichTextBox
+                    {
+                        Document = CreateQuestionEditorDocument(question),
+                        FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
+                        FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d,
+                        FlowDirection = FlowDirection.RightToLeft,
+                        Language = XmlLanguage.GetLanguage("fa-IR"),
+                        Background = Brushes.White,
+                        BorderThickness = new Thickness(0),
+                        Padding = new Thickness(10, 8, 10, 8),
+                        MinHeight = 105,
+                        Height = 175,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                        AcceptsTab = true,
+                        Tag = question.Id,
+                        ToolTip = "متن سؤال را مانند نرم‌افزار Word همین‌جا ویرایش کنید."
+                    };
+                    editor.GotFocus += (_, _) => SelectQuestionInPaper(question, editor);
+                    editor.PreviewMouseDown += (_, _) => SelectQuestionInPaper(question, editor);
+                    editor.TextChanged += (_, _) =>
+                    {
+                        if (_buildingPaper || _loadingUi)
+                            return;
+                        SelectQuestionInPaper(question, editor);
+                        CommitQuestionContent(question, editor);
+                        SchedulePreviewUpdate();
+                    };
+                    editor.LostFocus += (_, _) => CommitQuestionContent(question, editor);
+                    _paperEditors[question.Id] = editor;
+
+                    var editorBorder = new Border
+                    {
+                        BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                        BorderThickness = new Thickness(0, 0, 0, 1),
+                        Child = editor
+                    };
+                    contentStack.Children.Add(editorBorder);
+
+                    var answerExpander = new Expander
+                    {
+                        Header = "کلید پاسخ / پاسخ تشریحی",
+                        IsExpanded = false,
+                        Margin = new Thickness(6, 4, 6, 6),
+                        FlowDirection = FlowDirection.RightToLeft
+                    };
+                    var answerEditor = new TextBox
+                    {
+                        Text = FindAnswerEntry(question)?.Answer ?? string.Empty,
+                        AcceptsReturn = true,
+                        TextWrapping = TextWrapping.Wrap,
+                        MinHeight = 46,
+                        MaxHeight = 150,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        Margin = new Thickness(2, 5, 2, 5),
+                        ToolTip = "پاسخ یا راهنمای تصحیح این سؤال"
+                    };
+                    answerEditor.TextChanged += (_, _) =>
+                    {
+                        if (_buildingPaper || _loadingUi)
+                            return;
+                        GetOrCreateAnswerEntry(question).Answer = answerEditor.Text;
+                        SchedulePreviewUpdate();
+                    };
+                    _paperAnswerEditors[question.Id] = answerEditor;
+                    answerExpander.Content = answerEditor;
+                    contentStack.Children.Add(answerExpander);
+
+                    var imageExpander = new Expander
+                    {
+                        Header = "گزینه‌های تصویری",
+                        IsExpanded = false,
+                        Margin = new Thickness(6, 0, 6, 8),
+                        FlowDirection = FlowDirection.RightToLeft
+                    };
+                    var imageGrid = new UniformGrid { Columns = 2, Margin = new Thickness(2) };
+                    var previewImages = new Image[4];
+                    for (var imageIndex = 0; imageIndex < 4; imageIndex++)
+                    {
+                        var capturedIndex = imageIndex;
+                        var optionPanel = new StackPanel { Margin = new Thickness(4), FlowDirection = FlowDirection.RightToLeft };
+                        optionPanel.Children.Add(new TextBlock
+                        {
+                            Text = "گزینه " + ImageOptionLabels[capturedIndex],
+                            FontWeight = FontWeights.SemiBold,
+                            TextAlignment = TextAlignment.Center,
+                            Margin = new Thickness(0, 2, 0, 3)
+                        });
+                        var imagePreview = new Image
+                        {
+                            Height = 86,
+                            Stretch = Stretch.Uniform,
+                            Margin = new Thickness(2),
+                            HorizontalAlignment = HorizontalAlignment.Center
+                        };
+                        previewImages[capturedIndex] = imagePreview;
+                        optionPanel.Children.Add(new Border
+                        {
+                            BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                            BorderThickness = new Thickness(1),
+                            Padding = new Thickness(3),
+                            Child = imagePreview
+                        });
+                        var chooseButton = new Button { Content = "انتخاب تصویر", Tag = capturedIndex, Padding = new Thickness(7, 4, 7, 4) };
+                        chooseButton.Click += (sender, args) =>
+                        {
+                            SelectQuestionInPaper(question, editor);
+                            ChooseImageOption_Click(sender, args);
+                        };
+                        optionPanel.Children.Add(chooseButton);
+                        var clearButton = new Button { Content = "حذف تصویر", Tag = capturedIndex, Padding = new Thickness(7, 3, 7, 3) };
+                        clearButton.Click += (sender, args) =>
+                        {
+                            SelectQuestionInPaper(question, editor);
+                            ClearImageOption_Click(sender, args);
+                        };
+                        optionPanel.Children.Add(clearButton);
+                        imageGrid.Children.Add(optionPanel);
+                    }
+                    _paperImagePreviews[question.Id] = previewImages;
+                    imageExpander.Content = imageGrid;
+                    contentStack.Children.Add(imageExpander);
+
+                    var contentCell = new Border
+                    {
+                        BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                        BorderThickness = new Thickness(0, 0, 0, 1),
+                        Child = contentStack
+                    };
+                    Grid.SetColumn(contentCell, 1);
+                    row.Children.Add(contentCell);
+
+                    var marksStack = new StackPanel
+                    {
+                        VerticalAlignment = VerticalAlignment.Stretch,
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        FlowDirection = FlowDirection.RightToLeft,
+                        Background = new SolidColorBrush(Color.FromRgb(248, 250, 252))
+                    };
+                    marksStack.Children.Add(new TextBlock
+                    {
+                        Text = "بارم",
+                        FontSize = 10,
+                        Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                        TextAlignment = TextAlignment.Center,
+                        Margin = new Thickness(2, 7, 2, 2)
+                    });
+                    var marksEditor = new TextBox
+                    {
+                        Text = PersianDigits.FormatMark(question.Marks),
+                        Width = 58,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        TextAlignment = TextAlignment.Center,
+                        Padding = new Thickness(2),
+                        Margin = new Thickness(2, 3, 2, 3),
+                        BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                        ToolTip = "بارم سؤال را همین‌جا تغییر دهید."
+                    };
+                    marksEditor.TextChanged += (_, _) =>
+                    {
+                        if (_buildingPaper || _loadingUi)
+                            return;
+                        if (PersianDigits.TryParseMark(marksEditor.Text, out var mark) && mark >= 0)
+                        {
+                            question.Marks = mark;
+                            var answer = FindAnswerEntry(question);
+                            if (answer is not null)
+                                answer.Marks = mark;
+                            SchedulePreviewUpdate();
+                        }
+                    };
+                    marksEditor.LostFocus += (_, _) =>
+                    {
+                        if (!PersianDigits.TryParseMark(marksEditor.Text, out var mark) || mark < 0)
+                        {
+                            StatusText.Text = "بارم این سؤال معتبر نیست؛ مقدار قبلی حفظ شد.";
+                            _loadingUi = true;
+                            marksEditor.Text = PersianDigits.FormatMark(question.Marks);
+                            _loadingUi = false;
+                        }
+                    };
+                    _paperMarkEditors[question.Id] = marksEditor;
+                    marksStack.Children.Add(marksEditor);
+                    var marksCell = new Border
+                    {
+                        BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                        BorderThickness = new Thickness(1, 0, 0, 1),
+                        Child = marksStack
+                    };
+                    Grid.SetColumn(marksCell, 2);
+                    row.Children.Add(marksCell);
+
+                    QuestionPaperHost.Children.Add(new Border
+                    {
+                        BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                        BorderThickness = new Thickness(1),
+                        Background = Brushes.White,
+                        Margin = new Thickness(0, 0, 0, 4),
+                        Child = row
+                    });
+                }
+            }
+
+            foreach (var question in AllQuestions)
+                UpdateImageOptionPreviews(question);
+        }
+        finally
+        {
+            _buildingPaper = false;
+        }
+
+        if (_selectedQuestion is not null && _paperEditors.TryGetValue(_selectedQuestion.Id, out var active))
+            _activePaperEditor = active;
+        else
+            _activePaperEditor = _paperEditors.Values.FirstOrDefault();
+    }
+
+    private void SelectQuestionInPaper(QuestionItem question, RichTextBox editor)
+    {
+        _activePaperEditor = editor;
+        _selectedQuestion = question;
+        _selectedSection = _exam.Sections.FirstOrDefault(section => section.Questions.Contains(question));
+        if (!ReferenceEquals(QuestionList.SelectedItem, question))
+        {
+            _loadingUi = true;
+            try
+            {
+                QuestionList.SelectedItem = question;
+                QuestionKindBox.SelectedIndex = FindQuestionKindIndex(question.Kind);
+                QuestionMarksBox.Text = PersianDigits.FormatMark(question.Marks);
+                SectionTitleBox.Text = _selectedSection?.Title ?? string.Empty;
+            }
+            finally
+            {
+                _loadingUi = false;
+            }
+        }
+    }
+
+    private void CommitQuestionContent(QuestionItem question, RichTextBox editor)
+    {
+        if (_loadingUi || _buildingPaper)
+            return;
+
+        var range = new TextRange(editor.Document.ContentStart, editor.Document.ContentEnd);
+        question.Prompt = range.Text.TrimEnd('\r', '\n', '\a').Trim();
+
+        try
+        {
+            using var stream = new MemoryStream();
+            range.Save(stream, DataFormats.XamlPackage);
+            question.RichContentPackageBase64 = Convert.ToBase64String(stream.ToArray());
+            question.RichContentTableMetadataJson = TableCellBorderMetadataStore.Capture(editor.Document);
+            question.RichContentIncludesStructuredContent = true;
+            question.Parts.Clear();
+            question.Options.Clear();
+        }
+        catch (InvalidOperationException)
+        {
+            StatusText.Text = "ذخیره محتوای غنی سؤال ناموفق بود؛ متن فعلی در ویرایشگر باقی مانده است.";
         }
     }
 
@@ -810,19 +1224,28 @@ public partial class MainWindow : Window
         {
             foreach (var preview in previews)
                 preview.Source = null;
+            foreach (var group in _paperImagePreviews.Values)
+                foreach (var preview in group)
+                    preview.Source = null;
             return;
         }
 
         EnsureImageOptionSlots(question);
+        _paperImagePreviews.TryGetValue(question.Id, out var paperPreviews);
         for (var index = 0; index < previews.Length; index++)
         {
             try
             {
-                previews[index].Source = DecodeImageOption(question.ImageOptions[index].ImageBase64);
+                var image = DecodeImageOption(question.ImageOptions[index].ImageBase64);
+                previews[index].Source = image;
+                if (paperPreviews is not null && index < paperPreviews.Length)
+                    paperPreviews[index].Source = image;
             }
-            catch (Exception exception) when (exception is FormatException or IOException or NotSupportedException)
+            catch (Exception exception) when (exception is FormatException or IOException or NotSupportedException or ArgumentException)
             {
                 previews[index].Source = null;
+                if (paperPreviews is not null && index < paperPreviews.Length)
+                    paperPreviews[index].Source = null;
                 StatusText.Text = $"تصویر گزینه {ImageOptionLabels[index]} قابل بازیابی نبود.";
             }
         }
@@ -904,39 +1327,28 @@ public partial class MainWindow : Window
 
     private void CommitQuestionEditor()
     {
-        if (_loadingUi || _selectedQuestion is null)
+        if (_loadingUi || _buildingPaper)
             return;
 
-        var range = new TextRange(QuestionEditor.Document.ContentStart, QuestionEditor.Document.ContentEnd);
-        var plainText = range.Text.TrimEnd('\r', '\n', '\a').Trim();
-        if (!string.IsNullOrWhiteSpace(plainText))
-            _selectedQuestion.Prompt = plainText;
-
-        _selectedQuestion.Parts = SplitEditorLines(QuestionPartsBox.Text);
-        _selectedQuestion.Options = SplitEditorLines(QuestionOptionsBox.Text);
-
-        var answerEntry = GetOrCreateAnswerEntry(_selectedQuestion);
-        answerEntry.Answer = AnswerTextBox.Text.Trim();
-
-        try
+        foreach (var section in _exam.Sections)
         {
-            using var stream = new MemoryStream();
-            range.Save(stream, DataFormats.XamlPackage);
-            _selectedQuestion.RichContentPackageBase64 = Convert.ToBase64String(stream.ToArray());
-            _selectedQuestion.RichContentTableMetadataJson = TableCellBorderMetadataStore.Capture(QuestionEditor.Document);
-        }
-        catch (InvalidOperationException)
-        {
-            _selectedQuestion.RichContentPackageBase64 = null;
-            _selectedQuestion.RichContentTableMetadataJson = null;
-        }
+            foreach (var question in section.Questions)
+            {
+                if (_paperEditors.TryGetValue(question.Id, out var editor))
+                    CommitQuestionContent(question, editor);
 
-        if (PersianDigits.TryParseMark(QuestionMarksBox.Text, out var marks))
-        {
-            _selectedQuestion.Marks = marks;
-            var answer = FindAnswerEntry(_selectedQuestion);
-            if (answer is not null)
-                answer.Marks = marks;
+                if (_paperMarkEditors.TryGetValue(question.Id, out var marksEditor) &&
+                    PersianDigits.TryParseMark(marksEditor.Text, out var marks) && marks >= 0)
+                {
+                    question.Marks = marks;
+                    var answer = FindAnswerEntry(question);
+                    if (answer is not null)
+                        answer.Marks = marks;
+                }
+
+                if (_paperAnswerEditors.TryGetValue(question.Id, out var answerEditor))
+                    GetOrCreateAnswerEntry(question).Answer = answerEditor.Text;
+            }
         }
     }
 
@@ -1535,10 +1947,11 @@ public partial class MainWindow : Window
             _loadingUi = false;
         }
 
+        BuildQuestionPaper();
         LoadSelectedQuestion();
         SectionTitleBox.Text = section.Title;
         UpdatePreview();
-        StatusText.Text = "بخش جدید اضافه شد؛ عنوان آن را می‌توانید تغییر دهید.";
+        StatusText.Text = "بخش جدید اضافه شد؛ عنوان آن را می‌توانید مستقیماً روی برگه تغییر دهید.";
     }
 
     private async void OpenQBank_Click(object sender, RoutedEventArgs e)
