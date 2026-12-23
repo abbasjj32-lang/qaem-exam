@@ -822,11 +822,11 @@ public partial class MainWindow : Window
         if (QuestionPaperHost is null)
             return;
 
+        CommitQuestionEditor();
         _buildingPaper = true;
         _activePaperEditor = null;
         try
         {
-            CommitQuestionEditor();
             QuestionPaperHost.Children.Clear();
             _paperEditors.Clear();
             _paperMarkEditors.Clear();
@@ -1162,6 +1162,14 @@ public partial class MainWindow : Window
                 _loadingUi = false;
             }
         }
+    }
+
+    private void MarkActiveQuestionDirty()
+    {
+        if (_selectedQuestion is null)
+            return;
+        _dirtyPaperQuestions.Add(_selectedQuestion.Id);
+        SchedulePreviewUpdate();
     }
 
     private void CommitQuestionContent(QuestionItem question, RichTextBox editor)
@@ -2692,43 +2700,49 @@ public partial class MainWindow : Window
         ActiveQuestionEditor.FontSize = size * 96d / 72d;
         if (!ActiveQuestionEditor.Selection.IsEmpty)
             ActiveQuestionEditor.Selection.ApplyPropertyValue(TextElement.FontSizeProperty, size * 96d / 72d);
-        UpdatePreview();
+        MarkActiveQuestionDirty();
     }
 
     private void Bold_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
         EditingCommands.ToggleBold.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
     }
 
     private void Italic_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
         EditingCommands.ToggleItalic.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
     }
 
     private void Underline_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
         EditingCommands.ToggleUnderline.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
     }
 
     private void AlignRight_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
         EditingCommands.AlignRight.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
     }
 
     private void AlignCenter_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
         EditingCommands.AlignCenter.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
     }
 
     private void AlignLeft_Click(object sender, RoutedEventArgs e)
     {
         ActiveQuestionEditor.Focus();
         EditingCommands.AlignLeft.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
     }
 
     private void TableCellAlignment_Changed(object sender, SelectionChangedEventArgs e)
@@ -2858,6 +2872,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        MarkActiveQuestionDirty();
+        MarkActiveQuestionDirty();
         CommitQuestionEditor();
         UpdatePreview();
         StatusText.Text = successMessage;
@@ -2969,6 +2985,8 @@ public partial class MainWindow : Window
             }
             _ = new InlineUIContainer(image, ActiveQuestionEditor.CaretPosition);
             ActiveQuestionEditor.Focus();
+            MarkActiveQuestionDirty();
+            CommitQuestionEditor();
             UpdatePreview();
             StatusText.Text = "تصویر به سؤال افزوده شد؛ اندازه آن در محدوده برگه تنظیم می‌شود.";
         }
