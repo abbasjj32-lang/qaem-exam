@@ -74,6 +74,9 @@ public sealed class QuestionItem
     public List<QuestionImageOption> ImageOptions { get; set; } = [];
     public string? RichContentPackageBase64 { get; set; }
     public string? RichContentTableMetadataJson { get; set; }
+    // True when the rich-text package contains the complete editable question body,
+    // including legacy parts/options. Older documents default to false.
+    public bool RichContentIncludesStructuredContent { get; set; }
     public string? SourceQBankId { get; set; }
     public string? SourceQBankQuestionId { get; set; }
     public string? SourceQBankQuestionJson { get; set; }
