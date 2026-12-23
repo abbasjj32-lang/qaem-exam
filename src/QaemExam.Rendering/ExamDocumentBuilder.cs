@@ -277,24 +277,30 @@ public sealed class ExamDocumentBuilder
             });
         }
 
-        foreach (var part in question.Parts)
+        // Legacy documents store parts/options outside the rich-text package.
+        // The in-page editor migrates a question to one complete rich package on
+        // its first edit; do not append those legacy fields a second time.
+        if (!question.RichContentIncludesStructuredContent)
         {
-            cell.Blocks.Add(new Paragraph(new Run(part))
+            foreach (var part in question.Parts)
             {
-                FlowDirection = FlowDirection.RightToLeft,
-                TextAlignment = TextAlignment.Right,
-                Margin = new Thickness(1, 2, 1, 2)
-            });
-        }
+                cell.Blocks.Add(new Paragraph(new Run(part))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    Margin = new Thickness(1, 2, 1, 2)
+                });
+            }
 
-        if (question.Options.Count > 0)
-        {
-            cell.Blocks.Add(new Paragraph(new Run(string.Join("     ", question.Options)))
+            if (question.Options.Count > 0)
             {
-                FlowDirection = FlowDirection.RightToLeft,
-                TextAlignment = TextAlignment.Right,
-                Margin = new Thickness(1, 2, 1, 2)
-            });
+                cell.Blocks.Add(new Paragraph(new Run(string.Join("     ", question.Options)))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    Margin = new Thickness(1, 2, 1, 2)
+                });
+            }
         }
 
         AddImageOptions(cell, question.ImageOptions);
