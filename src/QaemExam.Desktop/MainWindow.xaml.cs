@@ -174,6 +174,13 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("The unified rich-text package did not survive a serialization round trip.");
 
             var rendered = _builder.BuildExamDocument(_exam);
+            var letterhead = rendered.Blocks.OfType<Table>().FirstOrDefault()
+                ?? throw new InvalidOperationException("The letterhead table is missing from the preview document.");
+            var letterheadRows = letterhead.RowGroups.SelectMany(group => group.Rows).ToList();
+            if (letterheadRows.Count != 1 || letterheadRows[0].Cells.Count != 3 ||
+                !letterheadRows[0].Cells[1].Blocks.OfType<BlockUIContainer>()
+                    .Any(block => block.Child is Image))
+                throw new InvalidOperationException("The Ministry crest must appear once inside the central letterhead column, not in a separate row.");
             var renderedText = new TextRange(rendered.ContentStart, rendered.ContentEnd).Text;
             if (renderedText.Split("زیرسؤال آزمایشی", StringSplitOptions.None).Length - 1 != 1 ||
                 renderedText.Split("گزینه آزمایشی", StringSplitOptions.None).Length - 1 != 1)
@@ -939,6 +946,36 @@ public partial class MainWindow : Window
                 return;
             }
 
+            var paperHeader = new Grid
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                Background = new SolidColorBrush(Color.FromRgb(238, 242, 246)),
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+            paperHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
+            paperHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            paperHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
+            foreach (var column in new[] { "ردیف", "سؤالات", "بارم" })
+            {
+                var index = Array.IndexOf(new[] { "ردیف", "سؤالات", "بارم" }, column);
+                var cell = new Border
+                {
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(6),
+                    Child = new TextBlock
+                    {
+                        Text = column,
+                        FontWeight = FontWeights.Bold,
+                        TextAlignment = TextAlignment.Center,
+                        HorizontalAlignment = HorizontalAlignment.Stretch
+                    }
+                };
+                Grid.SetColumn(cell, index);
+                paperHeader.Children.Add(cell);
+            }
+            QuestionPaperHost.Children.Add(paperHeader);
+
             foreach (var section in _exam.Sections)
             {
                 var sectionTitle = new TextBox
@@ -1138,30 +1175,19 @@ public partial class MainWindow : Window
                     Grid.SetColumn(contentCell, 1);
                     row.Children.Add(contentCell);
 
-                    var marksStack = new StackPanel
-                    {
-                        VerticalAlignment = VerticalAlignment.Stretch,
-                        HorizontalAlignment = HorizontalAlignment.Stretch,
-                        FlowDirection = FlowDirection.RightToLeft,
-                        Background = new SolidColorBrush(Color.FromRgb(248, 250, 252))
-                    };
-                    marksStack.Children.Add(new TextBlock
-                    {
-                        Text = "بارم",
-                        FontSize = 10,
-                        Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
-                        TextAlignment = TextAlignment.Center,
-                        Margin = new Thickness(2, 7, 2, 2)
-                    });
                     var marksEditor = new TextBox
                     {
                         Text = PersianDigits.FormatMark(question.Marks),
                         Width = 58,
+                        Height = 34,
                         HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
                         TextAlignment = TextAlignment.Center,
+                        VerticalContentAlignment = VerticalAlignment.Center,
                         Padding = new Thickness(2),
-                        Margin = new Thickness(2, 3, 2, 3),
+                        Margin = new Thickness(2),
                         BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                        Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
                         ToolTip = "بارم سؤال را همین‌جا تغییر دهید."
                     };
                     marksEditor.GotFocus += (_, _) => SelectQuestionInPaper(question, editor);
@@ -1190,12 +1216,12 @@ public partial class MainWindow : Window
                         }
                     };
                     _paperMarkEditors[question.Id] = marksEditor;
-                    marksStack.Children.Add(marksEditor);
                     var marksCell = new Border
                     {
                         BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
                         BorderThickness = new Thickness(1, 0, 0, 1),
-                        Child = marksStack
+                        Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                        Child = marksEditor
                     };
                     Grid.SetColumn(marksCell, 2);
                     row.Children.Add(marksCell);
