@@ -432,7 +432,7 @@
                                     <TextBox x:Name="AnswerTextBox" TextChanged="QuestionEditorLive_TextChanged"/>
                                     <TextBox x:Name="QuestionMarksBox" Text="۱" TextChanged="QuestionEditorLive_TextChanged" LostFocus="QuestionMarksBox_LostFocus"/>
                                     <TextBox x:Name="SectionTitleBox" Text="بخش اول" TextChanged="QuestionEditorLive_TextChanged" LostFocus="SectionTitleBox_LostFocus"/>
-                                    <CheckBox x:Name="ImageGrayscaleCheck" Content="تصویر سیاه‌وسفید درج شود"/>
+                                    
                                     <Image x:Name="ImageOptionPreview0"/><Image x:Name="ImageOptionPreview1"/>
                                     <Image x:Name="ImageOptionPreview2"/><Image x:Name="ImageOptionPreview3"/>
                                     <Button Content="اعمال تغییرات سؤال" Click="ApplyQuestion_Click"/>
