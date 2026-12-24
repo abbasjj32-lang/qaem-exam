@@ -295,19 +295,75 @@ public partial class MainWindow : Window
             return;
 
         var appearance = _exam.Appearance;
+        var preset = (_exam.Letterhead.LayoutPreset ?? "Balanced").Trim();
         var border = CreateAppearanceBrush(appearance.TableBorderColor, Color.FromRgb(203, 213, 225));
         var fill = CreateAppearanceBrush(appearance.LetterheadFillColor, Colors.White);
-        var thickness = new Thickness(GetPaperBorderWidth());
+        var showFrame = !string.Equals(preset, "Minimal", StringComparison.OrdinalIgnoreCase);
+        var thickness = showFrame ? new Thickness(Math.Max(0.6, GetPaperBorderWidth() * 0.65)) : new Thickness(0);
         LetterheadBorder.BorderBrush = border;
-        LetterheadBorder.Background = fill;
+        LetterheadBorder.Background = string.Equals(preset, "Minimal", StringComparison.OrdinalIgnoreCase)
+            ? Brushes.Transparent
+            : fill;
         LetterheadBorder.BorderThickness = thickness;
-        foreach (var cell in new[] { StudentLetterheadCell, MinistryDetailsCell, ExamDetailsLetterheadCell, MinistryHeaderLogoCell })
+        LetterheadBorder.Padding = string.Equals(preset, "Compact", StringComparison.OrdinalIgnoreCase)
+            ? new Thickness(8)
+            : new Thickness(12);
+
+        foreach (var cell in new[] { StudentLetterheadCell, MinistryDetailsCell, ExamDetailsLetterheadCell })
         {
             if (cell is null) continue;
-            cell.BorderBrush = border;
-            cell.BorderThickness = thickness;
-            cell.Background = fill;
+            cell.BorderBrush = Brushes.Transparent;
+            cell.BorderThickness = new Thickness(0);
+            cell.Background = Brushes.Transparent;
         }
+
+        if (MinistryHeaderLogo is not null)
+        {
+            var scale = string.Equals(preset, "Compact", StringComparison.OrdinalIgnoreCase) ? 0.72
+                : string.Equals(preset, "Minimal", StringComparison.OrdinalIgnoreCase) ? 0.58 : 1.0;
+            MinistryHeaderLogo.Height = Math.Clamp(appearance.MinistryLogoHeight * scale, 36, 140);
+            MinistryHeaderLogo.MaxWidth = Math.Clamp(appearance.MinistryLogoWidth * scale, 44, 180);
+        }
+    }
+
+    private void RefreshLetterheadDisplay()
+    {
+        if (StudentSummaryText is null || ExamSummaryText is null || SchoolSummaryText is null)
+            return;
+
+        static string JoinNonEmpty(params string?[] values) =>
+            string.Join(Environment.NewLine, values.Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value!.Trim()));
+
+        var student = JoinNonEmpty(
+            StudentNameBox.Text,
+            ClassLabelBox.Text,
+            TeacherLabelBox.Text,
+            StudentClassNumberBox.Text,
+            StudentSeatNumberBox.Text,
+            StudentIdNumberBox.Text);
+        var school = JoinNonEmpty(
+            ShowBismillahCheck.IsChecked == true ? "بسمه تعالی" : null,
+            ProvinceOfficeBox.Text,
+            DistrictOfficeBox.Text,
+            SchoolNameBox.Text);
+        var exam = JoinNonEmpty(
+            ExamTitleBox.Text,
+            string.IsNullOrWhiteSpace(SubjectNameBox.Text) ? null : "درس: " + SubjectNameBox.Text,
+            GradeAndTermBox.Text,
+            string.IsNullOrWhiteSpace(DurationBox.Text) ? null : "مدت: " + DurationBox.Text,
+            string.IsNullOrWhiteSpace(ExamDateBox.Text) ? null : "تاریخ: " + ExamDateBox.Text);
+
+        StudentSummaryText.Text = string.IsNullOrWhiteSpace(student) ? "مشخصات دانش‌آموز" : student;
+        SchoolSummaryText.Text = string.IsNullOrWhiteSpace(school) ? "اداره و مدرسه" : school;
+        ExamSummaryText.Text = string.IsNullOrWhiteSpace(exam) ? "مشخصات آزمون" : exam;
+
+        if (Enum.TryParse<TextAlignment>(AlignmentTag(StudentColumnAlignmentBox, "Right"), out var studentAlignment))
+            StudentSummaryText.TextAlignment = studentAlignment;
+        if (Enum.TryParse<TextAlignment>(AlignmentTag(ExamColumnAlignmentBox, "Right"), out var examAlignment))
+            ExamSummaryText.TextAlignment = examAlignment;
+
+        ApplyLetterheadAppearance();
     }
 
     private void ExamTheme_Changed(object sender, SelectionChangedEventArgs e)
@@ -1481,6 +1537,7 @@ public partial class MainWindow : Window
         _loadingUi = true;
         try
         {
+            SelectComboTag(LetterheadLayoutPresetBox, _exam.Letterhead.LayoutPreset);
             ShowBismillahCheck.IsChecked = _exam.Letterhead.ShowBismillah;
             ProvinceOfficeBox.Text = _exam.Letterhead.ProvinceOffice;
             DistrictOfficeBox.Text = _exam.Letterhead.DistrictOffice;
@@ -1524,7 +1581,9 @@ public partial class MainWindow : Window
             _loadingUi = false;
         }
 
+        RefreshLetterheadDisplay();
         LoadAppearanceControls();
+        RefreshLetterheadDisplay();
     }
 
     private void RefreshQuestionList(QuestionItem? select = null)
@@ -1770,11 +1829,10 @@ public partial class MainWindow : Window
         var themeBorder = CreateAppearanceBrush(appearance.TableBorderColor, Color.FromRgb(203, 213, 225));
         var themeHeader = CreateAppearanceBrush(appearance.HeaderFillColor, Color.FromRgb(238, 242, 246));
         var themeSection = CreateAppearanceBrush(appearance.SectionFillColor, Color.FromRgb(248, 250, 252));
-        var themeAccent = CreateAppearanceBrush(appearance.AccentColor, Color.FromRgb(15, 76, 129));
         var themeHeaderText = CreateAppearanceBrush(appearance.HeaderTextColor, Color.FromRgb(38, 59, 80));
         var themeSectionText = CreateAppearanceBrush(appearance.SectionTextColor, Color.FromRgb(15, 76, 129));
         var themeBorderWidth = GetPaperBorderWidth();
-        ApplyLetterheadAppearance();
+        RefreshLetterheadDisplay();
         try
         {
             QuestionPaperHost.Children.Clear();
@@ -1930,8 +1988,8 @@ public partial class MainWindow : Window
                         Background = questionFill,
                         BorderThickness = new Thickness(0),
                         Padding = new Thickness(10, 8, 10, 8),
-                        MinHeight = appearance.CompactQuestionRows ? 72 : 105,
-                        MaxHeight = 1200,
+                        MinHeight = appearance.CompactQuestionRows ? 150 : 180,
+                        MaxHeight = 1600,
                         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                         AcceptsTab = true,
@@ -1959,11 +2017,6 @@ public partial class MainWindow : Window
                         Child = editor
                     };
                     contentStack.Children.Add(editorBorder);
-
-                    var structuredPreview = BuildStructuredQuestionPreview(
-                        question, themeAccent, themeHeaderText, themeBorder, questionFill, themeBorderWidth);
-                    if (structuredPreview is not null)
-                        contentStack.Children.Add(structuredPreview);
 
                     var answerExpander = new Expander
                     {
@@ -1997,61 +2050,6 @@ public partial class MainWindow : Window
                     _paperAnswerEditors[question.Id] = answerEditor;
                     answerExpander.Content = answerEditor;
                     contentStack.Children.Add(answerExpander);
-
-                    var imageExpander = new Expander
-                    {
-                        Header = "گزینه‌های تصویری",
-                        IsExpanded = false,
-                        Margin = new Thickness(6, 0, 6, 8),
-                        FlowDirection = FlowDirection.RightToLeft
-                    };
-                    var imageGrid = new UniformGrid { Columns = 2, Margin = new Thickness(2) };
-                    var previewImages = new Image[4];
-                    for (var imageIndex = 0; imageIndex < 4; imageIndex++)
-                    {
-                        var capturedIndex = imageIndex;
-                        var optionPanel = new StackPanel { Margin = new Thickness(4), FlowDirection = FlowDirection.RightToLeft };
-                        optionPanel.Children.Add(new TextBlock
-                        {
-                            Text = "گزینه " + ImageOptionLabels[capturedIndex],
-                            FontWeight = FontWeights.SemiBold,
-                            TextAlignment = TextAlignment.Center,
-                            Margin = new Thickness(0, 2, 0, 3)
-                        });
-                        var imagePreview = new Image
-                        {
-                            Height = 86,
-                            Stretch = Stretch.Uniform,
-                            Margin = new Thickness(2),
-                            HorizontalAlignment = HorizontalAlignment.Center
-                        };
-                        previewImages[capturedIndex] = imagePreview;
-                        optionPanel.Children.Add(new Border
-                        {
-                            BorderBrush = themeBorder,
-                            BorderThickness = new Thickness(1),
-                            Padding = new Thickness(3),
-                            Child = imagePreview
-                        });
-                        var chooseButton = new Button { Content = "انتخاب تصویر", Tag = capturedIndex, Padding = new Thickness(7, 4, 7, 4) };
-                        chooseButton.Click += (sender, args) =>
-                        {
-                            SelectQuestionInPaper(question, editor);
-                            ChooseImageOption_Click(sender, args);
-                        };
-                        optionPanel.Children.Add(chooseButton);
-                        var clearButton = new Button { Content = "حذف تصویر", Tag = capturedIndex, Padding = new Thickness(7, 3, 7, 3) };
-                        clearButton.Click += (sender, args) =>
-                        {
-                            SelectQuestionInPaper(question, editor);
-                            ClearImageOption_Click(sender, args);
-                        };
-                        optionPanel.Children.Add(clearButton);
-                        imageGrid.Children.Add(optionPanel);
-                    }
-                    _paperImagePreviews[question.Id] = previewImages;
-                    imageExpander.Content = imageGrid;
-                    contentStack.Children.Add(imageExpander);
 
                     var contentCell = new Border
                     {
@@ -2454,6 +2452,7 @@ public partial class MainWindow : Window
         _exam.Letterhead.ExamHour = SelectedNumber(ExamHourBox);
         _exam.Letterhead.ExamMinute = SelectedNumber(ExamMinuteBox);
         _exam.Letterhead.ShowWeekday = ShowWeekdayCheck.IsChecked == true;
+        _exam.Letterhead.LayoutPreset = SelectedComboTag(LetterheadLayoutPresetBox) ?? "Balanced";
         _exam.Letterhead.StudentColumnAlignment = AlignmentTag(StudentColumnAlignmentBox, "Right");
         _exam.Letterhead.ExamColumnAlignment = AlignmentTag(ExamColumnAlignmentBox, "Right");
         _exam.Letterhead.ExamDate = PersianExamDate.Format(_exam.Letterhead);
@@ -3452,11 +3451,14 @@ public partial class MainWindow : Window
 
     private void LetterheadTextChanged(object sender, TextChangedEventArgs e)
     {
+        RefreshLetterheadDisplay();
         SchedulePreviewUpdate();
     }
 
     private void LetterheadCombo_Changed(object sender, SelectionChangedEventArgs e)
     {
+        if (!_loadingUi)
+            RefreshLetterheadDisplay();
         SchedulePreviewUpdate();
     }
 
@@ -3486,6 +3488,7 @@ public partial class MainWindow : Window
             return;
         if (ReferenceEquals(sender, ExamYearBox) || ReferenceEquals(sender, ExamMonthBox))
             UpdateDayItems();
+        RefreshLetterheadDisplay();
         UpdatePreview();
     }
 
@@ -3882,6 +3885,7 @@ public partial class MainWindow : Window
         if (_loadingUi)
             return;
         ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         UpdatePreview();
     }
 
@@ -3890,12 +3894,14 @@ public partial class MainWindow : Window
         if (_loadingUi)
             return;
         ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         UpdatePreview();
     }
 
     private void ApplyLetterhead_Click(object sender, RoutedEventArgs e)
     {
         ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         UpdatePreview();
         StatusText.Text = "تنظیمات سربرگ اعمال شد.";
     }
