@@ -166,3 +166,35 @@
 6. فعال‌سازی واقعی CI پس از تنظیم Secret خصوصی؛ skip موفقیت آزمون نیست.
 
 از حذف قابلیت‌های فعلی یا ادغام مستقیم این شاخه در `main` خودداری کن. تغییرات بعدی را با تست و PR قابل بازبینی ادامه بده.
+
+
+## تحویل بازطراحی حرفه‌ای — ۲۴ دسامبر ۲۰۲۶
+
+Repository: `abbasjj32-lang/qaem-exam`  
+Branch: `feature/professional-exam-authoring-suite`  
+Base branch: `feature/activation-license-and-bottom-editor-dock`  
+Candidate version: `0.3.0-beta.1`
+
+### معماری/ظاهر
+- لوگوی ریشه `logo.png` برای نرم‌افزار و ICO یکپارچه Windows/Setup/Uninstaller استفاده می‌شود؛ نشان وزارت فقط برای سربرگ سند است.
+- سربرگ در WPF/PDF و Word دارای ردیف بالایی مستقل برای نشان مرکزی و ردیف پایینی برای مشخصات طرفین و مدرسه است.
+- Appearance در مدل ExamDocument ذخیره می‌شود و palette، border color/style/width، Ministry logo size، hidden columns و compact question rows را در بر می‌گیرد.
+- ویرایشگر پایین دارای شش گروه است؛ منوها، میانبرها و کتابخانه سؤال مستقل نیز اضافه شده‌اند.
+- سؤال‌های چندگزینه‌ای امکان چند پاسخ، انتخاب کلید صحیح، تعداد گزینه ۲ تا ۸ و خروجی علامت‌زدنی دارند. درست/نادرست پاسخ ساختاریافته دارد؛ وصل‌کردنی، جای خالی و پاسخ کوتاه/تشریحی دستیار خودشان را دارند.
+- کتابخانه محلی JSON و بسته قابل انتقال `.qslibrary` دارد. ورودی portable ناشناس به XAML/WPF package خام اعتماد نمی‌شود؛ محتوای ساختاریافته QBank با Renderer محدودشده بازسازی می‌شود، و در غیر این صورت rich package حذف و prompt/parts/options حفظ می‌شود.
+
+### CI و خروجی
+- Last green CI قبل از تست‌های افزوده: https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51478221264
+- آن اجرا: ۳۲ تست واحد، WPF build/publish/startup، RTL، DOCX، PDF، Inno Setup و Artifact upload موفق.
+- آزمون activation واقعی به‌دلیل نبود Secret خصوصی `QAEM_TEST_SERIAL` اجرا نشده است؛ موفقیت compile/CI به‌معنای آزمون نصب، machine binding، copied-path rejection یا uninstall واقعی نیست.
+- Artifact در Actions موقتی است و امضای دیجیتال ندارد؛ برای release تجاری باید با گواهی Authenticode امضا و نصب/حذف روی Windows واقعی بررسی شود.
+
+### موارد باقی‌مانده
+1. Equation editor ساختاریافته با OMML native و قابل ویرایش.
+2. canvas چندصفحه‌ای واحد، موقعیت‌دهی آزاد عناصر با snap/grid/align guides.
+3. Vector editor برای شکل‌ها/نمودارها.
+4. PDF متن‌محور و searchable با کنترل همسانی صفحه‌بندی.
+5. فعال‌سازی واقعی CI با Secret تست و آزمون دستی روی سیستم Windows و چاپگر واقعی.
+6. Authenticode signing و بازبینی تعارض/به‌روزرسانی با نسخه‌های قدیمی پیش از توزیع تجاری.
+
+تغییرات در PR Draft باقی می‌ماند. نسخه‌های قدیمی Releases از طریق ابزار متصل این مرحله حذف نشده‌اند؛ از ساخت نسخه جدید نمی‌توان نتیجه گرفت assetهای قدیمی پاک شده‌اند.
