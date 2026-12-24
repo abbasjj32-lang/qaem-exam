@@ -39,6 +39,8 @@ public sealed class LetterheadSettings
     public string StudentColumnAlignment { get; set; } = "Right";
     public string ExamColumnAlignment { get; set; } = "Right";
     public string LogoAsset { get; set; } = "ministry-crest.png";
+    // Balanced, Compact or Minimal. Controls the unified, border-light exam letterhead layout.
+    public string LayoutPreset { get; set; } = "Balanced";
 }
 
 public sealed class PageSettings
