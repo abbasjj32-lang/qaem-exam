@@ -469,21 +469,6 @@ public partial class MainWindow : Window
                 case nameof(ExamAlternateQuestionFillColorBox):
                     _exam.Appearance.AlternateQuestionFillColor = value;
                     break;
-                case nameof(ExamHeaderTextColorBox):
-                    _exam.Appearance.HeaderTextColor = value;
-                    break;
-                case nameof(ExamSectionTextColorBox):
-                    _exam.Appearance.SectionTextColor = value;
-                    break;
-                case nameof(ExamLetterheadFillColorBox):
-                    _exam.Appearance.LetterheadFillColor = value;
-                    break;
-                case nameof(ExamQuestionFillColorBox):
-                    _exam.Appearance.QuestionFillColor = value;
-                    break;
-                case nameof(ExamAlternateQuestionFillColorBox):
-                    _exam.Appearance.AlternateQuestionFillColor = value;
-                    break;
             }
 
             _exam.Appearance.ThemeId = "custom";
