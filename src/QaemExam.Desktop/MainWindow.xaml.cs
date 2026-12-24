@@ -180,6 +180,23 @@ public partial class MainWindow : Window
                 button.Foreground = new SolidColorBrush(textColor);
                 button.BorderBrush = new SolidColorBrush(borderColor);
                 break;
+            case Menu menu:
+                menu.Background = new SolidColorBrush(panelColor);
+                menu.Foreground = new SolidColorBrush(textColor);
+                break;
+            case MenuItem menuItem:
+                menuItem.Background = new SolidColorBrush(panelColor);
+                menuItem.Foreground = new SolidColorBrush(textColor);
+                break;
+            case ListBox listBox:
+                listBox.Background = new SolidColorBrush(controlColor);
+                listBox.Foreground = new SolidColorBrush(textColor);
+                listBox.BorderBrush = new SolidColorBrush(borderColor);
+                break;
+            case TreeView treeView:
+                treeView.Background = new SolidColorBrush(controlColor);
+                treeView.Foreground = new SolidColorBrush(textColor);
+                break;
             case CheckBox checkBox:
                 checkBox.Foreground = new SolidColorBrush(textColor);
                 break;
@@ -293,6 +310,21 @@ public partial class MainWindow : Window
         if (QuestionList.FlowDirection != FlowDirection.RightToLeft ||
             WorkspaceTabs.FlowDirection != FlowDirection.RightToLeft)
             throw new InvalidOperationException("The navigation and workspace tabs are not right-to-left.");
+
+        if (Grid.GetRow(EditorToolsBorder) != 4 ||
+            Grid.GetRow(PaperSurface) < 0 ||
+            EditorToolsTabs.Items.Count < 4)
+            throw new InvalidOperationException("The bottom editing dock or the live paper workspace is missing.");
+
+        var initialPaperBrush = PaperSurface.Background as SolidColorBrush;
+        if (initialPaperBrush?.Color != Colors.White)
+            throw new InvalidOperationException("The paper surface must remain white in the default theme.");
+
+        ApplyTheme(dark: true);
+        var darkModePaperBrush = PaperSurface.Background as SolidColorBrush;
+        if (darkModePaperBrush?.Color != Colors.White)
+            throw new InvalidOperationException("Dark mode must not tint the white paper surface.");
+        ApplyTheme(dark: false);
 
         if (!_installedFonts.Contains(_exam.Page.PersianFontFamily, StringComparer.CurrentCultureIgnoreCase))
             throw new InvalidOperationException("The selected Persian font is not installed.");
