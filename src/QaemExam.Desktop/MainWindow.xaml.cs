@@ -360,7 +360,7 @@ public partial class MainWindow : Window
 
     private void MinistryLogoSize_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_loadingUi || _exam is null || MinistryHeaderLogo is null)
+        if (_loadingUi || _exam is null || MinistryHeaderLogo is null || MinistryLogoSizeText is null)
             return;
 
         var size = Math.Clamp(e.NewValue, 64, 160);
@@ -3801,7 +3801,7 @@ public partial class MainWindow : Window
                 break;
             case QuestionKind.Essay:
                 AddTool("درج فضای پاسخ تشریحی", () => InsertAnswerLines(5), true);
-                AddTool("درج کادر پاسخ", InsertAnswerSpace_Click);
+                AddTool("درج کادر پاسخ", InsertAnswerSpace);
                 AddTool("درج زیرسؤال", () => InsertTextAtCaret(Environment.NewLine + "الف) "));
                 break;
             case QuestionKind.FourImageChoice:
