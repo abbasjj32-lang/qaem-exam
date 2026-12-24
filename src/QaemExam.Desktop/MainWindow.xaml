@@ -553,6 +553,10 @@
                                 <Border BorderBrush="#CBD5E1" BorderThickness="1" Background="#F8FAFC"
                                         CornerRadius="8" Padding="9" Margin="0,0,0,14">
                                     <Grid FlowDirection="RightToLeft">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="*"/>
@@ -589,7 +593,7 @@
                                         </Border>
 
                                         <!-- نشان آموزش‌وپرورش در ردیف بالای میانی؛ اطلاعات طرفین از ردیف بعد آغاز می‌شوند. -->
-                                        <Grid Grid.Column="1" FlowDirection="RightToLeft">
+                                        <Grid Grid.Row="0" Grid.Column="1" FlowDirection="RightToLeft">
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
