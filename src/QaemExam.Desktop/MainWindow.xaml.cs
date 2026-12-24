@@ -3451,14 +3451,19 @@ public partial class MainWindow : Window
 
     private void LetterheadTextChanged(object sender, TextChangedEventArgs e)
     {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        ApplyLetterheadFields();
         RefreshLetterheadDisplay();
         SchedulePreviewUpdate();
     }
 
     private void LetterheadCombo_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (!_loadingUi)
-            RefreshLetterheadDisplay();
+        if (_loadingUi || !_readyForEdits)
+            return;
+        ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         SchedulePreviewUpdate();
     }
 
@@ -3488,6 +3493,7 @@ public partial class MainWindow : Window
             return;
         if (ReferenceEquals(sender, ExamYearBox) || ReferenceEquals(sender, ExamMonthBox))
             UpdateDayItems();
+        ApplyLetterheadFields();
         RefreshLetterheadDisplay();
         UpdatePreview();
     }
@@ -4341,8 +4347,7 @@ public partial class MainWindow : Window
                 break;
             case QuestionKind.FourImageChoice:
                 AddTool("درج چهار گزینه تصویری", InsertImageChoiceLayout, true);
-                AddTool("مدیریت تصاویر گزینه‌ها", () =>
-                    StatusText.Text = "در کارت سؤال، بخش «گزینه‌های تصویری» را باز کنید و برای هر گزینه تصویر جداگانه انتخاب کنید.");
+                AddTool("درج تصویر در محل نشانگر", InsertImage_Click);
                 break;
             case QuestionKind.Mixed:
                 AddTool("گزینه‌های چندانتخابی", () => InsertChoiceOptions(question, question.OptionCount), true);
@@ -4429,6 +4434,7 @@ public partial class MainWindow : Window
             {
                 if (countBox.SelectedItem is ComboBoxItem item && item.Tag is int value)
                     question.OptionCount = value;
+                MarkActiveQuestionDirty();
             };
             controls.Children.Add(countBox);
 
@@ -4440,8 +4446,16 @@ public partial class MainWindow : Window
                 Margin = new Thickness(8, 3, 8, 3),
                 ToolTip = "برای الگوی گزینه‌های قابل انتخاب از مربع به‌جای دایره استفاده می‌شود."
             };
-            multiSelect.Checked += (_, _) => question.AllowMultipleAnswers = true;
-            multiSelect.Unchecked += (_, _) => question.AllowMultipleAnswers = false;
+            multiSelect.Checked += (_, _) =>
+            {
+                question.AllowMultipleAnswers = true;
+                MarkActiveQuestionDirty();
+            };
+            multiSelect.Unchecked += (_, _) =>
+            {
+                question.AllowMultipleAnswers = false;
+                MarkActiveQuestionDirty();
+            };
             controls.Children.Add(multiSelect);
 
             AddTool("درج گزینه‌ها در متن", () => InsertChoiceOptions(question, question.OptionCount), true);
