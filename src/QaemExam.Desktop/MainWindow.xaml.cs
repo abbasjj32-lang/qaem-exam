@@ -1333,6 +1333,7 @@ public partial class MainWindow : Window
                 var sectionTitle = new TextBox
                 {
                     ContextMenu = CreatePersianEditingContextMenu(),
+                    AllowDrop = true,
                     Text = section.Title,
                     FontSize = 14,
                     FontWeight = FontWeights.Bold,
@@ -1402,6 +1403,7 @@ public partial class MainWindow : Window
                     var editor = new RichTextBox
                     {
                         ContextMenu = CreatePersianEditingContextMenu(),
+                        AllowDrop = true,
                         Document = CreateQuestionEditorDocument(question),
                         FontFamily = new FontFamily(_exam.Page.PersianFontFamily),
                         FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d,
@@ -1449,6 +1451,7 @@ public partial class MainWindow : Window
                     var answerEditor = new TextBox
                     {
                         ContextMenu = CreatePersianEditingContextMenu(),
+                        AllowDrop = true,
                         Text = FindAnswerEntry(question)?.Answer ?? string.Empty,
                         AcceptsReturn = true,
                         TextWrapping = TextWrapping.Wrap,
