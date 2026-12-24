@@ -88,15 +88,20 @@
                     <Button Content="آزمون جدید" Click="New_Click"/>
                     <Button Content="باز کردن" Click="Open_Click"/>
                     <Button Content="ذخیره" Click="Save_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
-                    <Button Content="تاریخچه نسخه‌ها" Click="History_Click" ToolTip="مشاهده و بازیابی نسخه‌های قبلی"/>
-                    <Button Content="جست‌وجو/جایگزینی" Click="FindReplace_Click" ToolTip="جست‌وجو و جایگزینی متن در تمام آزمون"/>
-                    <Button Content="بررسی نهایی" Click="FinalCheck_Click" ToolTip="بررسی خطاهای محتوا، بارم و آمادگی چاپ"/>
-                    <Button Content="بازگشت" Click="Undo_Click" ToolTip="Ctrl+Z"/>
-                    <Button Content="تکرار" Click="Redo_Click" ToolTip="Ctrl+Y"/>
-                    <Separator Width="1" Margin="8,10" Background="#DCE4EC"/>
-                    <Button Content="خروجی Word" Click="ExportDocx_Click" Background="#EAF5F4" BorderBrush="#B9DEDB"/>
-                    <Button Content="خروجی PDF" Click="ExportPdf_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
-                    <Button Content="چاپ" Click="Print_Click"/>
+                    <Menu VerticalAlignment="Center" FlowDirection="RightToLeft">
+                        <MenuItem Header="امکانات">
+                            <MenuItem Header="تاریخچه نسخه‌ها" Click="History_Click"/>
+                            <MenuItem Header="جست‌وجو و جایگزینی" Click="FindReplace_Click"/>
+                            <MenuItem Header="بررسی نهایی آزمون" Click="FinalCheck_Click"/>
+                            <Separator/>
+                            <MenuItem Header="بازگشت" InputGestureText="Ctrl+Z" Click="Undo_Click"/>
+                            <MenuItem Header="تکرار" InputGestureText="Ctrl+Y" Click="Redo_Click"/>
+                            <Separator/>
+                            <MenuItem Header="خروجی Word" Click="ExportDocx_Click"/>
+                            <MenuItem Header="خروجی PDF" Click="ExportPdf_Click"/>
+                            <MenuItem Header="چاپ" Click="Print_Click"/>
+                        </MenuItem>
+                    </Menu>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <CheckBox x:Name="IncludeAnswerKeyCheck" Content="افزودن پاسخ‌نامه به انتهای برگه" Margin="8,0" VerticalAlignment="Center" Checked="AnswerKeyPrintOption_Changed" Unchecked="AnswerKeyPrintOption_Changed"/>
