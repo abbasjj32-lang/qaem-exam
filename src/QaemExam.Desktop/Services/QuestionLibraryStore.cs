@@ -145,6 +145,26 @@ public sealed class QuestionLibraryStore
                 ? KindLabel(entry.Question.Kind)
                 : entry.Title.Trim()[..Math.Min(entry.Title.Trim().Length, 180)];
             entry.KindLabel = KindLabel(entry.Question.Kind);
+            // Portable files are untrusted input. Never pass an arbitrary serialized
+            // WPF XamlPackage from an imported library into TextRange.Load.
+            // Rebuild rich content only from the safe structured QBank JSON model;
+            // otherwise retain the readable prompt/parts/options and drop the package.
+            if (!string.IsNullOrWhiteSpace(entry.Question.SourceQBankQuestionJson))
+            {
+                entry.Question.RichContentPackageBase64 = QBankRichContentRenderer.CreatePackage(
+                    entry.Question.SourceQBankQuestionJson,
+                    entry.Question.SourceQBankAssetsBase64 ?? [],
+                    "Tahoma",
+                    13);
+                entry.Question.RichContentIncludesStructuredContent = true;
+            }
+            else
+            {
+                entry.Question.RichContentPackageBase64 = null;
+                entry.Question.RichContentTableMetadataJson = null;
+                entry.Question.RichContentIncludesStructuredContent = false;
+            }
+
             entry.Question = CloneQuestion(entry.Question);
             entry.SavedAtUtc = DateTime.UtcNow;
         }
