@@ -37,9 +37,9 @@ QaemExam یک نرم‌افزار دسکتاپ بومی بر پایهٔ C#، .NE
 
 آخرین نصب‌کنندهٔ نسخهٔ 1.0.0 از Artifact اجرای CI در دسترس است:
 
-[دریافت QaemExam-Setup](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51641318902/artifacts/17790552416)
+[دریافت QaemExam-Setup](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51642058826/artifacts/17789903830)
 
-[گزارش CI نسخهٔ ویرایشگر یکپارچه](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51641318902)
+[گزارش CI نسخهٔ ویرایشگر یکپارچه](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51642058826)
 
 Artifactهای GitHub Actions موقت‌اند و لینک آن‌ها تاریخ انقضا دارد. این بستهٔ ساخته‌شده، امضای Authenticode ندارد.
 
