@@ -134,15 +134,14 @@ public partial class MainWindow : Window
         Background = new SolidColorBrush(windowColor);
         PaperWorkspaceScroll.Background = new SolidColorBrush(workspaceColor);
 
-        ApplyThemeToChrome(CommandBarBorder, dark, panelColor, controlColor, borderColor, textColor, inputTextColor);
-        ApplyThemeToChrome(SidebarBorder, dark, panelColor, controlColor, borderColor, textColor, inputTextColor);
-        ApplyThemeToChrome(EditorToolsBorder, dark, panelColor, controlColor, borderColor, textColor, inputTextColor);
-        ApplyThemeToChrome(StatusBarBorder, dark, panelColor, controlColor, borderColor, textColor, inputTextColor);
+        ApplyThemeToChrome(CommandBarBorder, panelColor, controlColor, borderColor, textColor, inputTextColor);
+        ApplyThemeToChrome(SidebarBorder, panelColor, controlColor, borderColor, textColor, inputTextColor);
+        ApplyThemeToChrome(EditorToolsBorder, panelColor, controlColor, borderColor, textColor, inputTextColor);
+        ApplyThemeToChrome(StatusBarBorder, panelColor, controlColor, borderColor, textColor, inputTextColor);
     }
 
     private static void ApplyThemeToChrome(
         DependencyObject root,
-        bool dark,
         Color panelColor,
         Color controlColor,
         Color borderColor,
@@ -200,7 +199,6 @@ public partial class MainWindow : Window
         for (var index = 0; index < count; index++)
             ApplyThemeToChrome(
                 VisualTreeHelper.GetChild(root, index),
-                dark,
                 panelColor,
                 controlColor,
                 borderColor,
@@ -310,6 +308,47 @@ public partial class MainWindow : Window
         VerifyRichTextImageEditorOperations();
         VerifyExamTextSearchOperations();
         VerifyExamPreflightOperations();
+        VerifyQuestionDragReordering();
+    }
+
+    private void VerifyQuestionDragReordering()
+    {
+        var section = _exam.Sections.FirstOrDefault()
+            ?? throw new InvalidOperationException("The blank exam has no section for the drag-order test.");
+        var first = new QuestionItem
+        {
+            Id = "drag-order-first",
+            Number = 1,
+            Prompt = "سؤال اول",
+            Marks = 2m,
+            RichContentPackageBase64 = "preserved-rich-content"
+        };
+        var second = new QuestionItem
+        {
+            Id = "drag-order-second",
+            Number = 2,
+            Prompt = "سؤال دوم",
+            Marks = 3m
+        };
+
+        section.Questions.Add(first);
+        section.Questions.Add(second);
+        try
+        {
+            if (!MoveQuestionBefore(second, first) ||
+                !ReferenceEquals(section.Questions[0], second) ||
+                !ReferenceEquals(section.Questions[1], first) ||
+                first.Marks != 2m ||
+                first.RichContentPackageBase64 != "preserved-rich-content")
+                throw new InvalidOperationException(
+                    "Dragging a question must reorder it without changing its marks or rich content.");
+        }
+        finally
+        {
+            section.Questions.Remove(first);
+            section.Questions.Remove(second);
+            ExamNumbering.Renumber(_exam);
+        }
     }
 
     private void VerifyInPaperEditingOperations()
