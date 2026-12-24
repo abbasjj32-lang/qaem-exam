@@ -3716,7 +3716,7 @@ public partial class MainWindow : Window
         };
 
         if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed or
-            QuestionKind.FillInTheBlank or QuestionKind.Matching or QuestionKind.FourImageChoice)
+            QuestionKind.FillInTheBlank or QuestionKind.Matching)
         {
             var countLabel = new TextBlock
             {
@@ -4090,7 +4090,8 @@ public partial class MainWindow : Window
     {
         var editor = ActiveQuestionEditor;
         editor.Focus();
-        if (!RichTextTableEditor.InsertTable(editor, 4, 2))
+        var pairCount = Math.Clamp(_selectedQuestion?.OptionCount ?? 3, 2, 8);
+        if (!RichTextTableEditor.InsertTable(editor, pairCount + 1, 2))
         {
             StatusText.Text = "درج جدول وصل‌کردنی در محل فعلی ممکن نشد.";
             return;
@@ -4100,14 +4101,15 @@ public partial class MainWindow : Window
         if (table is not null)
         {
             var rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
-            var labels = new[] { ("ستون الف", "ستون ب"), ("۱) ..........", "الف) .........."),
-                ("۲) ..........", "ب) .........."), ("۳) ..........", "ج) ..........") };
-            for (var rowIndex = 0; rowIndex < Math.Min(rows.Count, labels.Length); rowIndex++)
+            var labels = new[] { "الف", "ب", "ج", "د", "هـ", "و", "ز", "ح" };
+            for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
             {
+                var left = rowIndex == 0 ? "ستون الف" : $"{PersianDigits.ToPersian(rowIndex.ToString())}) ..........";
+                var right = rowIndex == 0 ? "ستون ب" : $"{labels[rowIndex - 1]}) ..........";
                 rows[rowIndex].Cells[0].Blocks.Clear();
-                rows[rowIndex].Cells[0].Blocks.Add(new Paragraph(new Run(labels[rowIndex].Item1)));
+                rows[rowIndex].Cells[0].Blocks.Add(new Paragraph(new Run(left)));
                 rows[rowIndex].Cells[1].Blocks.Clear();
-                rows[rowIndex].Cells[1].Blocks.Add(new Paragraph(new Run(labels[rowIndex].Item2)));
+                rows[rowIndex].Cells[1].Blocks.Add(new Paragraph(new Run(right)));
             }
         }
 
