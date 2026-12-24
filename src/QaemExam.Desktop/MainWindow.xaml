@@ -122,55 +122,53 @@
                     <Button Content="＋ آزمون جدید" Click="New_Click" ToolTip="ساخت یک آزمون تازه با سربرگ و تنظیمات جدید"/>
                     <Button Content="↥ باز کردن" Click="Open_Click" ToolTip="باز کردن فایل آزمون موجود"/>
                     <Button Content="💾 ذخیره" Click="Save_Click" ToolTip="ذخیره تغییرهای آزمون فعلی" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
-                    <Menu VerticalAlignment="Center" FlowDirection="RightToLeft">
-                        <MenuItem Header="امکانات">
-                            <MenuItem Header="تاریخچه نسخه‌ها" Click="History_Click"/>
-                            <MenuItem Header="جست‌وجو و جایگزینی" Click="FindReplace_Click"/>
-                            <MenuItem Header="بررسی نهایی آزمون" Click="FinalCheck_Click"/>
-                            <Separator/>
-                            <MenuItem Header="بازگشت" InputGestureText="Ctrl+Z" Click="Undo_Click"/>
-                            <MenuItem Header="تکرار" InputGestureText="Ctrl+Y" Click="Redo_Click"/>
-                            <Separator/>
-                            <MenuItem Header="خروجی Word" Click="ExportDocx_Click"/>
-                            <MenuItem Header="خروجی PDF" Click="ExportPdf_Click"/>
-                            <MenuItem Header="چاپ" Click="Print_Click"/>
-                        </MenuItem>
-                    </Menu>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Menu VerticalAlignment="Center" FlowDirection="RightToLeft">
-                        <MenuItem Header="▣ فایل">
-                            <MenuItem Header="آزمون جدید" Click="New_Click"/>
-                            <MenuItem Header="باز کردن آزمون" Click="Open_Click"/>
-                            <MenuItem Header="ذخیره" Click="Save_Click"/>
+                        <MenuItem Header="▣ فایل" ToolTip="ساخت، بازکردن، ذخیره و خروجی گرفتن از آزمون">
+                            <MenuItem Header="＋ آزمون جدید" Click="New_Click" ToolTip="شروع یک آزمون تازه با سربرگ مستقل"/>
+                            <MenuItem Header="↥ باز کردن آزمون" Click="Open_Click" ToolTip="باز کردن فایل آزمون موجود"/>
+                            <MenuItem Header="💾 ذخیره" Click="Save_Click" ToolTip="ذخیره همه تغییرهای آزمون"/>
+                            <MenuItem Header="▤ تاریخچه نسخه‌ها" Click="History_Click" ToolTip="مشاهده نسخه‌های ذخیره‌شده و بازگردانی نسخه"/>
                             <Separator/>
-                            <MenuItem Header="خروجی Word" Click="ExportDocx_Click"/>
-                            <MenuItem Header="خروجی PDF" Click="ExportPdf_Click"/>
-                            <MenuItem Header="چاپ" Click="Print_Click"/>
+                            <MenuItem Header="▣ خروجی Word" Click="ExportDocx_Click" ToolTip="ساخت فایل Word قابل ویرایش"/>
+                            <MenuItem Header="▧ خروجی PDF" Click="ExportPdf_Click" ToolTip="ساخت فایل PDF برای چاپ و توزیع"/>
+                            <MenuItem Header="▤ چاپ" Click="Print_Click" ToolTip="ارسال برگه آزمون به چاپگر"/>
                         </MenuItem>
-                        <MenuItem Header="✎ ویرایش">
-                            <MenuItem Header="بازگشت" InputGestureText="Ctrl+Z" Click="Undo_Click"/>
-                            <MenuItem Header="تکرار" InputGestureText="Ctrl+Y" Click="Redo_Click"/>
-                            <MenuItem Header="جست‌وجو و جایگزینی" Click="FindReplace_Click"/>
+                        <MenuItem Header="✎ ویرایش" ToolTip="ویرایش متن، بازگشت و یافتن محتوا">
+                            <MenuItem Header="↶ بازگشت" InputGestureText="Ctrl+Z" Click="Undo_Click" ToolTip="لغو آخرین تغییر"/>
+                            <MenuItem Header="↷ تکرار" InputGestureText="Ctrl+Y" Click="Redo_Click" ToolTip="اجرای دوباره تغییر لغوشده"/>
+                            <MenuItem Header="⌕ جست‌وجو و جایگزینی" Click="FindReplace_Click" ToolTip="یافتن واژه و جایگزینی در آزمون"/>
                         </MenuItem>
-                        <MenuItem Header="✚ سؤال">
-                            <MenuItem Header="سؤال جدید" Click="AddQuestion_Click"/>
-                            <MenuItem Header="بخش جدید" Click="AddSection_Click"/>
-                            <MenuItem Header="حذف سؤال جاری" Click="DeleteQuestion_Click"/>
-                            <MenuItem Header="بررسی نهایی آزمون" Click="FinalCheck_Click"/>
+                        <MenuItem Header="✚ سؤال" ToolTip="افزودن و مدیریت سؤال‌ها و بخش‌های آزمون">
+                            <MenuItem Header="＋ سؤال جدید" Click="AddQuestion_Click" ToolTip="انتخاب نوع سؤال و ساخت زیرسؤال‌های مناسب"/>
+                            <MenuItem Header="▦ بخش جدید" Click="AddSection_Click" ToolTip="ساخت بخش تازه برای دسته‌بندی سؤال‌ها"/>
+                            <MenuItem Header="↻ تغییر نوع سؤال" Click="ChangeSelectedQuestionKind_Click" ToolTip="تبدیل سؤال جاری به نوع دیگری"/>
+                            <MenuItem Header="× حذف سؤال جاری" Click="DeleteQuestion_Click" ToolTip="حذف سؤال انتخاب‌شده"/>
+                            <MenuItem Header="✓ بررسی نهایی آزمون" Click="FinalCheck_Click" ToolTip="بررسی بارم، پاسخ‌ها و خطاهای احتمالی قبل از چاپ"/>
                         </MenuItem>
-                        <MenuItem Header="◫ نمایش">
-                            <MenuItem Header="حالت تاریک / روشن" Click="ToggleTheme_Click"/>
-                            <MenuItem Header="برگه آزمون" Click="ShowExam_Click"/>
-                            <MenuItem Header="پاسخ‌نامه" Click="ShowAnswerKey_Click"/>
+                        <MenuItem Header="▧ درج" ToolTip="افزودن محتوا به متن سؤال">
+                            <MenuItem Header="▧ تصویر" Click="InsertImage_Click" ToolTip="درج تصویر در محل مکان‌نما"/>
+                            <MenuItem Header="▤ کادر پاسخ" Click="InsertAnswerSpace_Click" ToolTip="افزودن فضای خالی برای پاسخ دانش‌آموز"/>
+                            <MenuItem Header="― خط جداکننده" Click="InsertHorizontalRule_Click" ToolTip="درج خط جداکننده"/>
+                            <MenuItem Header="↵ شکست صفحه" Click="InsertPageBreak_Click" ToolTip="شروع محتوای بعدی از صفحه تازه"/>
+                            <MenuItem Header="✎ متن آماده" Click="InsertPromptBlock_Click" ToolTip="درج متن راهنما یا دستور آزمون"/>
                         </MenuItem>
-                        <MenuItem Header="ⓘ راهنما">
-                            <MenuItem Header="درباره آزمون‌ساز قائم" Click="About_Click"/>
-                            <MenuItem Header="میانبرهای صفحه‌کلید" Click="KeyboardHelp_Click"/>
+                        <MenuItem Header="◈ صفحه‌آرایی" ToolTip="تنظیم ظاهر کلی برگه و سربرگ">
+                            <MenuItem Header="◈ قالب و ظاهر برگه" Click="ShowAppearanceTools_Click" ToolTip="انتخاب قالب رنگ، خطوط جدول و اندازه نشان"/>
+                        </MenuItem>
+                        <MenuItem Header="◫ نمایش" ToolTip="تغییر حالت نمایش برگه">
+                            <MenuItem Header="◐ حالت تاریک / روشن" Click="ToggleTheme_Click" ToolTip="تغییر ظاهر محیط ویرایش"/>
+                            <MenuItem Header="▤ برگه آزمون" Click="ShowExam_Click" ToolTip="نمایش برگه اصلی آزمون"/>
+                            <MenuItem Header="☷ پاسخ‌نامه" Click="ShowAnswerKey_Click" ToolTip="نمایش کلید و پاسخ‌ها"/>
+                        </MenuItem>
+                        <MenuItem Header="ⓘ راهنما" ToolTip="راهنما و اطلاعات نرم‌افزار">
+                            <MenuItem Header="ⓘ درباره آزمون‌ساز قائم" Click="About_Click" ToolTip="اطلاعات نسخه و نرم‌افزار"/>
+                            <MenuItem Header="⌨ میانبرهای صفحه‌کلید" Click="KeyboardHelp_Click" ToolTip="نمایش کلیدهای میانبر پرکاربرد"/>
                         </MenuItem>
                     </Menu>
-                    <CheckBox x:Name="IncludeAnswerKeyCheck" Content="افزودن پاسخ‌نامه به انتهای برگه" Margin="8,0" VerticalAlignment="Center" Checked="AnswerKeyPrintOption_Changed" Unchecked="AnswerKeyPrintOption_Changed"/>
-                    <CheckBox x:Name="PrintDuplexCheck" Content="چاپ دورو" Margin="8,0" VerticalAlignment="Center"/>
+                    <CheckBox x:Name="IncludeAnswerKeyCheck" Content="☷ پیوست پاسخ‌نامه" ToolTip="در صورت فعال‌بودن، پاسخ‌نامه پس از برگه آزمون چاپ یا صادر می‌شود." Margin="8,0" VerticalAlignment="Center" Checked="AnswerKeyPrintOption_Changed" Unchecked="AnswerKeyPrintOption_Changed"/>
+                    <CheckBox x:Name="PrintDuplexCheck" Content="▤ چاپ دورو" ToolTip="برای چاپگرهای دارای پشتیبانی چاپ دوطرفه." Margin="8,0" VerticalAlignment="Center"/>
                     <Button x:Name="ThemeToggleButton" Content="حالت تیره" Click="ToggleTheme_Click" Padding="8,4"/>
                 </StackPanel>
             </DockPanel>
@@ -194,18 +192,18 @@
                 </DockPanel>
 
                 <TabControl Grid.Row="1" x:Name="EditorToolsTabs" FlowDirection="RightToLeft">
-                    <TabItem Header="A متن و قالب">
+                    <TabItem Header="A متن و قالب" ToolTip="قلم، رنگ، چینش و قالب‌بندی متن سؤال">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <WrapPanel Margin="6" VerticalAlignment="Center">
-                                <Button Content="پررنگ" FontWeight="Bold" Click="Bold_Click" ToolTip="درشت‌کردن متن"/>
-                                <Button Content="مورب" FontStyle="Italic" Click="Italic_Click" ToolTip="مورب‌کردن متن"/>
-                                <Button Content="زیرخط" Click="Underline_Click" ToolTip="زیرخط‌دار کردن متن"/>
+                                <Button Content="پررنگ" ToolTip="درشت‌کردن متن انتخاب‌شده" FontWeight="Bold" Click="Bold_Click" ToolTip="درشت‌کردن متن"/>
+                                <Button Content="مورب" ToolTip="مورب‌کردن متن انتخاب‌شده" FontStyle="Italic" Click="Italic_Click" ToolTip="مورب‌کردن متن"/>
+                                <Button Content="زیرخط" ToolTip="کشیدن زیرخط زیر متن" Click="Underline_Click" ToolTip="زیرخط‌دار کردن متن"/>
                                 <Button Content="نقطه‌ای" Click="ToggleBullets_Click" ToolTip="فهرست نشانه‌دار"/>
                                 <Button Content="شماره‌ای" Click="ToggleNumbering_Click" ToolTip="فهرست شماره‌دار"/>
                                 <Button Content="بالانویس" Click="ToggleSuperscript_Click"/>
                                 <Button Content="زیرنویس" Click="ToggleSubscript_Click"/>
-                                <Button Content="هایلایت" Click="Highlight_Click"/>
-                                <Button Content="پاک‌کردن قالب" Click="ClearFormatting_Click"/>
+                                <Button Content="هایلایت" ToolTip="رنگی‌کردن زمینه متن انتخاب‌شده" Click="Highlight_Click"/>
+                                <Button Content="پاک‌کردن قالب" ToolTip="حذف قالب‌بندی و بازگردانی متن به حالت عادی" Click="ClearFormatting_Click"/>
                                 <Separator Width="1" Margin="6,4"/>
                                 <TextBlock Text="قلم" VerticalAlignment="Center"/>
                                 <ComboBox x:Name="InlineFontFamilyBox" Width="140" IsEditable="True"
@@ -249,14 +247,14 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <TabItem Header="▧ درج و تصویر">
+                    <TabItem Header="▧ درج و تصویر" ToolTip="افزودن تصویر، کادر پاسخ، خط و شکست صفحه">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <WrapPanel Margin="6" VerticalAlignment="Center">
-                                <Button Content="درج تصویر" Click="InsertImage_Click"/>
-                                <Button Content="کادر پاسخ" Click="InsertAnswerSpace_Click"/>
-                                <Button Content="خط جداکننده" Click="InsertHorizontalRule_Click"/>
-                                <Button Content="شکست صفحه" Click="InsertPageBreak_Click"/>
-                                <Button Content="درج متن آماده" Click="InsertPromptBlock_Click"/>
+                                <Button Content="درج تصویر" ToolTip="انتخاب تصویر از رایانه و درج در متن سؤال" Click="InsertImage_Click"/>
+                                <Button Content="کادر پاسخ" ToolTip="افزودن جای خالی مناسب نوشتن پاسخ" Click="InsertAnswerSpace_Click"/>
+                                <Button Content="خط جداکننده" ToolTip="افزودن خط افقی برای جداسازی بخش‌ها" Click="InsertHorizontalRule_Click"/>
+                                <Button Content="شکست صفحه" ToolTip="انتقال ادامه محتوا به صفحه بعد" Click="InsertPageBreak_Click"/>
+                                <Button Content="درج متن آماده" ToolTip="افزودن دستور یا متن راهنمای از پیش آماده" Click="InsertPromptBlock_Click"/>
                                 <CheckBox x:Name="ImageGrayscaleCheck" Content="تصویر سیاه‌وسفید" Margin="8,3"/>
                                 <Button Content="تصویر کوچک‌تر" Click="ShrinkImage_Click"/>
                                 <Button Content="تصویر بزرگ‌تر" Click="EnlargeImage_Click"/>
@@ -271,7 +269,7 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <TabItem Header="∑ فرمول و نماد">
+                    <TabItem Header="∑ فرمول و نماد" ToolTip="درج نمادهای ریاضی و الگوهای علمی">
                         <StackPanel Margin="8" Orientation="Horizontal" VerticalAlignment="Top">
                             <TextBlock Text="درج نماد یا الگوی ریاضی در محل مکان‌نما:"
                                        VerticalAlignment="Center" Margin="4,0,10,0"/>
@@ -292,7 +290,7 @@
                         </StackPanel>
                     </TabItem>
 
-                    <TabItem Header="▦ جدول">
+                    <TabItem Header="▦ جدول" ToolTip="ساخت و ویرایش جدول در متن سؤال">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <WrapPanel Margin="6" VerticalAlignment="Center">
                                 <Button Content="جدول ۲×۲" Click="InsertTable_Click" ToolTip="درج جدول دو ردیف و دو ستون"/>
@@ -372,7 +370,7 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <TabItem Header="☷ ساختار سؤال">
+                    <TabItem Header="☷ ساختار سؤال" ToolTip="ویرایش زیرسؤال‌ها، گزینه‌ها و کلید اختصاصی هر نوع سؤال">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="8" FlowDirection="RightToLeft">
                                 <TextBlock x:Name="QuestionTypeToolsTitle" Text="ابزارهای متناسب با نوع سؤال"
@@ -382,7 +380,7 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <TabItem Header="◈ قالب و ظاهر برگه">
+                    <TabItem Header="◈ قالب و ظاهر برگه" ToolTip="تغییر رنگ، کادرها، سربرگ و چیدمان برگه آزمون">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <WrapPanel Margin="8" VerticalAlignment="Center">
                                 <TextBlock Text="قالب آماده" VerticalAlignment="Center" Margin="5"/>

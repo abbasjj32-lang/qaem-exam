@@ -2921,6 +2921,11 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ShowAppearanceTools_Click(object sender, RoutedEventArgs e)
+    {
+        EditorToolsTabs.SelectedIndex = 5;
+    }
+
     private void About_Click(object sender, RoutedEventArgs e)
     {
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "نسخه آزمایشی";
