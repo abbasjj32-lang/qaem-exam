@@ -99,7 +99,7 @@ public sealed class ExamDocumentBuilder
                 row.Cells.Add(CreateCell(PersianDigits.ToPersian(question.Number.ToString()), TextAlignment.Center, appearance: exam.Appearance));
 
                 var body = CreateCell(string.Empty, TextAlignment.Right, appearance: exam.Appearance);
-                AddQuestionContent(body, question, exam.Page.QuestionFontSizePt);
+                AddQuestionContent(body, question, exam.Page.QuestionFontSizePt, exam.Appearance);
                 row.Cells.Add(body);
                 row.Cells.Add(CreateCell(PersianDigits.FormatMark(question.Marks), TextAlignment.Center, appearance: exam.Appearance));
                 questionsTable.RowGroups[0].Rows.Add(row);
@@ -232,7 +232,11 @@ public sealed class ExamDocumentBuilder
         return document;
     }
 
-    private static void AddQuestionContent(TableCell cell, QuestionItem question, double fontSizePt)
+    private static void AddQuestionContent(
+        TableCell cell,
+        QuestionItem question,
+        double fontSizePt,
+        ExamAppearanceSettings appearance)
     {
         var richContentLoaded = false;
         if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
@@ -304,15 +308,18 @@ public sealed class ExamDocumentBuilder
             }
         }
 
-        AddImageOptions(cell, question.ImageOptions);
+        AddImageOptions(cell, question.ImageOptions, appearance);
     }
 
-    private static void AddImageOptions(TableCell parent, IReadOnlyList<QuestionImageOption>? options)
+    private static void AddImageOptions(
+        TableCell parent,
+        IReadOnlyList<QuestionImageOption>? options,
+        ExamAppearanceSettings? appearance = null)
     {
         if (options is null || options.All(option => string.IsNullOrWhiteSpace(option.ImageBase64)))
             return;
 
-        var table = CreateTable([80, 80]);
+        var table = CreateTable([80, 80], appearance);
         for (var startIndex = 0; startIndex < 4; startIndex += 2)
         {
             var row = new TableRow();
@@ -327,8 +334,8 @@ public sealed class ExamDocumentBuilder
                 {
                     FlowDirection = FlowDirection.RightToLeft,
                     TextAlignment = TextAlignment.Center,
-                    BorderBrush = ThemeBrush(exam.Appearance.TableBorderColor),
-                    BorderThickness = new Thickness(PreviewBorderWidth(exam.Appearance)),
+                    BorderBrush = ThemeBrush(appearance?.TableBorderColor ?? "#CBD5E1"),
+                    BorderThickness = new Thickness(PreviewBorderWidth(appearance)),
                     Padding = new Thickness(3),
                     Background = Brushes.White
                 };
