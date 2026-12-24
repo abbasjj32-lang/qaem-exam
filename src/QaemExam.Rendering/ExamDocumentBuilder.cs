@@ -324,7 +324,141 @@ public sealed class ExamDocumentBuilder
             }
         }
 
+        AddStructuredSubQuestions(cell, question, fontSizePt, appearance);
         AddImageOptions(cell, question.ImageOptions, appearance);
+    }
+
+    private static void AddStructuredSubQuestions(
+        TableCell parent,
+        QuestionItem question,
+        double fontSizePt,
+        ExamAppearanceSettings appearance)
+    {
+        if (question.SubQuestions is null || question.SubQuestions.Count == 0)
+            return;
+
+        var labelColor = ThemeBrush(appearance.AccentColor);
+        var optionBackground = ThemeBrush(appearance.AlternateQuestionFillColor);
+        var fontSize = fontSizePt * 96d / 72d;
+        var optionLabels = new[] { "۱", "۲", "۳", "۴" };
+
+        if (question.Kind == QuestionKind.MultipleChoice)
+        {
+            foreach (var sub in question.SubQuestions)
+            {
+                var prompt = new Paragraph
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    FontSize = fontSize,
+                    FontWeight = FontWeights.SemiBold,
+                    Margin = new Thickness(2, 5, 2, 2)
+                };
+                prompt.Inlines.Add(new Run(sub.Label + ") ")
+                {
+                    Foreground = labelColor,
+                    FontWeight = FontWeights.Bold
+                });
+                prompt.Inlines.Add(new Run(sub.Prompt ?? string.Empty));
+                parent.Blocks.Add(prompt);
+
+                var optionsTable = new Table
+                {
+                    CellSpacing = 0,
+                    FlowDirection = FlowDirection.RightToLeft,
+                    Margin = new Thickness(0, 0, 0, 4)
+                };
+                optionsTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+                optionsTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+                var optionsGroup = new TableRowGroup();
+                var optionCount = Math.Min(4, sub.Options?.Count ?? 0);
+                for (var start = 0; start < optionCount; start += 2)
+                {
+                    var row = new TableRow();
+                    for (var offset = 0; offset < 2; offset++)
+                    {
+                        var index = start + offset;
+                        var text = index < optionCount
+                            ? (question.AllowMultipleAnswers ? "☐ " : "◯ ") +
+                              optionLabels[index] + ". " + sub.Options[index]
+                            : string.Empty;
+                        var optionCell = CreateCell(text, TextAlignment.Right, optionBackground,
+                            appearance: appearance);
+                        optionCell.Padding = new Thickness(5, 2, 5, 2);
+                        row.Cells.Add(optionCell);
+                    }
+                    optionsGroup.Rows.Add(row);
+                }
+                optionsTable.RowGroups.Add(optionsGroup);
+                parent.Blocks.Add(optionsTable);
+            }
+            return;
+        }
+
+        if (question.Kind == QuestionKind.TrueFalse)
+        {
+            foreach (var sub in question.SubQuestions)
+            {
+                var paragraph = new Paragraph
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    FontSize = fontSize,
+                    Margin = new Thickness(2, 3, 2, 3)
+                };
+                paragraph.Inlines.Add(new Run(sub.Label + ") ")
+                {
+                    Foreground = labelColor,
+                    FontWeight = FontWeights.Bold
+                });
+                paragraph.Inlines.Add(new Run(sub.Prompt ?? string.Empty));
+                paragraph.Inlines.Add(new Run("     □ درست     □ نادرست")
+                {
+                    FontWeight = FontWeights.SemiBold
+                });
+                parent.Blocks.Add(paragraph);
+            }
+            return;
+        }
+
+        if (question.Kind == QuestionKind.Matching)
+        {
+            var rows = Math.Max(question.SubQuestions.Count, question.MatchingRightItems?.Count ?? 0);
+            var matchingTable = new Table
+            {
+                CellSpacing = 0,
+                FlowDirection = FlowDirection.RightToLeft,
+                Margin = new Thickness(0, 4, 0, 4)
+            };
+            matchingTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+            matchingTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+            var group = new TableRowGroup();
+            var header = new TableRow();
+            header.Cells.Add(CreateCell("ستون اول — عبارت‌ها", TextAlignment.Center,
+                ThemeBrush(appearance.HeaderFillColor), true, appearance,
+                ThemeBrush(appearance.HeaderTextColor)));
+            header.Cells.Add(CreateCell("ستون دوم — گزینه‌ها", TextAlignment.Center,
+                ThemeBrush(appearance.HeaderFillColor), true, appearance,
+                ThemeBrush(appearance.HeaderTextColor)));
+            group.Rows.Add(header);
+
+            for (var index = 0; index < rows; index++)
+            {
+                var left = index < question.SubQuestions.Count ? question.SubQuestions[index] : null;
+                var right = index < question.MatchingRightItems.Count ? question.MatchingRightItems[index] : string.Empty;
+                var answerBlank = question.MatchingAnswerMode == "letter"
+                    ? "   (........)"
+                    : "   ─────────────────";
+                var leftText = left is null ? string.Empty : left.Label + ") " + left.Prompt + answerBlank;
+                var rightText = PersianDigits.ToPersian((index + 1).ToString()) + ". " + right;
+                var row = new TableRow();
+                row.Cells.Add(CreateCell(leftText, TextAlignment.Right, optionBackground, appearance: appearance));
+                row.Cells.Add(CreateCell(rightText, TextAlignment.Right, Brushes.White, appearance: appearance));
+                group.Rows.Add(row);
+            }
+            matchingTable.RowGroups.Add(group);
+            parent.Blocks.Add(matchingTable);
+        }
     }
 
     private static void AddImageOptions(
