@@ -91,6 +91,8 @@ public sealed class QuestionItem
     public List<string> Options { get; set; } = [];
     public int OptionCount { get; set; } = 4;
     public bool AllowMultipleAnswers { get; set; }
+    public List<int> CorrectOptionIndices { get; set; } = [];
+    public bool? CorrectBooleanAnswer { get; set; }
     public List<QuestionImageOption> ImageOptions { get; set; } = [];
     public string? RichContentPackageBase64 { get; set; }
     public string? RichContentTableMetadataJson { get; set; }
