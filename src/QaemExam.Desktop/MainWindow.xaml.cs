@@ -1473,6 +1473,12 @@ public partial class MainWindow : Window
         CommitQuestionEditor();
         _buildingPaper = true;
         _activePaperEditor = null;
+        var appearance = _exam.Appearance ??= new ExamAppearanceSettings();
+        var themeBorder = CreateAppearanceBrush(appearance.TableBorderColor, Color.FromRgb(203, 213, 225));
+        var themeHeader = CreateAppearanceBrush(appearance.HeaderFillColor, Color.FromRgb(238, 242, 246));
+        var themeSection = CreateAppearanceBrush(appearance.SectionFillColor, Color.FromRgb(248, 250, 252));
+        var themeAccent = CreateAppearanceBrush(appearance.AccentColor, Color.FromRgb(15, 76, 129));
+        var themeBorderWidth = GetPaperBorderWidth();
         try
         {
             QuestionPaperHost.Children.Clear();
@@ -1507,19 +1513,19 @@ public partial class MainWindow : Window
             var paperHeader = new Grid
             {
                 FlowDirection = FlowDirection.RightToLeft,
-                Background = new SolidColorBrush(Color.FromRgb(238, 242, 246)),
+                Background = themeHeader,
                 Margin = new Thickness(0, 0, 0, 6)
             };
-            paperHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
+            paperHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(appearance.ShowQuestionNumbers ? 58 : 0) });
             paperHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            paperHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
+            paperHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(appearance.ShowMarksColumn ? 74 : 0) });
             foreach (var column in new[] { "ردیف", "سؤالات", "بارم" })
             {
                 var index = Array.IndexOf(new[] { "ردیف", "سؤالات", "بارم" }, column);
                 var cell = new Border
                 {
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-                    BorderThickness = new Thickness(1),
+                    BorderBrush = themeBorder,
+                    BorderThickness = new Thickness(themeBorderWidth),
                     Padding = new Thickness(6),
                     Child = new TextBlock
                     {
@@ -1543,11 +1549,12 @@ public partial class MainWindow : Window
                     Text = section.Title,
                     FontSize = 14,
                     FontWeight = FontWeights.Bold,
+                    Foreground = themeAccent,
                     TextAlignment = TextAlignment.Center,
                     FlowDirection = FlowDirection.RightToLeft,
-                    Background = new SolidColorBrush(Color.FromRgb(238, 242, 246)),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-                    BorderThickness = new Thickness(0, 1, 0, 1),
+                    Background = themeSection,
+                    BorderBrush = themeBorder,
+                    BorderThickness = new Thickness(0, themeBorderWidth, 0, themeBorderWidth),
                     Padding = new Thickness(10, 7, 10, 7),
                     Margin = new Thickness(0, 10, 0, 6),
                     ToolTip = "عنوان بخش را مستقیماً روی برگه ویرایش کنید."
@@ -1574,21 +1581,24 @@ public partial class MainWindow : Window
                     var row = new Grid
                     {
                         FlowDirection = FlowDirection.RightToLeft,
-                        Margin = new Thickness(0, 0, 0, 6),
+                        Margin = appearance.CompactQuestionRows
+                            ? new Thickness(0, 0, 0, 2)
+                            : new Thickness(0, 0, 0, 6),
                         Background = Brushes.White
                     };
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(appearance.ShowQuestionNumbers ? 58 : 0) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(appearance.ShowMarksColumn ? 74 : 0) });
 
                     var numberCell = new Border
                     {
                         Cursor = Cursors.SizeAll,
                         Tag = question,
                         ToolTip = "برای جابه‌جایی آهنربایی سؤال، این قسمت را بکشید.",
-                        BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-                        BorderThickness = new Thickness(0, 0, 0, 1),
-                        Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                        BorderBrush = themeBorder,
+                        BorderThickness = new Thickness(0, 0, 0, themeBorderWidth),
+                        Background = themeHeader,
+                        Visibility = appearance.ShowQuestionNumbers ? Visibility.Visible : Visibility.Collapsed,
                         Padding = new Thickness(4),
                         Child = new TextBlock
                         {
@@ -1618,7 +1628,7 @@ public partial class MainWindow : Window
                         Background = Brushes.White,
                         BorderThickness = new Thickness(0),
                         Padding = new Thickness(10, 8, 10, 8),
-                        MinHeight = 105,
+                        MinHeight = appearance.CompactQuestionRows ? 72 : 105,
                         MaxHeight = 1200,
                         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -1641,8 +1651,8 @@ public partial class MainWindow : Window
 
                     var editorBorder = new Border
                     {
-                        BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
-                        BorderThickness = new Thickness(0, 0, 0, 1),
+                        BorderBrush = themeBorder,
+                        BorderThickness = new Thickness(0, 0, 0, themeBorderWidth),
                         Child = editor
                     };
                     contentStack.Children.Add(editorBorder);
@@ -1710,7 +1720,7 @@ public partial class MainWindow : Window
                         previewImages[capturedIndex] = imagePreview;
                         optionPanel.Children.Add(new Border
                         {
-                            BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                            BorderBrush = themeBorder,
                             BorderThickness = new Thickness(1),
                             Padding = new Thickness(3),
                             Child = imagePreview
@@ -1756,8 +1766,8 @@ public partial class MainWindow : Window
                         VerticalContentAlignment = VerticalAlignment.Center,
                         Padding = new Thickness(2),
                         Margin = new Thickness(2),
-                        BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-                        Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                        BorderBrush = themeBorder,
+                        Background = themeHeader,
                         ToolTip = "بارم سؤال را همین‌جا تغییر دهید."
                     };
                     marksEditor.GotFocus += (_, _) => SelectQuestionInPaper(question, editor);
@@ -1788,9 +1798,10 @@ public partial class MainWindow : Window
                     _paperMarkEditors[question.Id] = marksEditor;
                     var marksCell = new Border
                     {
-                        BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-                        BorderThickness = new Thickness(1, 0, 0, 1),
-                        Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                        BorderBrush = themeBorder,
+                        BorderThickness = new Thickness(themeBorderWidth, 0, 0, themeBorderWidth),
+                        Background = themeHeader,
+                        Visibility = appearance.ShowMarksColumn ? Visibility.Visible : Visibility.Collapsed,
                         Child = marksEditor
                     };
                     Grid.SetColumn(marksCell, 2);
@@ -1798,8 +1809,8 @@ public partial class MainWindow : Window
 
                     var questionCard = new Border
                     {
-                        BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-                        BorderThickness = new Thickness(1),
+                        BorderBrush = themeBorder,
+                        BorderThickness = new Thickness(themeBorderWidth),
                         Background = Brushes.White,
                         Margin = new Thickness(0, 0, 0, 4),
                         Child = row,
