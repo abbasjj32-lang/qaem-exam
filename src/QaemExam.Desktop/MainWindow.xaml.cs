@@ -4234,6 +4234,39 @@ public partial class MainWindow : Window
 
         if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed)
         {
+            controls.Children.Add(new TextBlock
+            {
+                Text = "چیدمان گزینه‌ها",
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 4, 0)
+            });
+            var layoutBox = new ComboBox
+            {
+                Width = 145,
+                Margin = new Thickness(3),
+                FlowDirection = FlowDirection.RightToLeft,
+                ToolTip = "گزینه‌ها بدون جدول و با حفظ ترتیب خواندن نمایش داده می‌شوند."
+            };
+            layoutBox.Items.Add(new ComboBoxItem { Content = "دو گزینه در هر ردیف", Tag = "TwoPerRow" });
+            layoutBox.Items.Add(new ComboBoxItem { Content = "چهار گزینه در یک ردیف", Tag = "FourInRow" });
+            layoutBox.Items.Add(new ComboBoxItem { Content = "هر گزینه یک ردیف", Tag = "OnePerLine" });
+            layoutBox.SelectedIndex = question.MultipleChoiceLayout switch
+            {
+                "FourInRow" => 1,
+                "OnePerLine" => 2,
+                _ => 0
+            };
+            layoutBox.SelectionChanged += (_, _) =>
+            {
+                if (layoutBox.SelectedItem is ComboBoxItem selected &&
+                    selected.Tag?.ToString() is string layout)
+                {
+                    question.MultipleChoiceLayout = layout;
+                    SchedulePreviewUpdate();
+                }
+            };
+            controls.Children.Add(layoutBox);
+
             var multiSelect = new CheckBox
             {
                 Content = "امکان انتخاب چند پاسخ",
@@ -4366,17 +4399,25 @@ public partial class MainWindow : Window
             foreach (var sub in question.SubQuestions)
             {
                 content.Children.Add(Text(sub.Label + ") " + sub.Prompt, true, accent));
-                var options = new WrapPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(2, 0, 2, 4) };
+                var optionColumns = question.MultipleChoiceLayout switch
+                {
+                    "OnePerLine" => 1,
+                    "FourInRow" => 4,
+                    _ => 2
+                };
+                var options = new UniformGrid
+                {
+                    Columns = optionColumns,
+                    FlowDirection = FlowDirection.RightToLeft,
+                    Margin = new Thickness(2, 0, 2, 4)
+                };
                 for (var index = 0; index < Math.Min(4, sub.Options.Count); index++)
                 {
                     var prefix = question.AllowMultipleAnswers ? "☐ " : "◯ ";
                     options.Children.Add(new Border
                     {
                         Background = rowFill,
-                        BorderBrush = border,
-                        BorderThickness = new Thickness(0.5),
-                        CornerRadius = new CornerRadius(4),
-                        Padding = new Thickness(7, 3, 7, 3),
+                        Padding = new Thickness(5, 3, 5, 3),
                         Margin = new Thickness(2),
                         Child = Text(prefix + digits[index] + ". " + sub.Options[index])
                     });
