@@ -482,6 +482,10 @@
                                 <TextBox x:Name="QuestionLibrarySearchBox" TextChanged="QuestionLibrarySearch_Changed"/>
                                 <Button Content="ذخیره سؤال جاری در کتابخانه" Click="SaveCurrentQuestionToLibrary_Click"
                                         Background="#EAF5F4" BorderBrush="#B9DEDB"/>
+                                <WrapPanel HorizontalAlignment="Right" Margin="0,3,0,3">
+                                    <Button Content="پشتیبان‌گیری" Click="ExportQuestionLibrary_Click"/>
+                                    <Button Content="بازیابی / ادغام" Click="ImportQuestionLibrary_Click"/>
+                                </WrapPanel>
                                 <ListBox x:Name="QuestionLibraryList" Height="300" Margin="0,7,0,6"
                                          SelectionMode="Single" BorderBrush="#DCE4EC" Background="#FAFCFE">
                                     <ListBox.ItemTemplate>
