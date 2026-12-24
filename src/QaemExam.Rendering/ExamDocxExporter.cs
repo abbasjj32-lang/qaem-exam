@@ -286,10 +286,22 @@ public sealed class ExamDocxExporter
                 parentCell.Append(CreateParagraph(sub.Label + ") " + sub.Prompt, font,
                     fontSize, true, W.JustificationValues.Right,
                     color: ParseAppearanceSectionTextColor(appearance)));
-                foreach (var option in (sub.Options ?? []).Take(4).Select((text, index) => (text, index)))
+                var options = (sub.Options ?? []).Take(4)
+                    .Select((text, index) => (text, index)).ToList();
+                var columns = question.MultipleChoiceLayout switch
                 {
-                    var marker = question.AllowMultipleAnswers ? "☐ " : "◯ ";
-                    parentCell.Append(CreateParagraph(marker + optionLabels[option.index] + ". " + option.text,
+                    "OnePerLine" => 1,
+                    "FourInRow" => 4,
+                    _ => 2
+                };
+                for (var start = 0; start < options.Count; start += columns)
+                {
+                    var rowOptions = options.Skip(start).Take(columns).Select(option =>
+                    {
+                        var marker = question.AllowMultipleAnswers ? "☐ " : "◯ ";
+                        return marker + optionLabels[option.index] + ". " + option.text;
+                    });
+                    parentCell.Append(CreateParagraph(string.Join("        ", rowOptions),
                         font, fontSize, false, W.JustificationValues.Right));
                 }
             }
