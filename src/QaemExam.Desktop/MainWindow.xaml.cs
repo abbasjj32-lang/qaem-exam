@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private bool _buildingPaper;
     private Point _questionDragStart;
     private Border? _questionDragSource;
+    private bool _isDarkTheme;
 
     private RichTextBox ActiveQuestionEditor => _activePaperEditor ?? QuestionEditor;
 
@@ -112,6 +113,100 @@ public partial class MainWindow : Window
     private bool _closeRequestedAfterAutoSave;
     private bool _closeAfterSaved;
     private bool _restoringHistory;
+
+    private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+    {
+        _isDarkTheme = !_isDarkTheme;
+        ApplyTheme(_isDarkTheme);
+        ThemeToggleButton.Content = _isDarkTheme ? "حالت روشن" : "حالت تیره";
+    }
+
+    private void ApplyTheme(bool dark)
+    {
+        var windowColor = dark ? Color.FromRgb(17, 26, 39) : Color.FromRgb(241, 244, 248);
+        var panelColor = dark ? Color.FromRgb(28, 41, 57) : Color.FromRgb(255, 255, 255);
+        var controlColor = dark ? Color.FromRgb(40, 56, 75) : Color.FromRgb(255, 255, 255);
+        var borderColor = dark ? Color.FromRgb(63, 79, 98) : Color.FromRgb(220, 228, 236);
+        var textColor = dark ? Color.FromRgb(232, 238, 245) : Color.FromRgb(38, 59, 80);
+        var inputTextColor = dark ? Color.FromRgb(245, 248, 252) : Color.FromRgb(23, 43, 61);
+        var workspaceColor = dark ? Color.FromRgb(20, 31, 45) : Color.FromRgb(233, 238, 244);
+
+        Background = new SolidColorBrush(windowColor);
+        PaperWorkspaceScroll.Background = new SolidColorBrush(workspaceColor);
+
+        ApplyThemeToChrome(CommandBarBorder, dark, panelColor, controlColor, borderColor, textColor, inputTextColor);
+        ApplyThemeToChrome(SidebarBorder, dark, panelColor, controlColor, borderColor, textColor, inputTextColor);
+        ApplyThemeToChrome(EditorToolsBorder, dark, panelColor, controlColor, borderColor, textColor, inputTextColor);
+        ApplyThemeToChrome(StatusBarBorder, dark, panelColor, controlColor, borderColor, textColor, inputTextColor);
+    }
+
+    private static void ApplyThemeToChrome(
+        DependencyObject root,
+        bool dark,
+        Color panelColor,
+        Color controlColor,
+        Color borderColor,
+        Color textColor,
+        Color inputTextColor)
+    {
+        if (root is FrameworkElement element &&
+            string.Equals(element.Tag as string, "PaperSurface", StringComparison.Ordinal))
+            return;
+
+        switch (root)
+        {
+            case Border border:
+                border.Background = new SolidColorBrush(panelColor);
+                border.BorderBrush = new SolidColorBrush(borderColor);
+                break;
+            case Panel panel:
+                panel.Background = new SolidColorBrush(panelColor);
+                break;
+            case TextBlock textBlock:
+                textBlock.Foreground = new SolidColorBrush(textColor);
+                break;
+            case TextBox textBox:
+                textBox.Background = new SolidColorBrush(controlColor);
+                textBox.Foreground = new SolidColorBrush(inputTextColor);
+                textBox.BorderBrush = new SolidColorBrush(borderColor);
+                textBox.CaretBrush = new SolidColorBrush(inputTextColor);
+                break;
+            case ComboBox comboBox:
+                comboBox.Background = new SolidColorBrush(controlColor);
+                comboBox.Foreground = new SolidColorBrush(inputTextColor);
+                comboBox.BorderBrush = new SolidColorBrush(borderColor);
+                break;
+            case Button button:
+                button.Background = new SolidColorBrush(controlColor);
+                button.Foreground = new SolidColorBrush(textColor);
+                button.BorderBrush = new SolidColorBrush(borderColor);
+                break;
+            case CheckBox checkBox:
+                checkBox.Foreground = new SolidColorBrush(textColor);
+                break;
+            case TabControl tabControl:
+                tabControl.Background = new SolidColorBrush(panelColor);
+                tabControl.Foreground = new SolidColorBrush(textColor);
+                break;
+            case TabItem tabItem:
+                tabItem.Foreground = new SolidColorBrush(textColor);
+                break;
+            case ScrollViewer scrollViewer:
+                scrollViewer.Background = new SolidColorBrush(panelColor);
+                break;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+            ApplyThemeToChrome(
+                VisualTreeHelper.GetChild(root, index),
+                dark,
+                panelColor,
+                controlColor,
+                borderColor,
+                textColor,
+                inputTextColor);
+    }
 
     private MessageBoxResult ShowRtlMessageBox(
         string message,
@@ -1206,6 +1301,7 @@ public partial class MainWindow : Window
                     var numberCell = new Border
                     {
                         Cursor = Cursors.SizeAll,
+                        Tag = question,
                         ToolTip = "برای جابه‌جایی آهنربایی سؤال، این قسمت را بکشید.",
                         BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
                         BorderThickness = new Thickness(0, 0, 0, 1),
@@ -1221,6 +1317,8 @@ public partial class MainWindow : Window
                             HorizontalAlignment = HorizontalAlignment.Center
                         }
                     };
+                    numberCell.PreviewMouseLeftButtonDown += QuestionCard_PreviewMouseLeftButtonDown;
+                    numberCell.PreviewMouseMove += QuestionCard_PreviewMouseMove;
                     Grid.SetColumn(numberCell, 0);
                     row.Children.Add(numberCell);
 
@@ -1424,8 +1522,6 @@ public partial class MainWindow : Window
                         AllowDrop = true,
                         ToolTip = "برای جابه‌جایی سؤال، آن را از ناحیه شماره بکشید و روی محل مقصد رها کنید."
                     };
-                    questionCard.PreviewMouseLeftButtonDown += QuestionCard_PreviewMouseLeftButtonDown;
-                    questionCard.PreviewMouseMove += QuestionCard_PreviewMouseMove;
                     questionCard.DragOver += QuestionCard_DragOver;
                     questionCard.Drop += QuestionCard_Drop;
                     QuestionPaperHost.Children.Add(questionCard);
