@@ -179,6 +179,18 @@ public partial class App : System.Windows.Application
                 var exam = new ExamDocument
                 {
                     Title = "آزمون آزمایشی Word",
+                    Appearance = new ExamAppearanceSettings
+                    {
+                        ThemeId = "classroom",
+                        AccentColor = "#7444A8",
+                        HeaderFillColor = "#EAF2FF",
+                        SectionFillColor = "#F5F8FF",
+                        TableBorderColor = "#1A2B3C",
+                        TableBorderStyle = "triple",
+                        TableBorderThickness = 1.0,
+                        MinistryLogoHeight = 120,
+                        MinistryLogoWidth = 152
+                    },
                     Letterhead = new LetterheadSettings
                     {
                         ProvinceOffice = "اداره کل آموزش و پرورش",
@@ -237,6 +249,12 @@ public partial class App : System.Windows.Application
                     throw new InvalidDataException("DOCX does not contain the appended answer-key section.");
                 if (!documentXml.Contains("سلول قالب‌بندی‌شده", StringComparison.Ordinal))
                     throw new InvalidDataException("DOCX does not contain the rich table cell content.");
+                if (!documentXml.Contains("w:fill=\"EAF2FF\"", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:fill=\"F5F8FF\"", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:color=\"1A2B3C\"", StringComparison.Ordinal) ||
+                    !documentXml.Contains("w:val=\"triple\"", StringComparison.Ordinal))
+                    throw new InvalidDataException("DOCX did not preserve the selected exam theme, section fill and triple table borders.");
+
                 if (!documentXml.Contains("w:shd", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:fill=\"E8F2FC\"", StringComparison.Ordinal) ||
                     !documentXml.Contains("w:tcBorders", StringComparison.Ordinal) ||
