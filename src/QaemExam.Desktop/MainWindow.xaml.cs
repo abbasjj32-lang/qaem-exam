@@ -39,6 +39,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, Image[]> _paperImagePreviews = new(StringComparer.Ordinal);
     private RichTextBox? _activePaperEditor;
     private bool _buildingPaper;
+    private Point _questionDragStart;
+    private Border? _questionDragSource;
 
     private RichTextBox ActiveQuestionEditor => _activePaperEditor ?? QuestionEditor;
 
@@ -886,6 +888,88 @@ public partial class MainWindow : Window
         LoadSelectedQuestion();
     }
 
+    private void QuestionCard_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is TextBoxBase || e.OriginalSource is TextBox)
+        {
+            _questionDragSource = null;
+            return;
+        }
+
+        _questionDragSource = sender as Border;
+        _questionDragStart = e.GetPosition(this);
+    }
+
+    private void QuestionCard_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_questionDragSource is not Border card ||
+            !ReferenceEquals(card, sender) ||
+            e.LeftButton != MouseButtonState.Pressed ||
+            card.Tag is not QuestionItem question)
+            return;
+
+        var current = e.GetPosition(this);
+        if (Math.Abs(current.X - _questionDragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(current.Y - _questionDragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+
+        _questionDragSource = null;
+        var data = new DataObject(typeof(QuestionItem), question);
+        DragDrop.DoDragDrop(card, data, DragDropEffects.Move);
+    }
+
+    private void QuestionCard_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(typeof(QuestionItem)) &&
+            e.Data.GetData(typeof(QuestionItem)) is QuestionItem dragged &&
+            sender is Border targetCard &&
+            targetCard.Tag is QuestionItem target &&
+            !ReferenceEquals(dragged, target))
+        {
+            e.Effects = DragDropEffects.Move;
+        }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+        }
+
+        e.Handled = true;
+    }
+
+    private void QuestionCard_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(typeof(QuestionItem)) is not QuestionItem dragged ||
+            sender is not Border targetCard ||
+            targetCard.Tag is not QuestionItem target ||
+            !MoveQuestionBefore(dragged, target))
+            return;
+
+        RefreshQuestionList(dragged);
+        UpdatePreview();
+        StatusText.Text = "سؤال جابه‌جا شد؛ بارم، متن قالب‌بندی‌شده و پاسخ آن حفظ شد.";
+        e.Handled = true;
+    }
+
+    private bool MoveQuestionBefore(QuestionItem dragged, QuestionItem target)
+    {
+        if (ReferenceEquals(dragged, target))
+            return false;
+
+        var sourceSection = _exam.Sections.FirstOrDefault(section => section.Questions.Contains(dragged));
+        var targetSection = _exam.Sections.FirstOrDefault(section => section.Questions.Contains(target));
+        if (sourceSection is null || targetSection is null)
+            return false;
+
+        sourceSection.Questions.Remove(dragged);
+        var targetIndex = targetSection.Questions.IndexOf(target);
+        if (targetIndex < 0)
+            return false;
+
+        targetSection.Questions.Insert(targetIndex, dragged);
+        ExamNumbering.Renumber(_exam);
+        return true;
+    }
+
     private void LoadSelectedQuestion()
     {
         _loadingUi = true;
@@ -1121,6 +1205,8 @@ public partial class MainWindow : Window
 
                     var numberCell = new Border
                     {
+                        Cursor = Cursors.SizeAll,
+                        ToolTip = "برای جابه‌جایی آهنربایی سؤال، این قسمت را بکشید.",
                         BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
                         BorderThickness = new Thickness(0, 0, 0, 1),
                         Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
@@ -1327,14 +1413,22 @@ public partial class MainWindow : Window
                     Grid.SetColumn(marksCell, 2);
                     row.Children.Add(marksCell);
 
-                    QuestionPaperHost.Children.Add(new Border
+                    var questionCard = new Border
                     {
                         BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
                         BorderThickness = new Thickness(1),
                         Background = Brushes.White,
                         Margin = new Thickness(0, 0, 0, 4),
-                        Child = row
-                    });
+                        Child = row,
+                        Tag = question,
+                        AllowDrop = true,
+                        ToolTip = "برای جابه‌جایی سؤال، آن را از ناحیه شماره بکشید و روی محل مقصد رها کنید."
+                    };
+                    questionCard.PreviewMouseLeftButtonDown += QuestionCard_PreviewMouseLeftButtonDown;
+                    questionCard.PreviewMouseMove += QuestionCard_PreviewMouseMove;
+                    questionCard.DragOver += QuestionCard_DragOver;
+                    questionCard.Drop += QuestionCard_Drop;
+                    QuestionPaperHost.Children.Add(questionCard);
                 }
             }
 
