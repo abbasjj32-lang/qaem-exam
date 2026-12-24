@@ -2776,6 +2776,88 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ExportQuestionLibrary_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "پشتیبان‌گیری از کتابخانه سؤال قائم",
+                Filter = "کتابخانه سؤال قائم (*.qslibrary)|*.qslibrary",
+                DefaultExt = ".qslibrary",
+                AddExtension = true,
+                FileName = "Qaem-Question-Library.qslibrary",
+                OverwritePrompt = true
+            };
+            if (dialog.ShowDialog(this) != true)
+                return;
+
+            _questionLibraryStore.ExportPortable(dialog.FileName, _questionLibraryEntries);
+            StatusText.Text = $"پشتیبان کتابخانه با {_questionLibraryEntries.Count} سؤال ذخیره شد.";
+        }
+        catch (Exception exception)
+        {
+            ShowRtlMessageBox("پشتیبان‌گیری از کتابخانه ناموفق بود:\n" + exception.Message,
+                "کتابخانه سؤال", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ImportQuestionLibrary_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "بازیابی یا ادغام کتابخانه سؤال قائم",
+            Filter = "کتابخانه سؤال قائم (*.qslibrary)|*.qslibrary",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var imported = _questionLibraryStore.ReadPortable(dialog.FileName);
+            if (imported.Count == 0)
+            {
+                StatusText.Text = "فایل انتخاب‌شده کتابخانه خالی است.";
+                return;
+            }
+
+            var known = new HashSet<string>(
+                _questionLibraryEntries.Select(LibraryFingerprint),
+                StringComparer.OrdinalIgnoreCase);
+            var added = 0;
+            foreach (var entry in imported)
+            {
+                var fingerprint = LibraryFingerprint(entry);
+                if (!known.Add(fingerprint))
+                    continue;
+
+                _questionLibraryEntries.Add(entry);
+                added++;
+            }
+
+            _questionLibraryStore.Save(_questionLibraryEntries);
+            RefreshQuestionLibrary();
+            StatusText.Text = added == 0
+                ? "سؤال جدیدی برای ادغام پیدا نشد؛ موارد تکراری اضافه نشدند."
+                : $"{PersianDigits.ToPersian(added.ToString())} سؤال جدید از فایل کتابخانه ادغام شد.";
+        }
+        catch (Exception exception)
+        {
+            ShowRtlMessageBox("بازیابی کتابخانه ناموفق بود؛ کتابخانه فعلی دست‌نخورده باقی ماند.\n" + exception.Message,
+                "کتابخانه سؤال", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static string LibraryFingerprint(QuestionLibraryEntry entry)
+    {
+        var title = (entry.Title ?? string.Empty).Trim();
+        var category = (entry.Category ?? string.Empty).Trim();
+        var prompt = (entry.Question?.Prompt ?? string.Empty).Trim();
+        return string.Join("|", category, title, prompt, entry.KindLabel);
+    }
+
     private void InsertLibraryQuestion_Click(object sender, RoutedEventArgs e)
     {
         if (QuestionLibraryList.SelectedItem is not QuestionLibraryEntry entry)
@@ -3300,6 +3382,31 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Y)
         {
             Redo_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.Key == Key.S)
+        {
+            Save_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.Key == Key.O)
+        {
+            Open_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.Key == Key.N)
+        {
+            New_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F)
+        {
+            FindReplace_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.Key == Key.P)
+        {
+            Print_Click(this, new RoutedEventArgs());
             e.Handled = true;
         }
     }
@@ -3977,7 +4084,7 @@ public partial class MainWindow : Window
         var content = string.Join(Environment.NewLine, keepLines).Trim();
 
         string? generated = null;
-        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed &&
+        if ((question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed) &&
             question.CorrectOptionIndices.Count > 0)
         {
             var labels = new[] { "الف", "ب", "ج", "د", "هـ", "و", "ز", "ح" };
@@ -3997,6 +4104,15 @@ public partial class MainWindow : Window
             : string.IsNullOrWhiteSpace(content)
                 ? generated
                 : content + Environment.NewLine + generated;
+
+        if (_paperAnswerEditors.TryGetValue(question.Id, out var answerEditor) &&
+            answerEditor.Text != answer.Answer)
+        {
+            var previousLoading = _loadingUi;
+            _loadingUi = true;
+            answerEditor.Text = answer.Answer;
+            _loadingUi = previousLoading;
+        }
 
         SchedulePreviewUpdate();
     }
