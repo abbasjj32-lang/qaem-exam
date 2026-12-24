@@ -701,12 +701,17 @@ public partial class MainWindow : Window
             WorkspaceTabs.FlowDirection != FlowDirection.RightToLeft)
             throw new InvalidOperationException("The navigation and workspace tabs are not right-to-left.");
 
-        if (Grid.GetRow(EditorToolsBorder) != 4 ||
-            Grid.GetRow(PaperSurface) < 0 ||
+        if (Grid.GetRow(EditorToolsBorder) != 2 ||
+            WorkspaceTabs.Parent is not Grid workspaceGrid ||
+            Grid.GetRow(workspaceGrid) != 3 ||
+            Grid.GetRow(StatusBarBorder) != 4 ||
             EditorToolsTabs.Items.Count < 6 ||
+            ParagraphFlowDirectionBox.Items.Count < 2 ||
+            EditorLanguageBox.Items.Count < 3 ||
             QuestionTypeToolsHost is null ||
-            ExamThemeBox.Items.Count < 5)
-            throw new InvalidOperationException("The bottom editing dock or the live paper workspace is missing.");
+            ExamThemeBox.Items.Count < 5 ||
+            LetterheadEditorExpander.IsExpanded)
+            throw new InvalidOperationException("The unified writing ribbon, live paper workspace, language tools or collapsible letterhead editor is missing.");
 
         var initialPaperBrush = PaperSurface.Background as SolidColorBrush;
         if (initialPaperBrush?.Color != Colors.White)
