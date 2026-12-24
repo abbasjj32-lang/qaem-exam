@@ -34,7 +34,7 @@ VersionInfoDescription={#MyAppName} installer
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"; Flags: checkedonce
 
 [Dirs]
 Name: "{commonappdata}\QaemSystem\QaemExam"; Permissions: users-modify

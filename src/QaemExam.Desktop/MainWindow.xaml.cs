@@ -297,26 +297,6 @@ public partial class MainWindow : Window
         var appearance = _exam.Appearance;
         var border = CreateAppearanceBrush(appearance.TableBorderColor, Color.FromRgb(203, 213, 225));
         var fill = CreateAppearanceBrush(appearance.LetterheadFillColor, Colors.White);
-        LetterheadBorder.BorderBrush = border;
-        LetterheadBorder.Background = fill;
-        LetterheadBorder.BorderThickness = new Thickness(GetPaperBorderWidth());
-        foreach (var cell in new[] { StudentLetterheadCell, MinistryDetailsCell, ExamDetailsLetterheadCell, MinistryHeaderLogoCell })
-        {
-            if (cell is null) continue;
-            cell.BorderBrush = border;
-            cell.BorderThickness = new Thickness(GetPaperBorderWidth());
-            cell.Background = fill;
-        }
-    }
-
-    private void ApplyLetterheadAppearance()
-    {
-        if (LetterheadBorder is null || _exam is null)
-            return;
-
-        var appearance = _exam.Appearance;
-        var border = CreateAppearanceBrush(appearance.TableBorderColor, Color.FromRgb(203, 213, 225));
-        var fill = CreateAppearanceBrush(appearance.LetterheadFillColor, Colors.White);
         var thickness = new Thickness(GetPaperBorderWidth());
         LetterheadBorder.BorderBrush = border;
         LetterheadBorder.Background = fill;
@@ -4188,7 +4168,7 @@ public partial class MainWindow : Window
         };
         changeTypeButton.Click += ChangeSelectedQuestionKind_Click;
         QuestionTypeToolsHost.Children.Add(changeTypeButton);
-        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.TrueFalse or QuestionKind.Matching &&
+        if ((question.Kind is QuestionKind.MultipleChoice or QuestionKind.TrueFalse or QuestionKind.Matching) &&
             question.SubQuestions is { Count: > 0 })
         {
             EnsureStructuredQuestionModel(question);
