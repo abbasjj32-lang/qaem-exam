@@ -274,7 +274,7 @@ public sealed class ExamDocumentBuilder
                 foreach (var block in blocks)
                 {
                     richDocument.Blocks.Remove(block);
-                    block.FlowDirection = FlowDirection.RightToLeft;
+                    // Preserve authored per-paragraph direction (RTL/LTR) from the rich editor.
                     cell.Blocks.Add(block);
                 }
 
@@ -324,7 +324,13 @@ public sealed class ExamDocumentBuilder
             }
         }
 
-        AddStructuredSubQuestions(cell, question, fontSizePt, appearance);
+        // Subquestion prompts and options live in the rich document after the first
+        // in-page edit. Only migrate/render the legacy structured model for old files.
+        if (!question.RichContentIncludesStructuredContent)
+            AddStructuredSubQuestions(cell, question, fontSizePt, appearance);
+
+        // Legacy image choices remain separate metadata until users migrate them into
+        // the document body; keep them visible for backward compatibility.
         AddImageOptions(cell, question.ImageOptions, appearance);
     }
 
