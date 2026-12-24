@@ -121,8 +121,10 @@ begin
     begin
       Chunk := '';
       if I >= StartIndex then
+      begin
         Chunk := Copy(Value, (I - StartIndex) * 4 + 1, 4);
-      SerialBoxes[I].Text := Chunk;
+        SerialBoxes[I].Text := Chunk;
+      end;
     end;
   finally
     UpdatingSerialBoxes := False;
