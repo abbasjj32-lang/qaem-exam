@@ -20,9 +20,15 @@ public sealed class ExamDocumentBuilder
         ArgumentNullException.ThrowIfNull(exam);
         var document = CreateDocument(exam);
 
-        // Keep the crest inside the central school/education column; the three
-        // information columns share one aligned header row without a detached logo cell.
-        var letterhead = CreateTable([57, 66, 57]);
+        // The Ministry crest occupies the upper central row. The student and
+        // exam cells start one row lower to keep the visual hierarchy balanced.
+        var letterhead = CreateTable([57, 66, 57], exam.Appearance);
+
+        var logoRow = new TableRow();
+        logoRow.Cells.Add(CreateSpacerCell(exam.Appearance));
+        logoRow.Cells.Add(CreateMinistryLogoCell(exam.Appearance));
+        logoRow.Cells.Add(CreateSpacerCell(exam.Appearance));
+        letterhead.RowGroups[0].Rows.Add(logoRow);
 
         var studentLines = new List<string>
         {
@@ -53,14 +59,15 @@ public sealed class ExamDocumentBuilder
         var detailsRow = new TableRow();
         detailsRow.Cells.Add(CreateCell(
             string.Join("\n", studentLines.Where(line => !string.IsNullOrWhiteSpace(line))),
-            ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
+            ParseAlignment(exam.Letterhead.StudentColumnAlignment), appearance: exam.Appearance));
         detailsRow.Cells.Add(CreateMinistryTextCell(
             string.Join("\n", new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName }
                 .Where(line => !string.IsNullOrWhiteSpace(line))),
-            exam.Letterhead.ShowBismillah));
+            exam.Letterhead.ShowBismillah,
+            exam.Appearance));
         detailsRow.Cells.Add(CreateCell(
             string.Join("\n", examLines),
-            ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
+            ParseAlignment(exam.Letterhead.ExamColumnAlignment), appearance: exam.Appearance));
         foreach (var cell in detailsRow.Cells)
             cell.Padding = new Thickness(4);
 
@@ -75,13 +82,18 @@ public sealed class ExamDocumentBuilder
             Margin = new Thickness(0, 2, 0, 4)
         });
 
-        var questionsTable = CreateTable([11, 160, 9]);
-        AddRow(questionsTable, "ردیف", "سؤالات", "بارم", Grey, true);
+        var questionsTable = CreateTable([11, 160, 9], exam.Appearance);
+        AddRow(questionsTable, "ردیف", "سؤالات", "بارم",
+            ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance,
+            ThemeBrush(exam.Appearance.HeaderTextColor));
 
+        var questionOrdinal = 0;
         foreach (var section in exam.Sections)
         {
             var sectionRow = new TableRow();
-            var sectionCell = CreateCell(section.Title, TextAlignment.Center, Grey, true);
+            var sectionCell = CreateCell(section.Title, TextAlignment.Center,
+                ThemeBrush(exam.Appearance.SectionFillColor), true, exam.Appearance,
+                ThemeBrush(exam.Appearance.SectionTextColor));
             sectionCell.ColumnSpan = 3;
             sectionRow.Cells.Add(sectionCell);
             questionsTable.RowGroups[0].Rows.Add(sectionRow);
@@ -89,33 +101,44 @@ public sealed class ExamDocumentBuilder
             foreach (var question in section.Questions)
             {
                 var row = new TableRow();
-                row.Cells.Add(CreateCell(PersianDigits.ToPersian(question.Number.ToString()), TextAlignment.Center));
+                var questionFill = ThemeBrush(questionOrdinal++ % 2 == 0
+                    ? exam.Appearance.QuestionFillColor
+                    : exam.Appearance.AlternateQuestionFillColor);
+                row.Cells.Add(CreateCell(PersianDigits.ToPersian(question.Number.ToString()),
+                    TextAlignment.Center, questionFill, appearance: exam.Appearance));
 
-                var body = CreateCell(string.Empty, TextAlignment.Right);
-                AddQuestionContent(body, question, exam.Page.QuestionFontSizePt);
+                var body = CreateCell(string.Empty, TextAlignment.Right, questionFill, appearance: exam.Appearance);
+                AddQuestionContent(body, question, exam.Page.QuestionFontSizePt, exam.Appearance);
                 row.Cells.Add(body);
-                row.Cells.Add(CreateCell(PersianDigits.FormatMark(question.Marks), TextAlignment.Center));
+                row.Cells.Add(CreateCell(PersianDigits.FormatMark(question.Marks),
+                    TextAlignment.Center, questionFill, appearance: exam.Appearance));
                 questionsTable.RowGroups[0].Rows.Add(row);
             }
         }
 
         var totalRow = new TableRow();
-        var totalLabel = CreateCell("جمع نمرات", TextAlignment.Center, Grey, true);
+        var totalLabel = CreateCell("جمع نمرات", TextAlignment.Center,
+            ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance,
+            ThemeBrush(exam.Appearance.HeaderTextColor));
         totalLabel.ColumnSpan = 2;
         totalRow.Cells.Add(totalLabel);
-        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam)), TextAlignment.Center, Grey, true));
+        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam)),
+            TextAlignment.Center, ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance,
+            ThemeBrush(exam.Appearance.HeaderTextColor)));
         questionsTable.RowGroups[0].Rows.Add(totalRow);
         document.Blocks.Add(questionsTable);
 
-        var signatureTable = CreateTable([45, 45, 45, 45]);
+        var signatureTable = CreateTable([45, 45, 45, 45], exam.Appearance);
         var signatureHeader = new TableRow();
         foreach (var label in new[] { "نمره به عدد", "نمره به حروف", "تاریخ", "امضای مصحح" })
-            signatureHeader.Cells.Add(CreateCell(label, TextAlignment.Center, Grey, true));
+            signatureHeader.Cells.Add(CreateCell(label, TextAlignment.Center,
+                ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance,
+                ThemeBrush(exam.Appearance.HeaderTextColor)));
         signatureTable.RowGroups[0].Rows.Add(signatureHeader);
 
         var signatureBlank = new TableRow();
         for (var index = 0; index < 4; index++)
-            signatureBlank.Cells.Add(CreateCell(" ", TextAlignment.Center));
+            signatureBlank.Cells.Add(CreateCell(" ", TextAlignment.Center, appearance: exam.Appearance));
         signatureTable.RowGroups[0].Rows.Add(signatureBlank);
         document.Blocks.Add(signatureTable);
 
@@ -167,7 +190,7 @@ public sealed class ExamDocumentBuilder
         var keyFontPt = Math.Clamp(availablePoints / Math.Max(1d, rows * 1.55d), 5.5d, 10d);
         var contentWidthMm = exam.Page.WidthMm - exam.Page.LeftMarginMm - exam.Page.RightMarginMm;
         var columnWidthMm = contentWidthMm / 3d;
-        var table = CreateTable([columnWidthMm, columnWidthMm, columnWidthMm]);
+        var table = CreateTable([columnWidthMm, columnWidthMm, columnWidthMm], exam.Appearance);
 
         for (var rowIndex = 0; rowIndex < rows; rowIndex++)
         {
@@ -178,8 +201,8 @@ public sealed class ExamDocumentBuilder
                 var cell = new TableCell
                 {
                     FlowDirection = FlowDirection.RightToLeft,
-                    BorderBrush = Border,
-                    BorderThickness = new Thickness(0.35),
+                    BorderBrush = ThemeBrush(exam.Appearance.TableBorderColor),
+                    BorderThickness = new Thickness(PreviewBorderWidth(exam.Appearance)),
                     Padding = new Thickness(1, 0, 1, 0),
                     Background = Brushes.White,
                     TextAlignment = TextAlignment.Right
@@ -225,7 +248,11 @@ public sealed class ExamDocumentBuilder
         return document;
     }
 
-    private static void AddQuestionContent(TableCell cell, QuestionItem question, double fontSizePt)
+    private static void AddQuestionContent(
+        TableCell cell,
+        QuestionItem question,
+        double fontSizePt,
+        ExamAppearanceSettings appearance)
     {
         var richContentLoaded = false;
         if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
@@ -271,35 +298,176 @@ public sealed class ExamDocumentBuilder
             });
         }
 
-        foreach (var part in question.Parts)
+        // Legacy documents store parts/options outside the rich-text package.
+        // The in-page editor migrates a question to one complete rich package on
+        // its first edit; do not append those legacy fields a second time.
+        if (!question.RichContentIncludesStructuredContent)
         {
-            cell.Blocks.Add(new Paragraph(new Run(part))
+            foreach (var part in question.Parts)
             {
-                FlowDirection = FlowDirection.RightToLeft,
-                TextAlignment = TextAlignment.Right,
-                Margin = new Thickness(1, 2, 1, 2)
-            });
+                cell.Blocks.Add(new Paragraph(new Run(part))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    Margin = new Thickness(1, 2, 1, 2)
+                });
+            }
+
+            if (question.Options.Count > 0)
+            {
+                cell.Blocks.Add(new Paragraph(new Run(string.Join("     ", question.Options)))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    Margin = new Thickness(1, 2, 1, 2)
+                });
+            }
         }
 
-        if (question.Options.Count > 0)
-        {
-            cell.Blocks.Add(new Paragraph(new Run(string.Join("     ", question.Options)))
-            {
-                FlowDirection = FlowDirection.RightToLeft,
-                TextAlignment = TextAlignment.Right,
-                Margin = new Thickness(1, 2, 1, 2)
-            });
-        }
-
-        AddImageOptions(cell, question.ImageOptions);
+        AddStructuredSubQuestions(cell, question, fontSizePt, appearance);
+        AddImageOptions(cell, question.ImageOptions, appearance);
     }
 
-    private static void AddImageOptions(TableCell parent, IReadOnlyList<QuestionImageOption>? options)
+    private static void AddStructuredSubQuestions(
+        TableCell parent,
+        QuestionItem question,
+        double fontSizePt,
+        ExamAppearanceSettings appearance)
+    {
+        if (question.SubQuestions is null || question.SubQuestions.Count == 0)
+            return;
+
+        var labelColor = ThemeBrush(appearance.AccentColor);
+        var optionBackground = ThemeBrush(appearance.AlternateQuestionFillColor);
+        var fontSize = fontSizePt * 96d / 72d;
+        var optionLabels = new[] { "۱", "۲", "۳", "۴" };
+
+        if (question.Kind == QuestionKind.MultipleChoice)
+        {
+            foreach (var sub in question.SubQuestions)
+            {
+                var prompt = new Paragraph
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    FontSize = fontSize,
+                    FontWeight = FontWeights.SemiBold,
+                    Margin = new Thickness(2, 5, 2, 2)
+                };
+                prompt.Inlines.Add(new Run(sub.Label + ") ")
+                {
+                    Foreground = labelColor,
+                    FontWeight = FontWeights.Bold
+                });
+                prompt.Inlines.Add(new Run(sub.Prompt ?? string.Empty));
+                parent.Blocks.Add(prompt);
+
+                var optionCount = Math.Min(4, sub.Options?.Count ?? 0);
+                var columns = question.MultipleChoiceLayout switch
+                {
+                    "OnePerLine" => 1,
+                    "FourInRow" => 4,
+                    _ => 2
+                };
+                for (var start = 0; start < optionCount; start += columns)
+                {
+                    var paragraphOptions = new Paragraph
+                    {
+                        FlowDirection = FlowDirection.RightToLeft,
+                        TextAlignment = TextAlignment.Right,
+                        FontSize = fontSize,
+                        Margin = new Thickness(2, 1, 2, 2)
+                    };
+                    var end = Math.Min(optionCount, start + columns);
+                    for (var index = start; index < end; index++)
+                    {
+                        if (index > start)
+                            paragraphOptions.Inlines.Add(new Run("        "));
+                        paragraphOptions.Inlines.Add(new Run(
+                            (question.AllowMultipleAnswers ? "☐ " : "◯ ") +
+                            optionLabels[index] + ". " + sub.Options[index]));
+                    }
+                    parent.Blocks.Add(paragraphOptions);
+                }
+            }
+            return;
+        }
+
+        if (question.Kind == QuestionKind.TrueFalse)
+        {
+            foreach (var sub in question.SubQuestions)
+            {
+                var paragraph = new Paragraph
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
+                    FontSize = fontSize,
+                    Margin = new Thickness(2, 3, 2, 3)
+                };
+                paragraph.Inlines.Add(new Run(sub.Label + ") ")
+                {
+                    Foreground = labelColor,
+                    FontWeight = FontWeights.Bold
+                });
+                paragraph.Inlines.Add(new Run(sub.Prompt ?? string.Empty));
+                paragraph.Inlines.Add(new Run("     □ درست     □ نادرست")
+                {
+                    FontWeight = FontWeights.SemiBold
+                });
+                parent.Blocks.Add(paragraph);
+            }
+            return;
+        }
+
+        if (question.Kind == QuestionKind.Matching)
+        {
+            var rows = Math.Max(question.SubQuestions.Count, question.MatchingRightItems?.Count ?? 0);
+            var matchingTable = new Table
+            {
+                CellSpacing = 0,
+                FlowDirection = FlowDirection.RightToLeft,
+                Margin = new Thickness(0, 4, 0, 4)
+            };
+            matchingTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+            matchingTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+            var group = new TableRowGroup();
+            var header = new TableRow();
+            header.Cells.Add(CreateCell("ستون اول — عبارت‌ها", TextAlignment.Center,
+                ThemeBrush(appearance.HeaderFillColor), true, appearance,
+                ThemeBrush(appearance.HeaderTextColor)));
+            header.Cells.Add(CreateCell("ستون دوم — گزینه‌ها", TextAlignment.Center,
+                ThemeBrush(appearance.HeaderFillColor), true, appearance,
+                ThemeBrush(appearance.HeaderTextColor)));
+            group.Rows.Add(header);
+
+            for (var index = 0; index < rows; index++)
+            {
+                var left = index < question.SubQuestions.Count ? question.SubQuestions[index] : null;
+                var right = index < question.MatchingRightItems.Count ? question.MatchingRightItems[index] : string.Empty;
+                var answerBlank = question.MatchingAnswerMode == "letter"
+                    ? "   (........)"
+                    : "   ─────────────────";
+                var leftText = left is null ? string.Empty : left.Label + ") " + left.Prompt + answerBlank;
+                var rightText = PersianDigits.ToPersian((index + 1).ToString()) + ". " + right;
+                var row = new TableRow();
+                row.Cells.Add(CreateCell(leftText, TextAlignment.Right, optionBackground, appearance: appearance));
+                row.Cells.Add(CreateCell(rightText, TextAlignment.Right, Brushes.White, appearance: appearance));
+                group.Rows.Add(row);
+            }
+            matchingTable.RowGroups.Add(group);
+            parent.Blocks.Add(matchingTable);
+        }
+    }
+
+    private static void AddImageOptions(
+        TableCell parent,
+        IReadOnlyList<QuestionImageOption>? options,
+        ExamAppearanceSettings? appearance = null)
     {
         if (options is null || options.All(option => string.IsNullOrWhiteSpace(option.ImageBase64)))
             return;
 
-        var table = CreateTable([80, 80]);
+        var table = CreateTable([80, 80], appearance);
         for (var startIndex = 0; startIndex < 4; startIndex += 2)
         {
             var row = new TableRow();
@@ -314,8 +482,8 @@ public sealed class ExamDocumentBuilder
                 {
                     FlowDirection = FlowDirection.RightToLeft,
                     TextAlignment = TextAlignment.Center,
-                    BorderBrush = Border,
-                    BorderThickness = new Thickness(0.5),
+                    BorderBrush = ThemeBrush(appearance?.TableBorderColor ?? "#CBD5E1"),
+                    BorderThickness = new Thickness(PreviewBorderWidth(appearance)),
                     Padding = new Thickness(3),
                     Background = Brushes.White
                 };
@@ -390,7 +558,7 @@ public sealed class ExamDocumentBuilder
         IsColumnWidthFlexible = false
     };
 
-    private static Table CreateTable(double[] widths)
+    private static Table CreateTable(double[] widths, ExamAppearanceSettings? appearance = null)
     {
         var table = new Table
         {
@@ -404,6 +572,71 @@ public sealed class ExamDocumentBuilder
         return table;
     }
 
+    private static Brush ThemeBrush(string? color)
+    {
+        try
+        {
+            var value = (color ?? "#CBD5E1").Trim();
+            if (!value.StartsWith("#", StringComparison.Ordinal))
+                value = "#" + value;
+            return new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
+        }
+        catch (Exception exception) when (exception is FormatException or NotSupportedException)
+        {
+            return new SolidColorBrush(Color.FromRgb(203, 213, 225));
+        }
+    }
+
+    private static double PreviewBorderWidth(ExamAppearanceSettings? appearance)
+    {
+        var thickness = appearance?.TableBorderThickness ?? 0.8;
+        var style = appearance?.TableBorderStyle ?? "single";
+        var multiplier = style.ToLowerInvariant() switch
+        {
+            "double" => 1.65,
+            "triple" => 2.35,
+            "none" => 0,
+            _ => 1
+        };
+        return Math.Clamp(thickness * multiplier, 0, 6);
+    }
+
+    private static TableCell CreateSpacerCell(ExamAppearanceSettings appearance) => new()
+    {
+        FlowDirection = FlowDirection.RightToLeft,
+        BorderBrush = ThemeBrush(appearance.TableBorderColor),
+        BorderThickness = new Thickness(PreviewBorderWidth(appearance)),
+        Background = ThemeBrush(appearance.LetterheadFillColor),
+        Padding = new Thickness(4)
+    };
+
+    private static TableCell CreateMinistryLogoCell(ExamAppearanceSettings appearance)
+    {
+        var cell = new TableCell
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            BorderBrush = ThemeBrush(appearance.TableBorderColor),
+            BorderThickness = new Thickness(PreviewBorderWidth(appearance)),
+            Padding = new Thickness(6),
+            Background = ThemeBrush(appearance.LetterheadFillColor),
+            TextAlignment = TextAlignment.Center
+        };
+        var logo = new Image
+        {
+            Source = MinistryLogoImage.Get(),
+            Width = Math.Clamp(appearance.MinistryLogoWidth, 56, 220),
+            Height = Math.Clamp(appearance.MinistryLogoHeight, 48, 180),
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        cell.Blocks.Add(new BlockUIContainer(logo)
+        {
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0)
+        });
+        return cell;
+    }
+
     private static TextAlignment ParseAlignment(string? alignment) =>
         alignment?.ToLowerInvariant() switch
         {
@@ -412,29 +645,20 @@ public sealed class ExamDocumentBuilder
             _ => TextAlignment.Right
         };
 
-    private static TableCell CreateMinistryTextCell(string text, bool showBismillah)
+    private static TableCell CreateMinistryTextCell(
+        string text,
+        bool showBismillah,
+        ExamAppearanceSettings appearance)
     {
         var cell = new TableCell
         {
             FlowDirection = FlowDirection.RightToLeft,
-            BorderBrush = Border,
-            BorderThickness = new Thickness(0.6),
+            BorderBrush = ThemeBrush(appearance.TableBorderColor),
+            BorderThickness = new Thickness(PreviewBorderWidth(appearance)),
             Padding = new Thickness(3),
-            Background = Brushes.White,
+            Background = ThemeBrush(appearance.LetterheadFillColor),
             TextAlignment = TextAlignment.Center
         };
-
-        var logo = new Image
-        {
-            Source = MinistryLogoImage.Get(),
-            Width = 27,
-            Height = 27,
-            Stretch = Stretch.Uniform,
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        cell.Blocks.Add(new BlockUIContainer(logo) { TextAlignment = TextAlignment.Center });
-
-        if (showBismillah)
         {
             cell.Blocks.Add(new Paragraph(new Run("بسمه تعالی"))
             {
@@ -462,13 +686,19 @@ public sealed class ExamDocumentBuilder
         return cell;
     }
 
-    private static TableCell CreateCell(string text, TextAlignment alignment, Brush? background = null, bool bold = false)
+    private static TableCell CreateCell(
+        string text,
+        TextAlignment alignment,
+        Brush? background = null,
+        bool bold = false,
+        ExamAppearanceSettings? appearance = null,
+        Brush? foreground = null)
     {
         var cell = new TableCell
         {
             FlowDirection = FlowDirection.RightToLeft,
-            BorderBrush = Border,
-            BorderThickness = new Thickness(0.6),
+            BorderBrush = ThemeBrush(appearance?.TableBorderColor ?? "#CBD5E1"),
+            BorderThickness = new Thickness(PreviewBorderWidth(appearance)),
             Padding = new Thickness(3),
             Background = background ?? Brushes.White,
             TextAlignment = alignment
@@ -481,18 +711,27 @@ public sealed class ExamDocumentBuilder
                 FlowDirection = FlowDirection.RightToLeft,
                 TextAlignment = alignment,
                 FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+                Foreground = foreground ?? Brushes.Black,
                 Margin = new Thickness(1, 2, 1, 2)
             });
         }
         return cell;
     }
 
-    private static void AddRow(Table table, string first, string second, string third, Brush? background = null, bool bold = false)
+    private static void AddRow(
+        Table table,
+        string first,
+        string second,
+        string third,
+        Brush? background = null,
+        bool bold = false,
+        ExamAppearanceSettings? appearance = null,
+        Brush? foreground = null)
     {
         var row = new TableRow();
-        row.Cells.Add(CreateCell(first, TextAlignment.Center, background, bold));
-        row.Cells.Add(CreateCell(second, TextAlignment.Center, background, bold));
-        row.Cells.Add(CreateCell(third, TextAlignment.Center, background, bold));
+        row.Cells.Add(CreateCell(first, TextAlignment.Center, background, bold, appearance, foreground));
+        row.Cells.Add(CreateCell(second, TextAlignment.Center, background, bold, appearance, foreground));
+        row.Cells.Add(CreateCell(third, TextAlignment.Center, background, bold, appearance, foreground));
         table.RowGroups[0].Rows.Add(row);
     }
 }

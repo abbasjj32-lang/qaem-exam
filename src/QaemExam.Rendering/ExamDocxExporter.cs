@@ -40,31 +40,44 @@ public sealed class ExamDocxExporter
         AddLetterhead(body, mainPart, exam);
         body.Append(CreateParagraph("برگه آزمون", exam.Page.PersianFontFamily, 10, true, W.JustificationValues.Center));
 
-        var questionsTable = CreateTable([700, 8700, 900]);
-        AddTableRow(questionsTable, ["ردیف", "سؤالات", "بارم"], exam.Page.PersianFontFamily, true, true);
+        var questionsTable = CreateTable([700, 8700, 900], exam.Appearance);
+        AddTableRow(questionsTable, ["ردیف", "سؤالات", "بارم"], exam.Page.PersianFontFamily,
+            true, true, exam.Appearance, ParseAppearanceHeaderTextColor(exam.Appearance));
         uint richDrawingId = 1000;
         uint richPictureId = 1000;
+        var questionOrdinal = 0;
         foreach (var section in exam.Sections)
         {
             var sectionRow = new W.TableRow();
             var sectionCell = new W.TableCell();
-            sectionCell.Append(new W.TableCellProperties(new W.GridSpan { Val = 3 }));
-            sectionCell.Append(CreateParagraph(section.Title, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
+            sectionCell.Append(new W.TableCellProperties(
+                new W.GridSpan { Val = 3 },
+                new W.Shading { Fill = ParseAppearanceSectionFillColor(exam.Appearance) }));
+            sectionCell.Append(CreateParagraph(section.Title, exam.Page.PersianFontFamily,
+                exam.Page.BodyFontSizePt, true, W.JustificationValues.Center,
+                color: ParseAppearanceSectionTextColor(exam.Appearance)));
             sectionRow.Append(sectionCell);
             questionsTable.Append(sectionRow);
 
             foreach (var question in section.Questions)
             {
                 var row = new W.TableRow();
-                row.Append(CreateTextCell(PersianDigits.ToPersian(question.Number.ToString()), exam.Page.PersianFontFamily,
-                    exam.Page.BodyFontSizePt, false, W.JustificationValues.Center));
+                var questionFill = questionOrdinal++ % 2 == 0
+                    ? ParseAppearanceQuestionFillColor(exam.Appearance)
+                    : ParseAppearanceAlternateQuestionFillColor(exam.Appearance);
+                var numberCell = CreateTextCell(PersianDigits.ToPersian(question.Number.ToString()),
+                    exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, false, W.JustificationValues.Center);
+                SetCellFill(numberCell, questionFill);
+                row.Append(numberCell);
 
                 var bodyCell = new W.TableCell();
-                bodyCell.Append(new W.TableCellProperties(new W.TableCellWidth
-                {
-                    Width = "8700",
-                    Type = W.TableWidthUnitValues.Dxa
-                }));
+                bodyCell.Append(new W.TableCellProperties(
+                    new W.TableCellWidth
+                    {
+                        Width = "8700",
+                        Type = W.TableWidthUnitValues.Dxa
+                    },
+                    new W.Shading { Fill = questionFill }));
                 var richContentLoaded = QBankRichContentDocxWriter.TryAppend(
                     bodyCell,
                     mainPart,
@@ -81,31 +94,39 @@ public sealed class ExamDocxExporter
                         exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
                 }
 
-                foreach (var part in question.Parts)
-                    bodyCell.Append(CreateParagraph(part, exam.Page.PersianFontFamily,
-                        exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
-                if (question.Options.Count > 0)
-                    bodyCell.Append(CreateParagraph(string.Join("     ", question.Options), exam.Page.PersianFontFamily,
-                        exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
+                if (!question.RichContentIncludesStructuredContent)
+                {
+                    foreach (var part in question.Parts)
+                        bodyCell.Append(CreateParagraph(part, exam.Page.PersianFontFamily,
+                            exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
+                    if (question.Options.Count > 0)
+                        bodyCell.Append(CreateParagraph(string.Join("     ", question.Options), exam.Page.PersianFontFamily,
+                            exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
+                }
+                AddStructuredSubQuestions(bodyCell, question, exam.Page.PersianFontFamily,
+                    exam.Page.QuestionFontSizePt, exam.Appearance);
                 if (question.ImageOptions.Any(option => !string.IsNullOrWhiteSpace(option.ImageBase64)))
                     AddImageOptionGrid(bodyCell, mainPart, question.ImageOptions,
-                        exam.Page.PersianFontFamily, exam.Page.QuestionFontSizePt);
+                        exam.Page.PersianFontFamily, exam.Page.QuestionFontSizePt, exam.Appearance);
                 row.Append(bodyCell);
 
-                row.Append(CreateTextCell(PersianDigits.FormatMark(question.Marks), exam.Page.PersianFontFamily,
-                    exam.Page.BodyFontSizePt, false, W.JustificationValues.Center));
+                var markCell = CreateTextCell(PersianDigits.FormatMark(question.Marks),
+                    exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, false, W.JustificationValues.Center);
+                SetCellFill(markCell, questionFill);
+                row.Append(markCell);
                 questionsTable.Append(row);
             }
         }
 
         AddTableRow(questionsTable, ["", "جمع نمرات", PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam))],
-            exam.Page.PersianFontFamily, true, true);
+            exam.Page.PersianFontFamily, true, true, exam.Appearance,
+            ParseAppearanceHeaderTextColor(exam.Appearance));
         body.Append(questionsTable);
 
-        var signatures = CreateTable([2550, 2550, 2550, 2550]);
+        var signatures = CreateTable([2550, 2550, 2550, 2550], exam.Appearance);
         AddTableRow(signatures, ["نمره به عدد", "نمره به حروف", "تاریخ", "امضای مصحح"],
-            exam.Page.PersianFontFamily, true, true);
-        AddTableRow(signatures, [" ", " ", " ", " "], exam.Page.PersianFontFamily, false, false);
+            exam.Page.PersianFontFamily, true, true, exam.Appearance);
+        AddTableRow(signatures, [" ", " ", " ", " "], exam.Page.PersianFontFamily, false, false, exam.Appearance);
         body.Append(signatures);
         body.Append(CreateParagraph("موفق و سربلند باشید ....", exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
 
@@ -135,15 +156,37 @@ public sealed class ExamDocxExporter
 
     private static void AddLetterhead(W.Body body, MainDocumentPart mainPart, ExamDocument exam)
     {
-        var table = CreateTable([3400, 3400, 3400]);
-
-        // Row 1: the Ministry crest alone, centered across the complete letterhead.
+        var table = CreateTable([3400, 3400, 3400], exam.Appearance);
         var logoRow = new W.TableRow();
+
+        W.TableCell CreateBorderlessCell()
+        {
+            var cell = new W.TableCell();
+            cell.Append(new W.TableCellProperties(
+                new W.TableCellWidth { Width = "3400", Type = W.TableWidthUnitValues.Dxa },
+                new W.TableCellBorders(
+                    new W.TopBorder { Val = W.BorderValues.Nil },
+                    new W.LeftBorder { Val = W.BorderValues.Nil },
+                    new W.BottomBorder { Val = W.BorderValues.Nil },
+                    new W.RightBorder { Val = W.BorderValues.Nil })));
+            cell.Append(new W.Paragraph());
+            return cell;
+        }
+
+        logoRow.Append(CreateBorderlessCell());
         var logoCell = new W.TableCell();
+        var logoBorder = ParseAppearanceBorderStyle(exam.Appearance);
+        var logoBorderSize = ParseAppearanceBorderSize(exam.Appearance);
+        var logoBorderColor = ParseAppearanceBorderColor(exam.Appearance);
         logoCell.Append(new W.TableCellProperties(
-            new W.TableCellWidth { Width = "10200", Type = W.TableWidthUnitValues.Dxa },
-            new W.GridSpan { Val = 3 },
-            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center }));
+            new W.TableCellWidth { Width = "3400", Type = W.TableWidthUnitValues.Dxa },
+            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center },
+            new W.TableCellBorders(
+                new W.TopBorder { Val = logoBorder, Size = logoBorderSize, Color = logoBorderColor },
+                new W.LeftBorder { Val = logoBorder, Size = logoBorderSize, Color = logoBorderColor },
+                new W.BottomBorder { Val = logoBorder, Size = logoBorderSize, Color = logoBorderColor },
+                new W.RightBorder { Val = logoBorder, Size = logoBorderSize, Color = logoBorderColor }),
+            new W.Shading { Fill = ParseAppearanceLetterheadFillColor(exam.Appearance) }));
         try
         {
             var bitmap = MinistryLogoImage.Get();
@@ -152,20 +195,21 @@ public sealed class ExamDocxExporter
             using var png = new MemoryStream();
             encoder.Save(png);
             png.Position = 0;
-
             var imagePart = mainPart.AddImagePart(ImagePartType.Png);
             imagePart.FeedData(png);
             var relationshipId = mainPart.GetIdOfPart(imagePart);
-            logoCell.Append(CreatePictureParagraph(relationshipId, 48, 38, 1U, 0U));
+            var logoHeight = Math.Clamp(exam.Appearance.MinistryLogoHeight, 48, 180);
+            var logoWidth = Math.Clamp(exam.Appearance.MinistryLogoWidth, 56, 220);
+            logoCell.Append(CreatePictureParagraph(relationshipId, (int)logoWidth, (int)logoHeight, 1U, 0U));
         }
         catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException)
         {
             throw new InvalidOperationException("The Ministry crest could not be embedded in the Word document.", exception);
         }
         logoRow.Append(logoCell);
+        logoRow.Append(CreateBorderlessCell());
         table.Append(logoRow);
 
-        // Row 2: all three information columns start beneath the logo row.
         var detailsRow = new W.TableRow();
         var studentLines = new List<string>
         {
@@ -180,35 +224,31 @@ public sealed class ExamDocxExporter
         if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentIdNumberLabel))
             studentLines.Add(exam.Letterhead.StudentIdNumberLabel);
 
-        var studentCell = new W.TableCell();
-        studentCell.Append(new W.TableCellProperties(new W.TableCellWidth
+        W.TableCell CreateDetailsCell(IEnumerable<string> lines, W.JustificationValues alignment, bool bold = false)
         {
-            Width = "3400",
-            Type = W.TableWidthUnitValues.Dxa
-        }));
-        foreach (var line in studentLines.Where(line => !string.IsNullOrWhiteSpace(line)))
-            studentCell.Append(CreateParagraph(line, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, false,
-                ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
-        if (!studentCell.Elements<W.Paragraph>().Any())
-            studentCell.Append(new W.Paragraph());
-        detailsRow.Append(studentCell);
-
-        var ministryTextCell = new W.TableCell();
-        ministryTextCell.Append(new W.TableCellProperties(new W.TableCellWidth
-        {
-            Width = "3400",
-            Type = W.TableWidthUnitValues.Dxa
-        }));
-        if (exam.Letterhead.ShowBismillah)
-            ministryTextCell.Append(CreateParagraph("بسمه تعالی", exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
-        foreach (var line in new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName })
-        {
-            if (!string.IsNullOrWhiteSpace(line))
-                ministryTextCell.Append(CreateParagraph(line, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
+            var cell = new W.TableCell();
+            cell.Append(new W.TableCellProperties(
+                new W.TableCellWidth { Width = "3400", Type = W.TableWidthUnitValues.Dxa },
+                new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Top },
+                new W.Shading { Fill = ParseAppearanceLetterheadFillColor(exam.Appearance) }));
+            foreach (var line in lines.Where(value => !string.IsNullOrWhiteSpace(value)))
+                cell.Append(CreateParagraph(line, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt,
+                    bold, alignment));
+            if (!cell.Elements<W.Paragraph>().Any())
+                cell.Append(new W.Paragraph());
+            return cell;
         }
-        if (!ministryTextCell.Elements<W.Paragraph>().Any())
-            ministryTextCell.Append(new W.Paragraph());
-        detailsRow.Append(ministryTextCell);
+
+        detailsRow.Append(CreateDetailsCell(
+            studentLines,
+            ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
+
+        var ministryLines = new List<string>();
+        if (exam.Letterhead.ShowBismillah)
+            ministryLines.Add("بسمه تعالی");
+        ministryLines.AddRange(new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName });
+        detailsRow.Append(CreateDetailsCell(ministryLines,
+            W.JustificationValues.Center, bold: true));
 
         var examLines = new List<string>();
         if (!string.IsNullOrWhiteSpace(exam.Letterhead.ExamTitle))
@@ -222,22 +262,95 @@ public sealed class ExamDocxExporter
         var date = PersianExamDate.Format(exam.Letterhead);
         if (!string.IsNullOrWhiteSpace(date))
             examLines.Add($"تاریخ: {date}");
-
-        var examCell = new W.TableCell();
-        examCell.Append(new W.TableCellProperties(new W.TableCellWidth
-        {
-            Width = "3400",
-            Type = W.TableWidthUnitValues.Dxa
-        }));
-        foreach (var line in examLines)
-            examCell.Append(CreateParagraph(line, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, false,
-                ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
-        if (!examCell.Elements<W.Paragraph>().Any())
-            examCell.Append(new W.Paragraph());
-        detailsRow.Append(examCell);
-
+        detailsRow.Append(CreateDetailsCell(examLines,
+            ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
         table.Append(detailsRow);
         body.Append(table);
+    }
+
+    private static void AddStructuredSubQuestions(
+        W.TableCell parentCell,
+        QuestionItem question,
+        string font,
+        double fontSize,
+        ExamAppearanceSettings appearance)
+    {
+        if (question.SubQuestions is null || question.SubQuestions.Count == 0)
+            return;
+
+        if (question.Kind == QuestionKind.MultipleChoice)
+        {
+            var optionLabels = new[] { "۱", "۲", "۳", "۴" };
+            foreach (var sub in question.SubQuestions)
+            {
+                parentCell.Append(CreateParagraph(sub.Label + ") " + sub.Prompt, font,
+                    fontSize, true, W.JustificationValues.Right,
+                    color: ParseAppearanceSectionTextColor(appearance)));
+                var options = (sub.Options ?? []).Take(4)
+                    .Select((text, index) => (text, index)).ToList();
+                var columns = question.MultipleChoiceLayout switch
+                {
+                    "OnePerLine" => 1,
+                    "FourInRow" => 4,
+                    _ => 2
+                };
+                for (var start = 0; start < options.Count; start += columns)
+                {
+                    var rowOptions = options.Skip(start).Take(columns).Select(option =>
+                    {
+                        var marker = question.AllowMultipleAnswers ? "☐ " : "◯ ";
+                        return marker + optionLabels[option.index] + ". " + option.text;
+                    });
+                    parentCell.Append(CreateParagraph(string.Join("        ", rowOptions),
+                        font, fontSize, false, W.JustificationValues.Right));
+                }
+            }
+            return;
+        }
+
+        if (question.Kind == QuestionKind.TrueFalse)
+        {
+            foreach (var sub in question.SubQuestions)
+                parentCell.Append(CreateParagraph(
+                    sub.Label + ") " + sub.Prompt + "     □ درست     □ نادرست",
+                    font, fontSize, false, W.JustificationValues.Right));
+            return;
+        }
+
+        if (question.Kind == QuestionKind.Matching)
+        {
+            var table = CreateTable([4350, 4350], appearance);
+            AddTableRow(table, ["ستون اول — عبارت‌ها", "ستون دوم — گزینه‌ها"],
+                font, true, true, appearance, ParseAppearanceHeaderTextColor(appearance));
+            var rows = Math.Max(question.SubQuestions.Count, question.MatchingRightItems?.Count ?? 0);
+            for (var index = 0; index < rows; index++)
+            {
+                var left = index < question.SubQuestions.Count ? question.SubQuestions[index] : null;
+                var right = index < question.MatchingRightItems.Count ? question.MatchingRightItems[index] : string.Empty;
+                var blank = question.MatchingAnswerMode == "letter"
+                    ? "   (........)"
+                    : "   ─────────────────";
+                var leftCell = CreateTextCell(left is null ? string.Empty : left.Label + ") " + left.Prompt + blank,
+                    font, fontSize, false, W.JustificationValues.Right);
+                var rightCell = CreateTextCell(
+                    PersianDigits.ToPersian((index + 1).ToString()) + ". " + right,
+                    font, fontSize, false, W.JustificationValues.Right);
+                SetCellFill(leftCell, ParseAppearanceAlternateQuestionFillColor(appearance));
+                table.Append(new W.TableRow(leftCell, rightCell));
+            }
+            parentCell.Append(table);
+        }
+    }
+
+    private static void SetCellFill(W.TableCell cell, string fill)
+    {
+        var properties = cell.GetFirstChild<W.TableCellProperties>();
+        if (properties is null)
+        {
+            properties = new W.TableCellProperties();
+            cell.PrependChild(properties);
+        }
+        properties.Append(new W.Shading { Fill = fill });
     }
 
     private static void AddImageOptionGrid(
@@ -245,10 +358,11 @@ public sealed class ExamDocxExporter
         MainDocumentPart mainPart,
         IReadOnlyList<QuestionImageOption> options,
         string font,
-        double fontSize)
+        double fontSize,
+        ExamAppearanceSettings? appearance = null)
     {
         var visibleOptions = options.Take(4).ToArray();
-        var table = CreateTable([4350, 4350]);
+        var table = CreateTable([4350, 4350], appearance);
 
         for (var rowIndex = 0; rowIndex < 2; rowIndex++)
         {
@@ -318,7 +432,7 @@ public sealed class ExamDocxExporter
         var availablePoints = Math.Max(120d, pageHeightPoints - 42d);
         var keyFontSize = Math.Clamp(availablePoints / Math.Max(1d, rows * 1.55d), 5.5d, 10d);
 
-        var table = CreateTable([3000, 3000, 3000]);
+        var table = CreateTable([3000, 3000, 3000], exam.Appearance);
         var tableWidth = table.GetFirstChild<W.TableProperties>()?.GetFirstChild<W.TableWidth>();
         if (tableWidth is not null)
         {
@@ -350,19 +464,76 @@ public sealed class ExamDocxExporter
         body.Append(table);
     }
 
-    private static W.Table CreateTable(uint[] columnWidths)
+    private static W.BorderValues ParseAppearanceBorderStyle(ExamAppearanceSettings? appearance) =>
+        (appearance?.TableBorderStyle ?? "single").ToLowerInvariant() switch
+        {
+            "double" => W.BorderValues.Double,
+            "triple" => W.BorderValues.Triple,
+            "none" => W.BorderValues.Nil,
+            _ => W.BorderValues.Single
+        };
+
+    private static uint ParseAppearanceBorderSize(ExamAppearanceSettings? appearance)
+    {
+        var value = Math.Clamp(appearance?.TableBorderThickness ?? 0.8, 0.25, 4.0);
+        return (uint)Math.Clamp(Math.Round(value * 8d), 1d, 32d);
+    }
+
+    private static string ParseAppearanceBorderColor(ExamAppearanceSettings? appearance)
+    {
+        var value = (appearance?.TableBorderColor ?? "#CBD5E1").Trim().TrimStart('#');
+        return value.Length == 6 && value.All(Uri.IsHexDigit) ? value.ToUpperInvariant() : "CBD5E1";
+    }
+
+    private static string NormalizeAppearanceColor(string? value, string fallback)
+    {
+        var color = (value ?? fallback).Trim().TrimStart('#');
+        return color.Length == 6 && color.All(Uri.IsHexDigit) ? color.ToUpperInvariant() : fallback.TrimStart('#').ToUpperInvariant();
+    }
+
+    private static string ParseAppearanceHeaderTextColor(ExamAppearanceSettings? appearance) =>
+        NormalizeAppearanceColor(appearance?.HeaderTextColor, "#263B50");
+
+    private static string ParseAppearanceSectionTextColor(ExamAppearanceSettings? appearance) =>
+        NormalizeAppearanceColor(appearance?.SectionTextColor, "#0F4C81");
+
+    private static string ParseAppearanceLetterheadFillColor(ExamAppearanceSettings? appearance) =>
+        NormalizeAppearanceColor(appearance?.LetterheadFillColor, "#FFFFFF");
+
+    private static string ParseAppearanceQuestionFillColor(ExamAppearanceSettings? appearance) =>
+        NormalizeAppearanceColor(appearance?.QuestionFillColor, "#FFFFFF");
+
+    private static string ParseAppearanceAlternateQuestionFillColor(ExamAppearanceSettings? appearance) =>
+        NormalizeAppearanceColor(appearance?.AlternateQuestionFillColor, "#FAFCFE");
+
+    private static string ParseAppearanceFillColor(ExamAppearanceSettings? appearance)
+    {
+        var value = (appearance?.HeaderFillColor ?? "#EEF2F6").Trim().TrimStart('#');
+        return value.Length == 6 && value.All(Uri.IsHexDigit) ? value.ToUpperInvariant() : "EEF2F6";
+    }
+
+    private static string ParseAppearanceSectionFillColor(ExamAppearanceSettings? appearance)
+    {
+        var value = (appearance?.SectionFillColor ?? "#F8FAFC").Trim().TrimStart('#');
+        return value.Length == 6 && value.All(Uri.IsHexDigit) ? value.ToUpperInvariant() : "F8FAFC";
+    }
+
+    private static W.Table CreateTable(uint[] columnWidths, ExamAppearanceSettings? appearance = null)
     {
         var table = new W.Table();
+        var border = ParseAppearanceBorderStyle(appearance);
+        var size = ParseAppearanceBorderSize(appearance);
+        var color = ParseAppearanceBorderColor(appearance);
         table.AppendChild(new W.TableProperties(
             new W.BiDiVisual(),
             new W.TableWidth { Width = "5000", Type = W.TableWidthUnitValues.Pct },
             new W.TableBorders(
-                new W.TopBorder { Val = W.BorderValues.Single, Size = 4U },
-                new W.LeftBorder { Val = W.BorderValues.Single, Size = 4U },
-                new W.BottomBorder { Val = W.BorderValues.Single, Size = 4U },
-                new W.RightBorder { Val = W.BorderValues.Single, Size = 4U },
-                new W.InsideHorizontalBorder { Val = W.BorderValues.Single, Size = 4U },
-                new W.InsideVerticalBorder { Val = W.BorderValues.Single, Size = 4U })));
+                new W.TopBorder { Val = border, Size = size, Color = color },
+                new W.LeftBorder { Val = border, Size = size, Color = color },
+                new W.BottomBorder { Val = border, Size = size, Color = color },
+                new W.RightBorder { Val = border, Size = size, Color = color },
+                new W.InsideHorizontalBorder { Val = border, Size = size, Color = color },
+                new W.InsideVerticalBorder { Val = border, Size = size, Color = color })));
 
         var grid = new W.TableGrid();
         foreach (var width in columnWidths)
@@ -372,29 +543,37 @@ public sealed class ExamDocxExporter
     }
 
     private static void AddTableRow(W.Table table, IReadOnlyList<string> values, string font,
-        bool bold, bool header)
+        bool bold, bool header, ExamAppearanceSettings? appearance = null, string? textColor = null)
     {
         var row = new W.TableRow();
         foreach (var value in values)
-            row.Append(CreateTextCell(value, font, 11, bold || header,
-                W.JustificationValues.Center));
+        {
+            var cell = CreateTextCell(value, font, 11, bold || header,
+                W.JustificationValues.Center, header ? textColor : null);
+            if (header)
+                cell.GetFirstChild<W.TableCellProperties>()?.Append(new W.Shading
+                {
+                    Fill = ParseAppearanceFillColor(appearance)
+                });
+            row.Append(cell);
+        }
         table.Append(row);
     }
 
     private static W.TableCell CreateTextCell(string text, string font, double size, bool bold,
-        W.JustificationValues alignment)
+        W.JustificationValues alignment, string? textColor = null)
     {
         var cell = new W.TableCell();
         cell.Append(new W.TableCellProperties(new W.TableCellVerticalAlignment
         {
             Val = W.TableVerticalAlignmentValues.Center
         }));
-        cell.Append(CreateParagraph(text, font, size, bold, alignment));
+        cell.Append(CreateParagraph(text, font, size, bold, alignment, color: textColor));
         return cell;
     }
 
     private static W.Paragraph CreateParagraph(string? text, string font, double size, bool bold,
-        W.JustificationValues alignment, bool pageBreakBefore = false)
+        W.JustificationValues alignment, bool pageBreakBefore = false, string? color = null)
     {
         var runProperties = new W.RunProperties(
             new W.RunFonts
@@ -406,6 +585,8 @@ public sealed class ExamDocxExporter
             });
         if (bold)
             runProperties.Append(new W.Bold(), new W.BoldComplexScript());
+        if (!string.IsNullOrWhiteSpace(color))
+            runProperties.Append(new W.Color { Val = NormalizeAppearanceColor(color, "#000000") });
         runProperties.Append(
             new W.FontSize { Val = HalfPoints(size) },
             new W.FontSizeComplexScript { Val = HalfPoints(size) },

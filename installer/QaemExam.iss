@@ -1,10 +1,10 @@
 #define MyAppName "Qaem Exam Maker"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.2.0"
+  #define MyAppVersion "0.3.0-beta.2"
 #endif
 #define MyAppPublisher "Qaem System"
 #define MyAppExeName "QaemExam.exe"
-#define ProductKeyHash "921E0EEAF35F9C088346622AC9D60C5AB777C2BF4A81E033F8136391CD9D1F55"
+#define ProductKeyHash "5EB015653A5FE316FD3307E30ADFC9ECF35A112755B63DB312595658E6FCC599"
 
 [Setup]
 AppId={{8E4C126A-8E0C-4CB1-AB0C-4B7E7C8B22D2}
@@ -18,8 +18,8 @@ ArchitecturesInstallIn64BitMode=x64
 MinVersion=10.0
 PrivilegesRequired=admin
 WizardStyle=modern
-SetupIconFile=..\src\QaemExam.Desktop\Assets\qaemexam.ico
-UninstallDisplayIcon={app}\{#MyAppExeName}
+SetupIconFile=..\assets\qaemexam.ico
+UninstallDisplayIcon={app}\Assets\qaemexam.ico
 OutputDir=..\artifacts
 OutputBaseFilename=QaemExam-Setup
 Compression=lzma2
@@ -34,24 +34,33 @@ VersionInfoDescription={#MyAppName} installer
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"; Flags: checkedonce
+
+[Dirs]
+Name: "{commonappdata}\QaemSystem\QaemExam"; Permissions: users-modify
 
 [Files]
+Source: "..\assets\qaemexam.ico"; DestDir: "{app}\Assets"; Flags: ignoreversion
 Source: "..\artifacts\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; Tasks: desktopicon
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\Assets\qaemexam.ico"; IconIndex: 0
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\Assets\qaemexam.ico"; IconIndex: 0; Tasks: desktopicon
 
 [Registry]
 Root: HKLM64; Subkey: "SOFTWARE\QaemSystem\QaemExam"; Flags: uninsdeletekey
 Root: HKLM64; Subkey: "SOFTWARE\QaemSystem\QaemExam"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"; Flags: uninsdeletevalue
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{commonappdata}\QaemSystem\QaemExam"
+
 [Code]
 var
   SerialPage: TWizardPage;
   SerialBoxes: array[0..3] of TNewEdit;
+  SerialPasteButton: TNewButton;
   ActivationAccepted: Boolean;
+  UpdatingSerialBoxes: Boolean;
 
 function NormalizeKey(Value: String): String;
 var
@@ -89,12 +98,178 @@ begin
     (CompareText(GetSHA256OfString(KeyText), '{#ProductKeyHash}') = 0);
 end;
 
+function GetSerialIndex(Sender: TObject): Integer;
+var
+  I: Integer;
+begin
+  Result := -1;
+  for I := 0 to 3 do
+    if SerialBoxes[I] = Sender then
+    begin
+      Result := I;
+      Exit;
+    end;
+end;
+
+procedure DistributeSerial(Value: String; StartIndex: Integer);
+var
+  I: Integer;
+  Chunk: String;
+begin
+  UpdatingSerialBoxes := True;
+  try
+    for I := 0 to 3 do
+    begin
+      Chunk := '';
+      if I >= StartIndex then
+      begin
+        Chunk := Copy(Value, (I - StartIndex) * 4 + 1, 4);
+        SerialBoxes[I].Text := Chunk;
+      end;
+    end;
+  finally
+    UpdatingSerialBoxes := False;
+  end;
+
+  if Length(Value) >= 16 then
+    WizardForm.ActiveControl := SerialBoxes[3]
+  else if StartIndex < 3 then
+  begin
+    I := StartIndex + (Length(Value) div 4);
+    if I > 3 then
+      I := 3;
+    WizardForm.ActiveControl := SerialBoxes[I];
+  end
+  else
+    WizardForm.ActiveControl := SerialBoxes[3];
+end;
+
+procedure SerialBoxChange(Sender: TObject);
+var
+  Index: Integer;
+  KeyText: String;
+begin
+  if UpdatingSerialBoxes then
+    Exit;
+
+  Index := GetSerialIndex(Sender);
+  if Index < 0 then
+    Exit;
+
+  KeyText := NormalizeKey(SerialBoxes[Index].Text);
+
+  // A full key pasted into any field is spread over all four segments.
+  if Length(KeyText) = 16 then
+  begin
+    DistributeSerial(KeyText, 0);
+    Exit;
+  end;
+
+  if Length(KeyText) > 16 then
+  begin
+    DistributeSerial('', 0);
+    Exit;
+  end;
+
+  // Multi-character pastes and pasted values containing separators are normalized
+  // and carried forward, while ordinary typing advances after each four digits.
+  if Length(KeyText) > 4 then
+  begin
+    if Length(KeyText) > (4 - Index) * 4 then
+      Index := 0;
+    DistributeSerial(KeyText, Index);
+    Exit;
+  end;
+
+  UpdatingSerialBoxes := True;
+  try
+    if SerialBoxes[Index].Text <> KeyText then
+      SerialBoxes[Index].Text := KeyText;
+  finally
+    UpdatingSerialBoxes := False;
+  end;
+
+  if Length(KeyText) = 4 then
+  begin
+    if Index < 3 then
+      WizardForm.ActiveControl := SerialBoxes[Index + 1]
+    else
+      WizardForm.ActiveControl := WizardForm.NextButton;
+  end;
+end;
+
+procedure SerialBoxKeyPress(Sender: TObject; var Key: Char);
+begin
+  // Leave Ctrl/Alt shortcuts (including Ctrl+V) to the native edit control.
+  if (Ord(Key) < 32) or (Key = #8) then
+    Exit;
+
+  if Pos(Key, '0123456789۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩') = 0 then
+    Key := #0;
+end;
+
+procedure PasteMasterKey;
+var
+  I: Integer;
+begin
+  UpdatingSerialBoxes := True;
+  try
+    for I := 0 to 3 do
+      SerialBoxes[I].Text := '';
+  finally
+    UpdatingSerialBoxes := False;
+  end;
+
+  WizardForm.ActiveControl := SerialBoxes[0];
+  SerialBoxes[0].SelStart := 0;
+  SerialBoxes[0].SelLength := 0;
+  SendMessage(SerialBoxes[0].Handle, $0302, 0, 0); // WM_PASTE
+end;
+
+procedure SerialBoxKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+var
+  Index: Integer;
+begin
+  if (Key = Ord('V')) and (ssCtrl in Shift) then
+  begin
+    Key := 0;
+    PasteMasterKey;
+    Exit;
+  end;
+
+  if (Key = 8) and (Sender is TNewEdit) then
+  begin
+    Index := GetSerialIndex(Sender);
+    if (Index > 0) and (SerialBoxes[Index].Text = '') then
+    begin
+      Key := 0;
+      WizardForm.ActiveControl := SerialBoxes[Index - 1];
+      SerialBoxes[Index - 1].SelStart := Length(SerialBoxes[Index - 1].Text);
+    end;
+  end;
+end;
+
+procedure SerialPasteButtonClick(Sender: TObject);
+begin
+  PasteMasterKey;
+end;
+
+function GetSerialValue: String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to 3 do
+    Result := Result + NormalizeKey(SerialBoxes[I].Text);
+end;
+
 function InitializeSetup: Boolean;
 var
   SilentKey: String;
 begin
   Result := True;
   ActivationAccepted := False;
+  UpdatingSerialBoxes := False;
 
   if WizardSilent then
   begin
@@ -108,20 +283,13 @@ begin
   end;
 end;
 
-procedure SerialBoxKeyPress(Sender: TObject; var Key: Char);
-begin
-  if (Key = #8) or ((Key >= '0') and (Key <= '9')) then
-    Exit;
-  Key := #0;
-end;
-
 procedure InitializeWizard;
 var
   I: Integer;
   L: TNewStaticText;
 begin
   SerialPage := CreateCustomPage(wpWelcome, 'Product Activation',
-    'Enter your 16-digit product key. The license will be bound to this computer.');
+    'Enter the 16-digit master key. This installation will be bound to this computer.');
 
   L := TNewStaticText.Create(SerialPage);
   L.Parent := SerialPage.Surface;
@@ -137,22 +305,40 @@ begin
     SerialBoxes[I].Left := ScaleX(8) + I * (ScaleX(84) + ScaleX(10));
     SerialBoxes[I].Top := ScaleY(52);
     SerialBoxes[I].Width := ScaleX(84);
-    SerialBoxes[I].MaxLength := 4;
+    SerialBoxes[I].Height := ScaleY(34);
+    SerialBoxes[I].MaxLength := 64;
     SerialBoxes[I].Font.Name := 'Consolas';
     SerialBoxes[I].Font.Size := 14;
     SerialBoxes[I].OnKeyPress := @SerialBoxKeyPress;
+    SerialBoxes[I].OnKeyDown := @SerialBoxKeyDown;
+    SerialBoxes[I].OnChange := @SerialBoxChange;
   end;
+
+  SerialPasteButton := TNewButton.Create(SerialPage);
+  SerialPasteButton.Parent := SerialPage.Surface;
+  SerialPasteButton.Caption := 'Paste from clipboard';
+  SerialPasteButton.Left := ScaleX(8);
+  SerialPasteButton.Top := ScaleY(102);
+  SerialPasteButton.Width := ScaleX(150);
+  SerialPasteButton.Height := ScaleY(30);
+  SerialPasteButton.OnClick := @SerialPasteButtonClick;
+
+  L := TNewStaticText.Create(SerialPage);
+  L.Parent := SerialPage.Surface;
+  L.Caption := 'Paste the complete key with Ctrl+V or use the Paste button. Typing advances automatically.';
+  L.Left := ScaleX(170);
+  L.Top := ScaleY(108);
+  L.Width := SerialPage.SurfaceWidth - ScaleX(170);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   KeyText: String;
-  I: Integer;
 begin
   Result := True;
 
   // Silent CI/enterprise installs have no visible serial controls. InitializeSetup
-  // has already validated the /SERIAL argument, so do not block on hidden fields.
+  // has already validated the /SERIAL parameter, so do not block on hidden fields.
   if WizardSilent then
   begin
     Result := ActivationAccepted;
@@ -162,9 +348,7 @@ begin
   if CurPageID <> SerialPage.ID then
     Exit;
 
-  KeyText := '';
-  for I := 0 to 3 do
-    KeyText := KeyText + NormalizeKey(SerialBoxes[I].Text);
+  KeyText := GetSerialValue;
 
   if Length(KeyText) <> 16 then
   begin
@@ -196,12 +380,19 @@ begin
       'MachineGuid', MachineId) then
       RaiseException('The Windows machine identifier could not be read.');
 
+    if not ForceDirectories(ExpandConstant('{commonappdata}\QaemSystem\QaemExam')) then
+      RaiseException('The machine license directory could not be prepared.');
+
+    if not RegWriteStringValue(HKLM64, 'SOFTWARE\QaemSystem\QaemExam',
+      'InstallLocation', ExpandConstant('{app}')) then
+      RaiseException('The installation path could not be registered.');
+
     if not RegWriteStringValue(HKLM64, 'SOFTWARE\QaemSystem\QaemExam',
       'MachineBinding', GetSHA256OfString(MachineId)) then
-      RaiseException('The license could not be written to the Windows registry.');
+      RaiseException('The machine binding could not be written to the registry.');
 
     if not RegWriteStringValue(HKLM64, 'SOFTWARE\QaemSystem\QaemExam',
       'ActivationProof', GetSHA256OfString(MachineId + '|' + '{#ProductKeyHash}')) then
-      RaiseException('ثبت مجوز در رجیستری ویندوز ناموفق بود.');
+      RaiseException('The machine activation proof could not be written to the registry.');
   end;
 end;

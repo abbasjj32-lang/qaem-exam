@@ -8,6 +8,7 @@ public sealed class ExamDocument
     public decimal TotalMarks { get; set; } = 20m;
     public LetterheadSettings Letterhead { get; set; } = new();
     public PageSettings Page { get; set; } = new();
+    public ExamAppearanceSettings Appearance { get; set; } = new();
     public List<QuestionSection> Sections { get; set; } = [];
     public List<AnswerKeyEntry> AnswerKey { get; set; } = [];
 }
@@ -53,6 +54,28 @@ public sealed class PageSettings
     public double QuestionFontSizePt { get; set; } = 13;
 }
 
+public sealed class ExamAppearanceSettings
+{
+    // Stable built-in presets. "official" is the classic default appearance.
+    public string ThemeId { get; set; } = "official";
+    public string AccentColor { get; set; } = "#0F4C81";
+    public string HeaderFillColor { get; set; } = "#EEF2F6";
+    public string HeaderTextColor { get; set; } = "#263B50";
+    public string SectionFillColor { get; set; } = "#F8FAFC";
+    public string SectionTextColor { get; set; } = "#0F4C81";
+    public string LetterheadFillColor { get; set; } = "#FFFFFF";
+    public string QuestionFillColor { get; set; } = "#FFFFFF";
+    public string AlternateQuestionFillColor { get; set; } = "#FAFCFE";
+    public string TableBorderColor { get; set; } = "#CBD5E1";
+    public string TableBorderStyle { get; set; } = "single";
+    public double TableBorderThickness { get; set; } = 0.8;
+    public double MinistryLogoHeight { get; set; } = 88;
+    public double MinistryLogoWidth { get; set; } = 112;
+    public bool ShowQuestionNumbers { get; set; } = true;
+    public bool ShowMarksColumn { get; set; } = true;
+    public bool CompactQuestionRows { get; set; }
+}
+
 public sealed class QuestionSection
 {
     public string Title { get; set; } = "";
@@ -71,13 +94,36 @@ public sealed class QuestionItem
     public decimal Marks { get; set; }
     public List<string> Parts { get; set; } = [];
     public List<string> Options { get; set; } = [];
+    public int OptionCount { get; set; } = 4;
+    // OnePerLine, TwoPerRow, or FourInRow; defaults to a compact two-column layout for older documents.
+    public string MultipleChoiceLayout { get; set; } = "TwoPerRow";
+    public bool AllowMultipleAnswers { get; set; }
+    public List<QuestionSubItem> SubQuestions { get; set; } = [];
+    public List<string> MatchingRightItems { get; set; } = [];
+    public string MatchingAnswerMode { get; set; } = "line";
+    public List<int> CorrectOptionIndices { get; set; } = [];
+    public bool? CorrectBooleanAnswer { get; set; }
     public List<QuestionImageOption> ImageOptions { get; set; } = [];
     public string? RichContentPackageBase64 { get; set; }
     public string? RichContentTableMetadataJson { get; set; }
+    // True when the rich-text package contains the complete editable question body,
+    // including legacy parts/options. Older documents default to false.
+    public bool RichContentIncludesStructuredContent { get; set; }
     public string? SourceQBankId { get; set; }
     public string? SourceQBankQuestionId { get; set; }
     public string? SourceQBankQuestionJson { get; set; }
     public Dictionary<string, string> SourceQBankAssetsBase64 { get; set; } = [];
+}
+
+public sealed class QuestionSubItem
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Label { get; set; } = "الف";
+    public string Prompt { get; set; } = "";
+    public List<string> Options { get; set; } = [];
+    public List<int> CorrectOptionIndices { get; set; } = [];
+    public bool? CorrectBooleanAnswer { get; set; }
+    public int? CorrectRightItemIndex { get; set; }
 }
 
 public sealed class QuestionImageOption
