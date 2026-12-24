@@ -82,7 +82,7 @@
         </Border>
 
         <!-- Main commands -->
-        <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E0E7EF" BorderThickness="0,0,0,1">
+        <Border x:Name="CommandBarBorder" Grid.Row="1" Background="#FFFFFF" BorderBrush="#E0E7EF" BorderThickness="0,0,0,1">
             <DockPanel LastChildFill="True" Margin="12,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="آزمون جدید" Click="New_Click"/>
@@ -101,12 +101,13 @@
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <CheckBox x:Name="IncludeAnswerKeyCheck" Content="افزودن پاسخ‌نامه به انتهای برگه" Margin="8,0" VerticalAlignment="Center" Checked="AnswerKeyPrintOption_Changed" Unchecked="AnswerKeyPrintOption_Changed"/>
                     <CheckBox x:Name="PrintDuplexCheck" Content="چاپ دورو" Margin="8,0" VerticalAlignment="Center"/>
+                    <Button x:Name="ThemeToggleButton" Content="حالت تیره" Click="ToggleTheme_Click" Padding="8,4"/>
                 </StackPanel>
             </DockPanel>
         </Border>
 
         <!-- پنل ابزار و ویرایش در پایین محیط؛ با جداکننده قابل تغییر اندازه است. -->
-        <Border Grid.Row="4" Margin="12,0,12,6" Background="#FFFFFF"
+        <Border x:Name="EditorToolsBorder" Grid.Row="4" Margin="12,0,12,6" Background="#FFFFFF"
                 BorderBrush="#DCE4EC" BorderThickness="1" CornerRadius="10" Padding="8"
                 MinHeight="230">
             <Grid>
@@ -286,7 +287,7 @@
                 <ColumnDefinition Width="*" MinWidth="620"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#DCE4EC" BorderThickness="1"
+            <Border x:Name="SidebarBorder" Grid.Column="0" Background="#F8FAFC" BorderBrush="#DCE4EC" BorderThickness="1"
                     CornerRadius="10" Padding="8" Margin="0,0,12,0">
                 <TabControl x:Name="EditorTabs" FlowDirection="RightToLeft">
                     <TabItem Header="فهرست">
@@ -375,9 +376,9 @@
             <TabControl x:Name="WorkspaceTabs" Grid.Column="1" FlowDirection="RightToLeft"
                         Background="Transparent" BorderThickness="0">
                 <TabItem Header="برگه زنده و قابل ویرایش">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                    <ScrollViewer x:Name="PaperWorkspaceScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                   Background="#E9EEF4">
-                        <Border Width="794" MinHeight="1123" Margin="20" Padding="28"
+                        <Border x:Name="PaperSurface" Tag="PaperSurface" Width="794" MinHeight="1123" Margin="20" Padding="28"
                                 Background="White" BorderBrush="#CFD8E3" BorderThickness="1"
                                 HorizontalAlignment="Center">
                             <StackPanel FlowDirection="RightToLeft">
@@ -553,7 +554,7 @@
                      VerticalAlignment="Center" Background="#DCE4EC"
                      ShowsPreview="True" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
 
-        <Border Grid.Row="5" Background="#FFFFFF" BorderBrush="#DCE4EC" BorderThickness="0,1,0,0">
+        <Border x:Name="StatusBarBorder" Grid.Row="5" Background="#FFFFFF" BorderBrush="#DCE4EC" BorderThickness="0,1,0,0">
             <DockPanel Margin="8,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="＋ سؤال جدید" Click="AddQuestion_Click" Padding="8,3"/>
