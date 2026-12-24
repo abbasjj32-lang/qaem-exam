@@ -224,8 +224,9 @@
                                 <Button Content="راست‌چین" Click="AlignRight_Click"/>
                                 <Button Content="وسط‌چین" Click="AlignCenter_Click"/>
                                 <Button Content="چپ‌چین" Click="AlignLeft_Click"/>
-                                <TextBlock Text="نوع سؤال" VerticalAlignment="Center" Margin="14,0,4,0"/>
-                                <ComboBox x:Name="QuestionKindBox" Width="140" SelectedIndex="0"
+                                <TextBlock Text="نوع سؤال" VerticalAlignment="Center" Margin="14,0,4,0" Visibility="Collapsed"/>
+                                <ComboBox x:Name="QuestionKindBox" Width="140" SelectedIndex="0" Visibility="Collapsed"
+                                          ToolTip="نوع سؤال جدید هنگام افزودن از پنجره انتخاب نوع تعیین می‌شود."
                                           SelectionChanged="QuestionKind_Changed">
                                     <ComboBoxItem Content="تشریحی" Tag="Essay"/>
                                     <ComboBoxItem Content="پاسخ کوتاه" Tag="ShortAnswer"/>
