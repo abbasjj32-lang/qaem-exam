@@ -173,7 +173,7 @@
 Repository: `abbasjj32-lang/qaem-exam`  
 Branch: `feature/professional-exam-authoring-suite`  
 Base branch: `feature/activation-license-and-bottom-editor-dock`  
-Candidate version: `0.3.0-beta.1`
+Candidate version: `0.3.0-beta.2`
 
 ### معماری/ظاهر
 - لوگوی ریشه `logo.png` برای نرم‌افزار و ICO یکپارچه Windows/Setup/Uninstaller استفاده می‌شود؛ نشان وزارت فقط برای سربرگ سند است.
