@@ -80,7 +80,7 @@ jobs:
           $compiler = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
 
-          $version = "0.2.0"
+          $version = "0.3.0-beta.1"
           if ($env:RELEASE_BRANCH -match '^release/(0\.[0-9]+\.[0-9]+-beta\.[0-9]+)$') {
             $version = $Matches[1]
           }
