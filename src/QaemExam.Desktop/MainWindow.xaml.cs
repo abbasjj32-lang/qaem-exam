@@ -752,8 +752,9 @@ public partial class MainWindow : Window
             if (imported.Count != 1 ||
                 imported[0].Id == loaded[0].Id ||
                 imported[0].Question.Id == loaded[0].Question.Id ||
-                imported[0].Question.CorrectOptionIndices.Count != 2)
-                throw new InvalidOperationException("Portable question-library export/import did not preserve question data or generate independent IDs.");
+                imported[0].Question.CorrectOptionIndices.Count != 2 ||
+                imported[0].Question.RichContentPackageBase64 is not null)
+                throw new InvalidOperationException("Portable question-library export/import did not preserve safe question data, sanitize executable rich packages or generate independent IDs.");
         }
         finally
         {
