@@ -4151,7 +4151,7 @@ public partial class MainWindow : Window
         QuestionKindBox.SelectedIndex = FindQuestionKindIndex(kind);
         _loadingUi = previousLoading;
 
-        EnsureStructuredQuestionModel(_selectedQuestion, createDefaults: true);
+        EnsureStructuredQuestionModel(_selectedQuestion);
         SyncStructuredAnswerKey(_selectedQuestion);
         EditorToolsTabs.SelectedIndex = 4;
         RefreshQuestionTypeTools();
@@ -4187,7 +4187,7 @@ public partial class MainWindow : Window
         QuestionTypeToolsHost.Children.Add(changeTypeButton);
         if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.TrueFalse or QuestionKind.Matching)
         {
-            EnsureStructuredQuestionModel(question, createDefaults: true);
+            EnsureStructuredQuestionModel(question);
             BuildUnifiedQuestionSettings(question);
             return;
         }
@@ -4481,7 +4481,10 @@ public partial class MainWindow : Window
             modeBox.SelectionChanged += (_, _) =>
             {
                 if (modeBox.SelectedItem is ComboBoxItem item && item.Tag?.ToString() is string mode)
+                {
                     question.MatchingAnswerMode = mode;
+                    MarkActiveQuestionDirty();
+                }
             };
             controls.Children.Add(modeBox);
             AddTool("درج جدول وصل‌کردنی در متن", InsertMatchingQuestionTable, true);
