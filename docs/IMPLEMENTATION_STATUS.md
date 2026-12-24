@@ -184,7 +184,7 @@ CI: https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51374303681
 | کتابخانه سؤال | پیاده‌سازی و Smoke Test موفق | دسته‌بندی، جست‌وجو، ذخیره/افزودن، حذف، پشتیبان‌گیری و ادغام؛ ورودی قابل‌انتقال محدود و sanitization بسته XAML خام. |
 | منو و میانبر | پیاده‌سازی شده | منوهای فایل، ویرایش، سؤال، نمایش، راهنما؛ Ctrl+S/O/N/F/P/Z/Y. |
 | Unit tests | موفق | ۳۲ تست واحد. |
-| Windows build/smoke | موفق در آخرین اجرای سبز گزارش‌شده | WPF build/publish/startup, RTL, DOCX/PDF و Inno Setup. CI جدید برای آخرین اصلاحات در حال اجرا است. |
+| Windows build/smoke | موفق در CI نهایی [51480100508](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51480100508) | ۳۲ تست، WPF build/publish/startup، RTL، smokeهای ظاهر/نوع سؤال/کتابخانه، DOCX/PDF و Inno Setup. [Artifact](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51480100508/artifacts/17725230762). CI نهایی برای commit `229ee810dfc2a18eff2c1d7e408ad4135769ba2d` موفق است. |
 | آزمون واقعی فعال‌سازی | اجرا نشده | Secret خصوصی `QAEM_TEST_SERIAL` پیکربندی نشده و workflow آن را skip می‌کند. |
 | امضای دیجیتال و انتشار تجاری | باقی‌مانده | گواهی Authenticode و تست نصب واقعی لازم است؛ Artifact فعلی را Setup تجاری امضاشده تلقی نکنید. |
 | ویرایش چندصفحه‌ای واحد، فرمول native، اشکال برداری، PDF قابل جست‌وجو | باقی‌مانده | در وضعیت فعلی کامل نیستند. |
