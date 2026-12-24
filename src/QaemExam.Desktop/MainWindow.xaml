@@ -285,7 +285,22 @@
                                 <ComboBoxItem Content="÷" Tag="÷"/><ComboBoxItem Content="□/□" Tag="□/□"/>
                                 <ComboBoxItem Content="x²" Tag="x²"/><ComboBoxItem Content="□ = □" Tag="□ = □"/>
                             </ComboBox>
-                            <TextBlock Text="این نسخه درج نمادهای پایه را دارد؛ ویرایشگر فرمول ساختاریافته جداگانه توسعه می‌یابد."
+                            <WrapPanel Margin="8,0,0,0" VerticalAlignment="Center">
+                                <Button Content="×" Tag="×" Click="InsertInlineSymbol_Click" ToolTip="درج علامت ضرب در محل مکان‌نما" MinWidth="38"/>
+                                <Button Content="÷" Tag="÷" Click="InsertInlineSymbol_Click" ToolTip="درج علامت تقسیم" MinWidth="38"/>
+                                <Button Content="√" Tag="√" Click="InsertInlineSymbol_Click" ToolTip="درج رادیکال" MinWidth="38"/>
+                                <Button Content="±" Tag="±" Click="InsertInlineSymbol_Click" ToolTip="درج مثبت و منفی" MinWidth="38"/>
+                                <Button Content="≤" Tag="≤" Click="InsertInlineSymbol_Click" ToolTip="درج کوچک‌تر یا مساوی" MinWidth="38"/>
+                                <Button Content="≥" Tag="≥" Click="InsertInlineSymbol_Click" ToolTip="درج بزرگ‌تر یا مساوی" MinWidth="38"/>
+                                <Button Content="≠" Tag="≠" Click="InsertInlineSymbol_Click" ToolTip="درج نامساوی" MinWidth="38"/>
+                                <Button Content="✓" Tag="✓" Click="InsertInlineSymbol_Click" ToolTip="درج تیک" MinWidth="38"/>
+                                <Button Content="✗" Tag="✗" Click="InsertInlineSymbol_Click" ToolTip="درج ضربدر" MinWidth="38"/>
+                                <Button Content="□" Tag="□" Click="InsertInlineSymbol_Click" ToolTip="درج مربع خالی" MinWidth="38"/>
+                                <Button Content="■" Tag="■" Click="InsertInlineSymbol_Click" ToolTip="درج مربع توپر" MinWidth="38"/>
+                                <Button Content="☐" Tag="☐" Click="InsertInlineSymbol_Click" ToolTip="درج مربع انتخاب‌نشده" MinWidth="38"/>
+                                <Button Content="☑" Tag="☑" Click="InsertInlineSymbol_Click" ToolTip="درج مربع تیک‌خورده" MinWidth="38"/>
+                            </WrapPanel>
+                            <TextBlock Text="نمادها مستقیماً در محل نشانگر تایپ درج می‌شوند؛ برای فرمول‌های چندبخشی، ویرایشگر ساختاریافته مرحله بعدی است."
                                        Foreground="#64748B" FontSize="11" VerticalAlignment="Center" Margin="12,0,0,0"/>
                         </StackPanel>
                     </TabItem>
