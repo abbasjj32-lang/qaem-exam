@@ -10,73 +10,7 @@
         <SolidColorBrush x:Key="MutedText" Color="#64748B"/>
 
         <!-- نشان برداری مستقل برنامه؛ لوگوی وزارت فقط برای سربرگ آزمون است. -->
-        <DrawingImage x:Key="QaemSoftwareMark">
-            <DrawingImage.Drawing>
-                <DrawingGroup>
-                    <GeometryDrawing Brush="#F2F7FB">
-                        <GeometryDrawing.Geometry>
-                            <RectangleGeometry Rect="8,8,240,240" RadiusX="54" RadiusY="54"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing Brush="Transparent">
-                        <GeometryDrawing.Pen>
-                            <Pen Brush="#0F4C81" Thickness="18"/>
-                        </GeometryDrawing.Pen>
-                        <GeometryDrawing.Geometry>
-                            <EllipseGeometry Center="116,108" RadiusX="70" RadiusY="70"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing Brush="Transparent">
-                        <GeometryDrawing.Pen>
-                            <Pen Brush="#20A6A1" Thickness="20" StartLineCap="Round" EndLineCap="Round"/>
-                        </GeometryDrawing.Pen>
-                        <GeometryDrawing.Geometry>
-                            <LineGeometry StartPoint="164,158" EndPoint="210,205"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing Brush="White">
-                        <GeometryDrawing.Pen>
-                            <Pen Brush="#0F4C81" Thickness="7" LineJoin="Round"/>
-                        </GeometryDrawing.Pen>
-                        <GeometryDrawing.Geometry>
-                            <PathGeometry Figures="M 92,57 L 137,57 L 160,80 L 160,146 L 92,146 Z"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing Brush="Transparent">
-                        <GeometryDrawing.Pen>
-                            <Pen Brush="#0F4C81" Thickness="7" LineJoin="Round"/>
-                        </GeometryDrawing.Pen>
-                        <GeometryDrawing.Geometry>
-                            <PathGeometry Figures="M 137,57 L 137,80 L 160,80"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing Brush="Transparent">
-                        <GeometryDrawing.Pen>
-                            <Pen Brush="#20A6A1" Thickness="7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/>
-                        </GeometryDrawing.Pen>
-                        <GeometryDrawing.Geometry>
-                            <PathGeometry Figures="M 104,101 L 112,109 L 127,92"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing Brush="Transparent">
-                        <GeometryDrawing.Pen>
-                            <Pen Brush="#0F4C81" Thickness="6" StartLineCap="Round" EndLineCap="Round"/>
-                        </GeometryDrawing.Pen>
-                        <GeometryDrawing.Geometry>
-                            <LineGeometry StartPoint="105,125" EndPoint="146,125"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing Brush="Transparent">
-                        <GeometryDrawing.Pen>
-                            <Pen Brush="#A60F4C81" Thickness="6" StartLineCap="Round" EndLineCap="Round"/>
-                        </GeometryDrawing.Pen>
-                        <GeometryDrawing.Geometry>
-                            <LineGeometry StartPoint="105,138" EndPoint="137,138"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                </DrawingGroup>
-            </DrawingImage.Drawing>
-        </DrawingImage>
+        <BitmapImage x:Key="QaemSoftwareMark" UriSource="pack://application:,,,/Assets/qaemexam.png"/>
 
         <!-- پیش‌فرض یکپارچه زبان و جهت برای تمام کنترل‌های برنامه -->
         <Style TargetType="{x:Type Window}">
