@@ -1771,10 +1771,7 @@ public partial class MainWindow : Window
         var themeHeader = CreateAppearanceBrush(appearance.HeaderFillColor, Color.FromRgb(238, 242, 246));
         var themeSection = CreateAppearanceBrush(appearance.SectionFillColor, Color.FromRgb(248, 250, 252));
         var themeAccent = CreateAppearanceBrush(appearance.AccentColor, Color.FromRgb(15, 76, 129));
-        var themeHeaderText = CreateAppearanceBrush(appearance.HeaderTextColor, Color.FromRgb(38, 59, 80));
-        var themeSectionText = CreateAppearanceBrush(appearance.SectionTextColor, Color.FromRgb(15, 76, 129));
         var themeBorderWidth = GetPaperBorderWidth();
-        ApplyLetterheadAppearance();
         try
         {
             QuestionPaperHost.Children.Clear();
@@ -1827,7 +1824,6 @@ public partial class MainWindow : Window
                     {
                         Text = column,
                         FontWeight = FontWeights.Bold,
-                        Foreground = themeHeaderText,
                         TextAlignment = TextAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Stretch
                     }
@@ -1837,7 +1833,6 @@ public partial class MainWindow : Window
             }
             QuestionPaperHost.Children.Add(paperHeader);
 
-            var questionOrdinal = 0;
             foreach (var section in _exam.Sections)
             {
                 var sectionTitle = new TextBox
@@ -1847,7 +1842,7 @@ public partial class MainWindow : Window
                     Text = section.Title,
                     FontSize = 14,
                     FontWeight = FontWeights.Bold,
-                    Foreground = themeSectionText,
+                    Foreground = themeAccent,
                     TextAlignment = TextAlignment.Center,
                     FlowDirection = FlowDirection.RightToLeft,
                     Background = themeSection,
@@ -1876,16 +1871,13 @@ public partial class MainWindow : Window
                 foreach (var question in section.Questions)
                 {
                     EnsureImageOptionSlots(question);
-                    var questionFill = CreateAppearanceBrush(
-                        questionOrdinal++ % 2 == 0 ? appearance.QuestionFillColor : appearance.AlternateQuestionFillColor,
-                        Colors.White);
                     var row = new Grid
                     {
                         FlowDirection = FlowDirection.RightToLeft,
                         Margin = appearance.CompactQuestionRows
                             ? new Thickness(0, 0, 0, 2)
                             : new Thickness(0, 0, 0, 6),
-                        Background = questionFill
+                        Background = Brushes.White
                     };
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(appearance.ShowQuestionNumbers ? 58 : 0) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1906,7 +1898,6 @@ public partial class MainWindow : Window
                             Text = PersianDigits.ToPersian(question.Number.ToString(CultureInfo.InvariantCulture)),
                             FontSize = 13,
                             FontWeight = FontWeights.SemiBold,
-                            Foreground = themeHeaderText,
                             TextAlignment = TextAlignment.Center,
                             VerticalAlignment = VerticalAlignment.Center,
                             HorizontalAlignment = HorizontalAlignment.Center
@@ -1927,7 +1918,7 @@ public partial class MainWindow : Window
                         FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d,
                         FlowDirection = FlowDirection.RightToLeft,
                         Language = XmlLanguage.GetLanguage("fa-IR"),
-                        Background = questionFill,
+                        Background = Brushes.White,
                         BorderThickness = new Thickness(0),
                         Padding = new Thickness(10, 8, 10, 8),
                         MinHeight = appearance.CompactQuestionRows ? 72 : 105,
@@ -1955,15 +1946,9 @@ public partial class MainWindow : Window
                     {
                         BorderBrush = themeBorder,
                         BorderThickness = new Thickness(0, 0, 0, themeBorderWidth),
-                        Background = questionFill,
                         Child = editor
                     };
                     contentStack.Children.Add(editorBorder);
-
-                    var structuredPreview = BuildStructuredQuestionPreview(
-                        question, themeAccent, themeHeaderText, themeBorder, questionFill, themeBorderWidth);
-                    if (structuredPreview is not null)
-                        contentStack.Children.Add(structuredPreview);
 
                     var answerExpander = new Expander
                     {
@@ -2075,8 +2060,7 @@ public partial class MainWindow : Window
                         Padding = new Thickness(2),
                         Margin = new Thickness(2),
                         BorderBrush = themeBorder,
-                        Background = questionFill,
-                        Foreground = themeHeaderText,
+                        Background = themeHeader,
                         ToolTip = "بارم سؤال را همین‌جا تغییر دهید."
                     };
                     marksEditor.GotFocus += (_, _) => SelectQuestionInPaper(question, editor);
@@ -4277,131 +4261,6 @@ public partial class MainWindow : Window
         });
     }
 
-    private UIElement? BuildStructuredQuestionPreview(
-        QuestionItem question,
-        Brush accent,
-        Brush headerText,
-        Brush border,
-        Brush rowFill,
-        double borderWidth)
-    {
-        if (question.SubQuestions is null || question.SubQuestions.Count == 0 ||
-            question.Kind is not (QuestionKind.MultipleChoice or QuestionKind.TrueFalse or QuestionKind.Matching))
-            return null;
-
-        var content = new StackPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(8, 4, 8, 7) };
-        var fontSize = Math.Clamp(_exam.Page.QuestionFontSizePt * 96d / 72d, 12, 24);
-
-        TextBlock Text(string value, bool bold = false, Brush? foreground = null)
-        {
-            return new TextBlock
-            {
-                Text = value,
-                FontSize = fontSize,
-                FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = foreground ?? Brushes.Black,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(3, 3, 3, 3)
-            };
-        }
-
-        if (question.Kind == QuestionKind.MultipleChoice)
-        {
-            var digits = new[] { "۱", "۲", "۳", "۴" };
-            foreach (var sub in question.SubQuestions)
-            {
-                content.Children.Add(Text(sub.Label + ") " + sub.Prompt, true, accent));
-                var options = new WrapPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(2, 0, 2, 4) };
-                for (var index = 0; index < Math.Min(4, sub.Options.Count); index++)
-                {
-                    var prefix = question.AllowMultipleAnswers ? "☐ " : "◯ ";
-                    options.Children.Add(new Border
-                    {
-                        Background = rowFill,
-                        BorderBrush = border,
-                        BorderThickness = new Thickness(0.5),
-                        CornerRadius = new CornerRadius(4),
-                        Padding = new Thickness(7, 3, 7, 3),
-                        Margin = new Thickness(2),
-                        Child = Text(prefix + digits[index] + ". " + sub.Options[index])
-                    });
-                }
-                content.Children.Add(options);
-            }
-        }
-        else if (question.Kind == QuestionKind.TrueFalse)
-        {
-            foreach (var sub in question.SubQuestions)
-                content.Children.Add(Text(sub.Label + ") " + sub.Prompt + "     □ درست     □ نادرست", false, Brushes.Black));
-        }
-        else if (question.Kind == QuestionKind.Matching)
-        {
-            var grid = new Grid { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(2, 4, 2, 2) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var leftHeader = new Border
-            {
-                Background = CreateAppearanceBrush(_exam.Appearance.HeaderFillColor, Colors.LightGray),
-                BorderBrush = border,
-                BorderThickness = new Thickness(0.6),
-                Padding = new Thickness(4),
-                Child = Text("ستون اول — عبارت‌ها", true, headerText)
-            };
-            var rightHeader = new Border
-            {
-                Background = CreateAppearanceBrush(_exam.Appearance.HeaderFillColor, Colors.LightGray),
-                BorderBrush = border,
-                BorderThickness = new Thickness(0.6),
-                Padding = new Thickness(4),
-                Child = Text("ستون دوم — گزینه‌ها", true, headerText)
-            };
-            Grid.SetColumn(leftHeader, 0);
-            Grid.SetColumn(rightHeader, 1);
-            grid.Children.Add(leftHeader);
-            grid.Children.Add(rightHeader);
-            var rowCount = Math.Max(question.SubQuestions.Count, question.MatchingRightItems.Count);
-            for (var index = 0; index < rowCount; index++)
-            {
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                var left = index < question.SubQuestions.Count ? question.SubQuestions[index] : null;
-                var right = index < question.MatchingRightItems.Count ? question.MatchingRightItems[index] : "";
-                var blank = question.MatchingAnswerMode == "letter" ? " (........)" : " ─────────────";
-                var leftCell = new Border
-                {
-                    BorderBrush = border,
-                    BorderThickness = new Thickness(0.6),
-                    Padding = new Thickness(4),
-                    Background = rowFill,
-                    Child = Text(left is null ? "" : left.Label + ") " + left.Prompt + blank)
-                };
-                var rightCell = new Border
-                {
-                    BorderBrush = border,
-                    BorderThickness = new Thickness(0.6),
-                    Padding = new Thickness(4),
-                    Background = Brushes.White,
-                    Child = Text(PersianDigits.ToPersian((index + 1).ToString()) + ". " + right)
-                };
-                Grid.SetRow(leftCell, index + 1);
-                Grid.SetRow(rightCell, index + 1);
-                Grid.SetColumn(leftCell, 0);
-                Grid.SetColumn(rightCell, 1);
-                grid.Children.Add(leftCell);
-                grid.Children.Add(rightCell);
-            }
-            content.Children.Add(grid);
-        }
-
-        return new Border
-        {
-            BorderBrush = border,
-            BorderThickness = new Thickness(0, 0, 0, Math.Max(0.6, borderWidth)),
-            Background = rowFill,
-            Child = content
-        };
-    }
-
     private static readonly string[] PersianSubQuestionLabels =
         ["الف", "ب", "پ", "ت", "ث", "ج", "چ", "ح", "خ", "د", "ذ", "ر", "ز", "ژ", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ک", "گ", "ل", "م", "ن", "و", "ه", "ی"];
 
@@ -4506,11 +4365,6 @@ public partial class MainWindow : Window
                 ToolTip = toolTip
             };
             box.TextChanged += (_, _) => onChanged(box.Text);
-            box.LostFocus += (_, _) =>
-            {
-                BuildQuestionPaper();
-                UpdatePreview();
-            };
             return box;
         }
 
@@ -4637,11 +4491,6 @@ public partial class MainWindow : Window
                     {
                         sub.Options[capturedOption] = optionBox.Text;
                         SchedulePreviewUpdate();
-                    };
-                    optionBox.LostFocus += (_, _) =>
-                    {
-                        BuildQuestionPaper();
-                        UpdatePreview();
                     };
                     Grid.SetColumn(optionBox, 1);
                     optionRow.Children.Add(optionBox);
@@ -4782,8 +4631,7 @@ public partial class MainWindow : Window
                 if (mode.SelectedItem is ComboBoxItem item)
                 {
                     question.MatchingAnswerMode = item.Tag?.ToString() ?? "line";
-                    BuildQuestionPaper();
-                    UpdatePreview();
+                    SchedulePreviewUpdate();
                 }
             };
             modeRow.Children.Add(mode);
