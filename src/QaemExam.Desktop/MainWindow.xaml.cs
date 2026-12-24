@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     private readonly QexamFileStore _fileStore = new();
     private readonly ExamLibraryService _libraryService = new();
     private readonly QBankFileReader _qbankReader = new();
+    private readonly QuestionLibraryStore _questionLibraryStore = new();
+    private List<QuestionLibraryEntry> _questionLibraryEntries = [];
     private readonly ExamVersionHistoryStore _versionHistoryStore = new();
     private readonly ExamDocumentHistory _history = new();
     private QBankBank? _openedBank;
@@ -273,6 +275,7 @@ public partial class MainWindow : Window
 
         LoadEditorFromModel();
         RefreshQuestionList(_exam.Sections.SelectMany(section => section.Questions).FirstOrDefault());
+        RefreshQuestionLibrary();
         UpdatePreview();
         UpdateMarksStatus();
         _history.Reset(_exam);
@@ -1030,6 +1033,8 @@ public partial class MainWindow : Window
         {
             _loadingUi = false;
         }
+
+        LoadAppearanceControls();
     }
 
     private void RefreshQuestionList(QuestionItem? select = null)
@@ -1183,6 +1188,8 @@ public partial class MainWindow : Window
         {
             _loadingUi = false;
         }
+
+        RefreshQuestionTypeTools();
     }
 
     private FlowDocument CreateEmptyQuestionDocument()
