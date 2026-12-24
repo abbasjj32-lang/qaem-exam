@@ -4131,7 +4131,7 @@ public partial class MainWindow : Window
                 break;
             case QuestionKind.TrueFalse:
                 AddTool("درج درست / نادرست", InsertTrueFalseOptions, true);
-                AddTool("درج صحیح / غلط", InsertTrueFalseOptions);
+                AddTool("درج صحیح / غلط", InsertCorrectWrongOptions);
                 break;
             case QuestionKind.Matching:
                 AddTool("درج جدول وصل‌کردنی", InsertMatchingQuestionTable, true);
@@ -4373,10 +4373,16 @@ public partial class MainWindow : Window
         RefreshQuestionTypeTools();
     }
 
-    private void InsertTrueFalseOptions()
+    private void InsertTrueFalseOptions() =>
+        InsertTrueFalseOptions("درست", "نادرست");
+
+    private void InsertCorrectWrongOptions() =>
+        InsertTrueFalseOptions("صحیح", "غلط");
+
+    private void InsertTrueFalseOptions(string positiveLabel, string negativeLabel)
     {
-        InsertTextAtCaret(Environment.NewLine + "☐ درست" + "        " + "☐ نادرست");
-        StatusText.Text = "دو گزینه درست و نادرست درج شدند.";
+        InsertTextAtCaret(Environment.NewLine + $"☐ {positiveLabel}" + "        " + $"☐ {negativeLabel}");
+        StatusText.Text = $"دو گزینه «{positiveLabel}» و «{negativeLabel}» درج شدند.";
     }
 
     private void InsertBlankFields(int count)
