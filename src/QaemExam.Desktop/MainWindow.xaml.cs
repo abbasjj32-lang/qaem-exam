@@ -995,16 +995,21 @@ public partial class MainWindow : Window
 
             var rendered = _builder.BuildExamDocument(_exam);
             var letterhead = rendered.Blocks.OfType<Table>().FirstOrDefault()
-                ?? throw new InvalidOperationException("The letterhead table is missing from the preview document.");
-            var letterheadRows = letterhead.RowGroups.SelectMany(group => group.Rows).ToList();
-            if (letterheadRows.Count != 2 ||
-                letterheadRows.Any(row => row.Cells.Count != 3) ||
-                letterheadRows[0].Cells[0].Blocks.OfType<BlockUIContainer>().Any() ||
-                !letterheadRows[0].Cells[1].Blocks.OfType<BlockUIContainer>().Any(block => block.Child is Image) ||
-                letterheadRows[0].Cells[2].Blocks.OfType<BlockUIContainer>().Any() ||
-                letterheadRows[1].Cells[1].Blocks.OfType<BlockUIContainer>().Any())
+                ?? throw new InvalidOperationException("The letterhead frame is missing from the preview document.");
+            var frameRows = letterhead.RowGroups.SelectMany(group => group.Rows).ToList();
+            if (frameRows.Count != 1 || frameRows[0].Cells.Count != 1)
+                throw new InvalidOperationException("The letterhead must use one outer frame rather than a visible cell grid.");
+
+            var innerLetterhead = frameRows[0].Cells[0].Blocks.OfType<Table>().FirstOrDefault()
+                ?? throw new InvalidOperationException("The borderless letterhead content layout is missing.");
+            var informationRows = innerLetterhead.RowGroups.SelectMany(group => group.Rows).ToList();
+            if (informationRows.Count != 1 ||
+                informationRows[0].Cells.Count != 3 ||
+                informationRows[0].Cells[0].Blocks.OfType<BlockUIContainer>().Any() ||
+                !informationRows[0].Cells[1].Blocks.OfType<BlockUIContainer>().Any(block => block.Child is Image) ||
+                informationRows[0].Cells[2].Blocks.OfType<BlockUIContainer>().Any())
                 throw new InvalidOperationException(
-                    "The Ministry logo must occupy the upper center row, with the student and exam cells starting in the next row.");
+                    "The Ministry logo must appear in the central header group, between student and exam details.");
             var renderedText = new TextRange(rendered.ContentStart, rendered.ContentEnd).Text;
             if (renderedText.Split("زیرسؤال آزمایشی", StringSplitOptions.None).Length - 1 != 1 ||
                 renderedText.Split("گزینه آزمایشی", StringSplitOptions.None).Length - 1 != 1)
