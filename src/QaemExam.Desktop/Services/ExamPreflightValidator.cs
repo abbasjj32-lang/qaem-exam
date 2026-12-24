@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -58,9 +59,45 @@ public static class ExamPreflightValidator
                         $"متن یا محتوای سؤال {question.Number} خالی است.",
                         question.Id, question.Number));
 
-                if (question.Kind == QuestionKind.MultipleChoice && question.Options.Count < 2)
+                if (question.Kind == QuestionKind.MultipleChoice)
+                {
+                    if (question.OptionCount is < 2 or > 8)
+                        issues.Add(new(PreflightSeverity.Error,
+                            $"تعداد گزینه‌های سؤال {question.Number} باید بین ۲ تا ۸ باشد.",
+                            question.Id, question.Number));
+
+                    var visibleQuestionText = ReadQuestionText(question);
+                    var markedOptions = Regex.Matches(
+                        visibleQuestionText,
+                        @"(?:◯|☐)\s*(?:الف|ب|ج|د|هـ|و|ز|ح)\)")
+                        .Count;
+                    if (question.Options.Count < 2 && markedOptions < 2)
+                        issues.Add(new(PreflightSeverity.Warning,
+                            $"سؤال چندگزینه‌ای {question.Number} کمتر از دو گزینه قابل تشخیص دارد.",
+                            question.Id, question.Number));
+
+                    if (question.CorrectOptionIndices.Any(index => index < 0 || index >= question.OptionCount))
+                        issues.Add(new(PreflightSeverity.Error,
+                            $"کلید سؤال {question.Number} به گزینه‌ای خارج از محدوده اشاره می‌کند.",
+                            question.Id, question.Number));
+                    if (!question.AllowMultipleAnswers && question.CorrectOptionIndices.Distinct().Count() > 1)
+                        issues.Add(new(PreflightSeverity.Error,
+                            $"سؤال {question.Number} تک‌پاسخی است اما بیش از یک پاسخ صحیح دارد.",
+                            question.Id, question.Number));
+                    if (question.CorrectOptionIndices.Count == 0)
+                        issues.Add(new(PreflightSeverity.Warning,
+                            $"برای سؤال چندگزینه‌ای {question.Number} پاسخ صحیح مشخص نشده است.",
+                            question.Id, question.Number));
+                }
+
+                if (question.Kind == QuestionKind.TrueFalse && question.CorrectBooleanAnswer is null)
                     issues.Add(new(PreflightSeverity.Warning,
-                        $"سؤال چندگزینه‌ای {question.Number} کمتر از دو گزینه دارد.",
+                        $"پاسخ صحیح سؤال درست/نادرست {question.Number} تعیین نشده است.",
+                        question.Id, question.Number));
+
+                if (question.Kind == QuestionKind.Matching && question.OptionCount is < 2 or > 8)
+                    issues.Add(new(PreflightSeverity.Error,
+                        $"تعداد جفت‌های سؤال وصل‌کردنی {question.Number} باید بین ۲ تا ۸ باشد.",
                         question.Id, question.Number));
                 if (question.Kind == QuestionKind.FourImageChoice &&
                     question.ImageOptions.Count(option => !string.IsNullOrWhiteSpace(option.ImageBase64)) < 2)
@@ -114,6 +151,28 @@ public static class ExamPreflightValidator
         }
 
         return issues;
+    }
+
+    private static string ReadQuestionText(QuestionItem question)
+    {
+        if (!string.IsNullOrWhiteSpace(question.RichContentPackageBase64))
+        {
+            try
+            {
+                var bytes = Convert.FromBase64String(question.RichContentPackageBase64);
+                using var stream = new MemoryStream(bytes);
+                var document = new FlowDocument();
+                new TextRange(document.ContentStart, document.ContentEnd).Load(stream, DataFormats.XamlPackage);
+                return new TextRange(document.ContentStart, document.ContentEnd).Text;
+            }
+            catch (Exception exception) when (
+                exception is FormatException or InvalidOperationException or XamlParseException)
+            {
+                // Fall back to the plain prompt so the validator still reports a useful content issue.
+            }
+        }
+
+        return string.Join(Environment.NewLine, new[] { question.Prompt }.Concat(question.Parts).Concat(question.Options));
     }
 
     private static bool IsValidRichContentPackage(string? base64)
