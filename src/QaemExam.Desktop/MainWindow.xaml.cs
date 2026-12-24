@@ -4310,12 +4310,6 @@ public partial class MainWindow : Window
             controls.Children.Add(button);
         }
 
-        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed)
-            AddCorrectOptionSelector(controls, question);
-
-        if (question.Kind == QuestionKind.TrueFalse)
-            AddTrueFalseAnswerSelector(controls, question);
-
         switch (question.Kind)
         {
             case QuestionKind.MultipleChoice:
@@ -4827,6 +4821,165 @@ public partial class MainWindow : Window
     {
         ActiveQuestionEditor.Focus();
         EditingCommands.AlignLeft.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
+    }
+
+    private void AlignJustify_Click(object sender, RoutedEventArgs e)
+    {
+        ActiveQuestionEditor.Focus();
+        EditingCommands.AlignJustify.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
+    }
+
+    private static Paragraph? GetCurrentParagraph(RichTextBox editor)
+    {
+        DependencyObject? current = editor.CaretPosition.Parent;
+        while (current is not null && current is not Paragraph)
+        {
+            current = current is ContentElement content
+                ? ContentOperations.GetParent(content)
+                : LogicalTreeHelper.GetParent(current);
+        }
+        return current as Paragraph;
+    }
+
+    private void ParagraphFlowDirection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            ParagraphFlowDirectionBox.SelectedItem is not ComboBoxItem item ||
+            !Enum.TryParse<FlowDirection>(item.Tag?.ToString(), out var direction))
+            return;
+
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        if (editor.Selection.IsEmpty)
+        {
+            var paragraph = GetCurrentParagraph(editor);
+            if (paragraph is not null)
+                paragraph.FlowDirection = direction;
+            else
+                editor.Document.FlowDirection = direction;
+        }
+        else
+        {
+            editor.Selection.ApplyPropertyValue(FrameworkContentElement.FlowDirectionProperty, direction);
+        }
+        MarkActiveQuestionDirty();
+    }
+
+    private void EditorLanguage_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            EditorLanguageBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+            return;
+
+        try
+        {
+            var language = XmlLanguage.GetLanguage(item.Tag.ToString()!);
+            var editor = ActiveQuestionEditor;
+            editor.Focus();
+            if (editor.Selection.IsEmpty)
+            {
+                var paragraph = GetCurrentParagraph(editor);
+                if (paragraph is not null)
+                    paragraph.Language = language;
+                else
+                    editor.Document.Language = language;
+            }
+            else
+            {
+                editor.Selection.ApplyPropertyValue(FrameworkContentElement.LanguageProperty, language);
+            }
+            MarkActiveQuestionDirty();
+        }
+        catch (FormatException)
+        {
+            StatusText.Text = "شناسه زبان انتخاب‌شده معتبر نیست.";
+        }
+    }
+
+    private void ApplyParagraphPreset(string preset)
+    {
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        var paragraph = GetCurrentParagraph(editor);
+        if (paragraph is null)
+        {
+            StatusText.Text = "نشانگر را داخل پاراگرافی قرار دهید تا سبک آن تغییر کند.";
+            return;
+        }
+
+        switch (preset)
+        {
+            case "Heading1":
+                paragraph.FontSize = Math.Max(22, editor.FontSize * 1.45);
+                paragraph.FontWeight = FontWeights.Bold;
+                paragraph.Foreground = new SolidColorBrush(Color.FromRgb(15, 76, 129));
+                paragraph.Margin = new Thickness(0, 12, 0, 7);
+                paragraph.TextIndent = 0;
+                paragraph.KeepWithNext = true;
+                paragraph.LineHeight = double.NaN;
+                break;
+            case "Heading2":
+                paragraph.FontSize = Math.Max(18, editor.FontSize * 1.2);
+                paragraph.FontWeight = FontWeights.SemiBold;
+                paragraph.Foreground = new SolidColorBrush(Color.FromRgb(41, 75, 105));
+                paragraph.Margin = new Thickness(0, 9, 0, 5);
+                paragraph.TextIndent = 0;
+                paragraph.KeepWithNext = true;
+                paragraph.LineHeight = double.NaN;
+                break;
+            case "Quote":
+                paragraph.FontSize = Math.Max(13, editor.FontSize * 0.96);
+                paragraph.FontStyle = FontStyles.Italic;
+                paragraph.Foreground = new SolidColorBrush(Color.FromRgb(75, 85, 99));
+                paragraph.Background = new SolidColorBrush(Color.FromRgb(243, 246, 250));
+                paragraph.Margin = new Thickness(12, 7, 12, 7);
+                paragraph.Padding = new Thickness(10, 7, 10, 7);
+                paragraph.TextIndent = 0;
+                paragraph.LineHeight = editor.FontSize * 1.55;
+                break;
+            default:
+                paragraph.FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d;
+                paragraph.FontWeight = FontWeights.Normal;
+                paragraph.FontStyle = FontStyles.Normal;
+                paragraph.Foreground = Brushes.Black;
+                paragraph.Background = Brushes.Transparent;
+                paragraph.Margin = new Thickness(1, 3, 1, 3);
+                paragraph.Padding = new Thickness(0);
+                paragraph.TextIndent = 0;
+                paragraph.KeepWithNext = false;
+                paragraph.LineHeight = double.NaN;
+                break;
+        }
+
+        MarkActiveQuestionDirty();
+    }
+
+    private void Heading1_Click(object sender, RoutedEventArgs e) => ApplyParagraphPreset("Heading1");
+    private void Heading2_Click(object sender, RoutedEventArgs e) => ApplyParagraphPreset("Heading2");
+    private void QuoteParagraph_Click(object sender, RoutedEventArgs e) => ApplyParagraphPreset("Quote");
+    private void NormalParagraph_Click(object sender, RoutedEventArgs e) => ApplyParagraphPreset("Normal");
+
+    private void ParagraphSpacing_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            ParagraphSpacingBox.SelectedItem is not ComboBoxItem item ||
+            !double.TryParse(item.Tag?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio) ||
+            ratio is < 1 or > 3)
+            return;
+
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        var paragraph = GetCurrentParagraph(editor);
+        if (paragraph is null)
+            return;
+
+        paragraph.LineHeight = Math.Max(1, editor.FontSize * ratio);
+        paragraph.Margin = new Thickness(
+            paragraph.Margin.Left, Math.Max(2, ratio * 2),
+            paragraph.Margin.Right, Math.Max(2, ratio * 2));
         MarkActiveQuestionDirty();
     }
 
