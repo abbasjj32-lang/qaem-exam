@@ -494,6 +494,9 @@ public partial class MainWindow : Window
 
         if (MinistryHeaderLogo.Source is null)
             throw new InvalidOperationException("The Ministry crest is missing from the editable central letterhead column.");
+        if (ApplicationBrandLogo.Source is not BitmapSource softwareLogo ||
+            softwareLogo.PixelWidth != 512 || softwareLogo.PixelHeight != 512)
+            throw new InvalidOperationException("The official root logo.png is not embedded as the application brand image.");
 
         var rtlInputs = new TextBox[]
         {
@@ -518,7 +521,9 @@ public partial class MainWindow : Window
 
         if (Grid.GetRow(EditorToolsBorder) != 4 ||
             Grid.GetRow(PaperSurface) < 0 ||
-            EditorToolsTabs.Items.Count < 4)
+            EditorToolsTabs.Items.Count < 6 ||
+            QuestionTypeToolsHost is null ||
+            ExamThemeBox.Items.Count < 5)
             throw new InvalidOperationException("The bottom editing dock or the live paper workspace is missing.");
 
         var initialPaperBrush = PaperSurface.Background as SolidColorBrush;
@@ -649,10 +654,14 @@ public partial class MainWindow : Window
             var letterhead = rendered.Blocks.OfType<Table>().FirstOrDefault()
                 ?? throw new InvalidOperationException("The letterhead table is missing from the preview document.");
             var letterheadRows = letterhead.RowGroups.SelectMany(group => group.Rows).ToList();
-            if (letterheadRows.Count != 1 || letterheadRows[0].Cells.Count != 3 ||
-                !letterheadRows[0].Cells[1].Blocks.OfType<BlockUIContainer>()
-                    .Any(block => block.Child is Image))
-                throw new InvalidOperationException("The Ministry crest must appear once inside the central letterhead column, not in a separate row.");
+            if (letterheadRows.Count != 2 ||
+                letterheadRows.Any(row => row.Cells.Count != 3) ||
+                letterheadRows[0].Cells[0].Blocks.OfType<BlockUIContainer>().Any() ||
+                !letterheadRows[0].Cells[1].Blocks.OfType<BlockUIContainer>().Any(block => block.Child is Image) ||
+                letterheadRows[0].Cells[2].Blocks.OfType<BlockUIContainer>().Any() ||
+                letterheadRows[1].Cells[1].Blocks.OfType<BlockUIContainer>().Any())
+                throw new InvalidOperationException(
+                    "The Ministry logo must occupy the upper center row, with the student and exam cells starting in the next row.");
             var renderedText = new TextRange(rendered.ContentStart, rendered.ContentEnd).Text;
             if (renderedText.Split("زیرسؤال آزمایشی", StringSplitOptions.None).Length - 1 != 1 ||
                 renderedText.Split("گزینه آزمایشی", StringSplitOptions.None).Length - 1 != 1)
@@ -1364,6 +1373,7 @@ public partial class MainWindow : Window
                 AnswerTextBox.Text = string.Empty;
                 SectionTitleBox.Text = _selectedSection?.Title ?? string.Empty;
                 UpdateImageOptionPreviews();
+                RefreshQuestionTypeTools();
                 return;
             }
 
