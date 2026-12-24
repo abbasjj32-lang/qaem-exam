@@ -145,7 +145,7 @@ CI ویندوز موفق برای commit کد `aa546136027b761669e8142c48c579b3b
 ## بازسازی حرفه‌ای محیط ساخت آزمون — ۲۴ دسامبر ۲۰۲۶
 
 شاخه توسعه: `feature/professional-exam-authoring-suite`  
-نسخه نامزد داخلی: `0.3.0-beta.1`  
+نسخه نامزد داخلی: `0.3.0-beta.2`  
 پایه تغییرات: شاخه `feature/activation-license-and-bottom-editor-dock`؛ شاخه `main` تغییر نکرده است.
 
 ### تغییرات این مرحله
