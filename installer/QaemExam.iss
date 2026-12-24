@@ -131,16 +131,16 @@ begin
   end;
 
   if Length(Value) >= 16 then
-    SerialBoxes[3].SetFocus
+    WizardForm.ActiveControl := SerialBoxes[3]
   else if StartIndex < 3 then
   begin
     I := StartIndex + (Length(Value) div 4);
     if I > 3 then
       I := 3;
-    SerialBoxes[I].SetFocus;
+    WizardForm.ActiveControl := SerialBoxes[I];
   end
   else
-    SerialBoxes[3].SetFocus;
+    WizardForm.ActiveControl := SerialBoxes[3];
 end;
 
 procedure SerialBoxChange(Sender: TObject);
@@ -191,9 +191,9 @@ begin
   if Length(KeyText) = 4 then
   begin
     if Index < 3 then
-      SerialBoxes[Index + 1].SetFocus
+      WizardForm.ActiveControl := SerialBoxes[Index + 1]
     else
-      WizardForm.NextButton.SetFocus;
+      WizardForm.ActiveControl := WizardForm.NextButton;
   end;
 end;
 
@@ -219,7 +219,7 @@ begin
     UpdatingSerialBoxes := False;
   end;
 
-  SerialBoxes[0].SetFocus;
+  WizardForm.ActiveControl := SerialBoxes[0];
   SerialBoxes[0].SelStart := 0;
   SerialBoxes[0].SelLength := 0;
   SendMessage(SerialBoxes[0].Handle, $0302, 0, 0); // WM_PASTE
@@ -242,7 +242,7 @@ begin
     if (Index > 0) and (SerialBoxes[Index].Text = '') then
     begin
       Key := 0;
-      SerialBoxes[Index - 1].SetFocus;
+      WizardForm.ActiveControl := SerialBoxes[Index - 1];
       SerialBoxes[Index - 1].SelStart := Length(SerialBoxes[Index - 1].Text);
     end;
   end;
