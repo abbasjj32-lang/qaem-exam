@@ -1,6 +1,6 @@
 #define MyAppName "Qaem Exam Maker"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.3.0-beta.1"
+  #define MyAppVersion "0.3.0-beta.2"
 #endif
 #define MyAppPublisher "Qaem System"
 #define MyAppExeName "QaemExam.exe"
