@@ -265,6 +265,9 @@ public partial class MainWindow : Window
             SelectComboTag(ExamTableBorderThicknessBox,
                 _exam.Appearance.TableBorderThickness.ToString("0.0", CultureInfo.InvariantCulture));
             SelectComboTag(ExamTableBorderColorBox, _exam.Appearance.TableBorderColor);
+            ExamHeaderFillColorBox.Text = _exam.Appearance.HeaderFillColor;
+            ExamSectionFillColorBox.Text = _exam.Appearance.SectionFillColor;
+            ExamAccentColorBox.Text = _exam.Appearance.AccentColor;
             MinistryLogoSizeSlider.Value = Math.Clamp(_exam.Appearance.MinistryLogoHeight, 64, 160);
             MinistryLogoSizeText.Text = PersianDigits.ToPersian(
                 ((int)Math.Round(MinistryLogoSizeSlider.Value)).ToString(CultureInfo.InvariantCulture));
@@ -356,6 +359,57 @@ public partial class MainWindow : Window
         _exam.Appearance.ThemeId = "custom";
         BuildQuestionPaper();
         UpdatePreview();
+    }
+
+    private static string NormalizeAppearanceColor(string value, string label)
+    {
+        var normalized = value.Trim();
+        if (!normalized.StartsWith("#", StringComparison.Ordinal))
+            normalized = "#" + normalized;
+
+        if (normalized.Length != 7 ||
+            normalized.Skip(1).Any(character => !Uri.IsHexDigit(character)))
+            throw new InvalidOperationException($"کد رنگ «{label}» باید به‌شکل #RRGGBB باشد.");
+
+        return normalized.ToUpperInvariant();
+    }
+
+    private void ExamAppearanceColor_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi || _exam is null)
+            return;
+
+        if (sender is not TextBox source)
+            return;
+
+        try
+        {
+            var value = NormalizeAppearanceColor(source.Text, source.Name);
+            source.Text = value;
+            switch (source.Name)
+            {
+                case nameof(ExamHeaderFillColorBox):
+                    _exam.Appearance.HeaderFillColor = value;
+                    break;
+                case nameof(ExamSectionFillColorBox):
+                    _exam.Appearance.SectionFillColor = value;
+                    break;
+                case nameof(ExamAccentColorBox):
+                    _exam.Appearance.AccentColor = value;
+                    break;
+            }
+
+            _exam.Appearance.ThemeId = "custom";
+            BuildQuestionPaper();
+            UpdatePreview();
+            StatusText.Text = "رنگ سفارشی برگه اعمال شد.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            ShowRtlMessageBox(exception.Message, "رنگ قالب برگه",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            LoadAppearanceControls();
+        }
     }
 
     private void MinistryLogoSize_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
