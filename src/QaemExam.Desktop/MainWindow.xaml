@@ -19,12 +19,46 @@
         <SolidColorBrush x:Key="MutedText" Color="#64748B"/>
         <Style TargetType="Button">
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Padding" Value="13,7"/>
+            <Setter Property="Padding" Value="13,8"/>
             <Setter Property="Margin" Value="3"/>
             <Setter Property="BorderBrush" Value="#D5DFE8"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Background" Value="#FFFFFF"/>
             <Setter Property="Foreground" Value="#17324D"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="ToolTipService.ShowDuration" Value="12000"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#F0F6FC"/>
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="#8FB1D0"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#DCEAF7"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.48"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="MenuItem">
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="MinWidth" Value="190"/>
         </Style>
         <Style TargetType="TextBox">
             <Setter Property="FontFamily" Value="Tahoma"/>
@@ -85,9 +119,9 @@
         <Border x:Name="CommandBarBorder" Grid.Row="1" Background="#FFFFFF" BorderBrush="#E0E7EF" BorderThickness="0,0,0,1">
             <DockPanel LastChildFill="True" Margin="12,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="آزمون جدید" Click="New_Click"/>
-                    <Button Content="باز کردن" Click="Open_Click"/>
-                    <Button Content="ذخیره" Click="Save_Click" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
+                    <Button Content="＋ آزمون جدید" Click="New_Click" ToolTip="ساخت یک آزمون تازه با سربرگ و تنظیمات جدید"/>
+                    <Button Content="↥ باز کردن" Click="Open_Click" ToolTip="باز کردن فایل آزمون موجود"/>
+                    <Button Content="💾 ذخیره" Click="Save_Click" ToolTip="ذخیره تغییرهای آزمون فعلی" Background="#EAF3FA" BorderBrush="#BDD3E5"/>
                     <Menu VerticalAlignment="Center" FlowDirection="RightToLeft">
                         <MenuItem Header="امکانات">
                             <MenuItem Header="تاریخچه نسخه‌ها" Click="History_Click"/>
@@ -105,7 +139,7 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Menu VerticalAlignment="Center" FlowDirection="RightToLeft">
-                        <MenuItem Header="فایل">
+                        <MenuItem Header="▣ فایل">
                             <MenuItem Header="آزمون جدید" Click="New_Click"/>
                             <MenuItem Header="باز کردن آزمون" Click="Open_Click"/>
                             <MenuItem Header="ذخیره" Click="Save_Click"/>
@@ -114,23 +148,23 @@
                             <MenuItem Header="خروجی PDF" Click="ExportPdf_Click"/>
                             <MenuItem Header="چاپ" Click="Print_Click"/>
                         </MenuItem>
-                        <MenuItem Header="ویرایش">
+                        <MenuItem Header="✎ ویرایش">
                             <MenuItem Header="بازگشت" InputGestureText="Ctrl+Z" Click="Undo_Click"/>
                             <MenuItem Header="تکرار" InputGestureText="Ctrl+Y" Click="Redo_Click"/>
                             <MenuItem Header="جست‌وجو و جایگزینی" Click="FindReplace_Click"/>
                         </MenuItem>
-                        <MenuItem Header="سؤال">
+                        <MenuItem Header="✚ سؤال">
                             <MenuItem Header="سؤال جدید" Click="AddQuestion_Click"/>
                             <MenuItem Header="بخش جدید" Click="AddSection_Click"/>
                             <MenuItem Header="حذف سؤال جاری" Click="DeleteQuestion_Click"/>
                             <MenuItem Header="بررسی نهایی آزمون" Click="FinalCheck_Click"/>
                         </MenuItem>
-                        <MenuItem Header="نمایش">
+                        <MenuItem Header="◫ نمایش">
                             <MenuItem Header="حالت تاریک / روشن" Click="ToggleTheme_Click"/>
                             <MenuItem Header="برگه آزمون" Click="ShowExam_Click"/>
                             <MenuItem Header="پاسخ‌نامه" Click="ShowAnswerKey_Click"/>
                         </MenuItem>
-                        <MenuItem Header="راهنما">
+                        <MenuItem Header="ⓘ راهنما">
                             <MenuItem Header="درباره آزمون‌ساز قائم" Click="About_Click"/>
                             <MenuItem Header="میانبرهای صفحه‌کلید" Click="KeyboardHelp_Click"/>
                         </MenuItem>
@@ -160,7 +194,7 @@
                 </DockPanel>
 
                 <TabControl Grid.Row="1" x:Name="EditorToolsTabs" FlowDirection="RightToLeft">
-                    <TabItem Header="متن و قالب">
+                    <TabItem Header="A متن و قالب">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <WrapPanel Margin="6" VerticalAlignment="Center">
                                 <Button Content="پررنگ" FontWeight="Bold" Click="Bold_Click" ToolTip="درشت‌کردن متن"/>
@@ -214,7 +248,7 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <TabItem Header="درج و تصویر">
+                    <TabItem Header="▧ درج و تصویر">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <WrapPanel Margin="6" VerticalAlignment="Center">
                                 <Button Content="درج تصویر" Click="InsertImage_Click"/>
@@ -236,7 +270,7 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <TabItem Header="فرمول و نماد">
+                    <TabItem Header="∑ فرمول و نماد">
                         <StackPanel Margin="8" Orientation="Horizontal" VerticalAlignment="Top">
                             <TextBlock Text="درج نماد یا الگوی ریاضی در محل مکان‌نما:"
                                        VerticalAlignment="Center" Margin="4,0,10,0"/>
@@ -257,7 +291,7 @@
                         </StackPanel>
                     </TabItem>
 
-                    <TabItem Header="جدول">
+                    <TabItem Header="▦ جدول">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <WrapPanel Margin="6" VerticalAlignment="Center">
                                 <Button Content="جدول ۲×۲" Click="InsertTable_Click" ToolTip="درج جدول دو ردیف و دو ستون"/>
@@ -337,7 +371,7 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <TabItem Header="ساختار سؤال">
+                    <TabItem Header="☷ ساختار سؤال">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="8" FlowDirection="RightToLeft">
                                 <TextBlock x:Name="QuestionTypeToolsTitle" Text="ابزارهای متناسب با نوع سؤال"
@@ -347,7 +381,7 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <TabItem Header="قالب و ظاهر برگه">
+                    <TabItem Header="◈ قالب و ظاهر برگه">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <WrapPanel Margin="8" VerticalAlignment="Center">
                                 <TextBlock Text="قالب آماده" VerticalAlignment="Center" Margin="5"/>
@@ -384,8 +418,18 @@
                                 <TextBox x:Name="ExamHeaderFillColorBox" Width="92" Height="30" Text="#EEF2F6"
                                          LostFocus="ExamAppearanceColor_LostFocus"/>
                                 <TextBlock Text="رنگ زمینه بخش‌ها" VerticalAlignment="Center" Margin="8,0,4,0"/>
-                                <TextBox x:Name="ExamSectionFillColorBox" Width="92" Height="30" Text="#F8FAFC"
-                                         LostFocus="ExamAppearanceColor_LostFocus"/>
+                                <TextBox x:Name="ExamSectionFillColorBox" Width="80" Height="30" Text="#F8FAFC"
+                                         LostFocus="ExamAppearanceColor_LostFocus" ToolTip="رنگ پس‌زمینه عنوان هر بخش"/>
+                                <TextBlock Text="متن سربرگ" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                                <TextBox x:Name="ExamHeaderTextColorBox" Width="80" Height="30" Text="#263B50" LostFocus="ExamAppearanceColor_LostFocus"/>
+                                <TextBlock Text="متن بخش" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                                <TextBox x:Name="ExamSectionTextColorBox" Width="80" Height="30" Text="#0F4C81" LostFocus="ExamAppearanceColor_LostFocus"/>
+                                <TextBlock Text="زمینه سربرگ" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                                <TextBox x:Name="ExamLetterheadFillColorBox" Width="80" Height="30" Text="#FFFFFF" LostFocus="ExamAppearanceColor_LostFocus"/>
+                                <TextBlock Text="زمینه سؤال" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                                <TextBox x:Name="ExamQuestionFillColorBox" Width="80" Height="30" Text="#FFFFFF" LostFocus="ExamAppearanceColor_LostFocus"/>
+                                <TextBlock Text="تناوب سؤال" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                                <TextBox x:Name="ExamAlternateQuestionFillColorBox" Width="80" Height="30" Text="#FAFCFE" LostFocus="ExamAppearanceColor_LostFocus"/>
                                 <TextBlock Text="رنگ تأکید" VerticalAlignment="Center" Margin="8,0,4,0"/>
                                 <TextBox x:Name="ExamAccentColorBox" Width="92" Height="30" Text="#0F4C81"
                                          LostFocus="ExamAppearanceColor_LostFocus"/>
@@ -563,7 +607,7 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <Border BorderBrush="#CBD5E1" BorderThickness="1" Background="#F8FAFC"
+                                <Border x:Name="LetterheadBorder" BorderBrush="#CBD5E1" BorderThickness="1" Background="#F8FAFC"
                                         CornerRadius="8" Padding="9" Margin="0,0,0,14">
                                     <Grid FlowDirection="RightToLeft">
                                         <Grid.RowDefinitions>
@@ -577,7 +621,7 @@
                                         </Grid.ColumnDefinitions>
 
                                         <!-- ستون مشخصات دانش‌آموز -->
-                                        <Border Grid.Row="1" Grid.Column="0" BorderBrush="#DCE4EC" BorderThickness="0,0,1,0" Padding="8">
+                                        <Border x:Name="StudentLetterheadCell" Grid.Row="1" Grid.Column="0" BorderBrush="#DCE4EC" BorderThickness="1" Padding="8" Background="#FFFFFF">
                                             <StackPanel FlowDirection="RightToLeft">
                                                 <TextBlock Text="مشخصات دانش‌آموز" FontWeight="Bold" FontSize="13" Margin="0,0,0,7"/>
                                                 <TextBlock Text="نام و نام خانوادگی"/>
@@ -605,40 +649,38 @@
                                             </StackPanel>
                                         </Border>
 
-                                        <!-- نشان آموزش‌وپرورش در ردیف بالای میانی؛ اطلاعات طرفین از ردیف بعد آغاز می‌شوند. -->
-                                        <Grid Grid.Row="0" Grid.Column="1" FlowDirection="RightToLeft">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/>
-                                            </Grid.RowDefinitions>
-                                            <Border Grid.Row="0" BorderBrush="#DCE4EC" BorderThickness="0,0,1,1"
-                                                    Padding="8" MinHeight="96">
-                                                <Image x:Name="MinistryHeaderLogo" Height="88" MaxWidth="116"
-                                                       Stretch="Uniform" HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                            </Border>
-                                            <Border Grid.Row="1" BorderBrush="#DCE4EC" BorderThickness="0,0,1,0" Padding="8">
-                                                <StackPanel FlowDirection="RightToLeft">
-                                                    <TextBlock Text="اداره و مدرسه" FontWeight="Bold" FontSize="13"
-                                                               Margin="0,0,0,7" TextAlignment="Center"/>
-                                                    <CheckBox x:Name="ShowBismillahCheck" Content="نمایش «بسمه تعالی»"
-                                                              HorizontalAlignment="Center" Margin="0,0,0,5"
-                                                              Checked="LetterheadOption_Changed" Unchecked="LetterheadOption_Changed"/>
-                                                    <TextBlock Text="نام اداره کل (اختیاری)"/>
-                                                    <TextBox x:Name="ProvinceOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap"
-                                                             LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                                    <TextBlock Text="نام اداره / ناحیه (اختیاری)"/>
-                                                    <TextBox x:Name="DistrictOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap"
-                                                             LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                                    <TextBlock Text="نام مدرسه"/>
-                                                    <TextBox x:Name="SchoolNameBox" AcceptsReturn="True" Height="48" TextWrapping="Wrap"
-                                                             LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </Grid>
+                                        <!-- نشان وزارت در یک خانه مستقل و قاب‌دار؛ فقط در ردیف بالای ستون میانی. -->
+                                        <Border x:Name="MinistryHeaderLogoCell" Grid.Row="0" Grid.Column="1"
+                                                BorderBrush="#DCE4EC" BorderThickness="1" Background="#FFFFFF"
+                                                Padding="8" MinHeight="112">
+                                            <Image x:Name="MinistryHeaderLogo" Height="88" MaxWidth="116"
+                                                   Stretch="Uniform" HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"/>
+                                        </Border>
+
+                                        <!-- اطلاعات مدرسه در ردیف دوم و هم‌تراز با دو ستون کناری. -->
+                                        <Border x:Name="MinistryDetailsCell" Grid.Row="1" Grid.Column="1"
+                                                BorderBrush="#DCE4EC" BorderThickness="1" Padding="8" Background="#FFFFFF">
+                                            <StackPanel FlowDirection="RightToLeft">
+                                                <TextBlock Text="اداره و مدرسه" FontWeight="Bold" FontSize="13"
+                                                           Margin="0,0,0,7" TextAlignment="Center"/>
+                                                <CheckBox x:Name="ShowBismillahCheck" Content="نمایش «بسمه تعالی»"
+                                                          HorizontalAlignment="Center" Margin="0,0,0,5"
+                                                          Checked="LetterheadOption_Changed" Unchecked="LetterheadOption_Changed"/>
+                                                <TextBlock Text="نام اداره کل (اختیاری)"/>
+                                                <TextBox x:Name="ProvinceOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="نام اداره / ناحیه (اختیاری)"/>
+                                                <TextBox x:Name="DistrictOfficeBox" AcceptsReturn="True" Height="42" TextWrapping="Wrap"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                                <TextBlock Text="نام مدرسه"/>
+                                                <TextBox x:Name="SchoolNameBox" AcceptsReturn="True" Height="48" TextWrapping="Wrap"
+                                                         LostFocus="LetterheadField_LostFocus" TextChanged="LetterheadTextChanged"/>
+                                            </StackPanel>
+                                        </Border>
 
                                         <!-- ستون مشخصات آزمون -->
-                                        <Border Grid.Row="1" Grid.Column="2" Padding="8">
+                                        <Border x:Name="ExamDetailsLetterheadCell" Grid.Row="1" Grid.Column="2" Padding="8" BorderBrush="#DCE4EC" BorderThickness="1" Background="#FFFFFF">
                                             <StackPanel FlowDirection="RightToLeft">
                                                 <TextBlock Text="مشخصات آزمون" FontWeight="Bold" FontSize="13" Margin="0,0,0,7"/>
                                                 <TextBlock Text="عنوان آزمون"/>

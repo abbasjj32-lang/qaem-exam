@@ -19,7 +19,7 @@ MinVersion=10.0
 PrivilegesRequired=admin
 WizardStyle=modern
 SetupIconFile=..\assets\qaemexam.ico
-UninstallDisplayIcon={app}\{#MyAppExeName}
+UninstallDisplayIcon={app}\Assets\qaemexam.ico
 OutputDir=..\artifacts
 OutputBaseFilename=QaemExam-Setup
 Compression=lzma2
@@ -40,11 +40,12 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Name: "{commonappdata}\QaemSystem\QaemExam"; Permissions: users-modify
 
 [Files]
+Source: "..\assets\qaemexam.ico"; DestDir: "{app}\Assets"; Flags: ignoreversion
 Source: "..\artifacts\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\Assets\qaemexam.ico"; IconIndex: 0
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\Assets\qaemexam.ico"; IconIndex: 0; Tasks: desktopicon
 
 [Registry]
 Root: HKLM64; Subkey: "SOFTWARE\QaemSystem\QaemExam"; Flags: uninsdeletekey
