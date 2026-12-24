@@ -4347,7 +4347,7 @@ public partial class MainWindow : Window
                 break;
             case QuestionKind.FourImageChoice:
                 AddTool("درج چهار گزینه تصویری", InsertImageChoiceLayout, true);
-                AddTool("درج تصویر در محل نشانگر", InsertImage_Click);
+                AddTool("درج تصویر در محل نشانگر", () => InsertImage_Click(this, new RoutedEventArgs()));
                 break;
             case QuestionKind.Mixed:
                 AddTool("گزینه‌های چندانتخابی", () => InsertChoiceOptions(question, question.OptionCount), true);
@@ -4879,7 +4879,16 @@ public partial class MainWindow : Window
         }
         else
         {
-            editor.Selection.ApplyPropertyValue(FrameworkContentElement.FlowDirectionProperty, direction);
+            var selection = editor.Selection;
+            var selectedParagraphs = editor.Document.Blocks.OfType<Paragraph>()
+                .Where(paragraph =>
+                    paragraph.ContentStart.CompareTo(selection.End) < 0 &&
+                    paragraph.ContentEnd.CompareTo(selection.Start) > 0)
+                .ToList();
+            if (selectedParagraphs.Count == 0 && GetCurrentParagraph(editor) is { } currentParagraph)
+                selectedParagraphs.Add(currentParagraph);
+            foreach (var paragraph in selectedParagraphs)
+                paragraph.FlowDirection = direction;
         }
         MarkActiveQuestionDirty();
     }
