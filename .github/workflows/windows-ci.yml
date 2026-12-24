@@ -153,6 +153,9 @@ jobs:
             }
           }
           if (Test-Path "HKLM:\SOFTWARE\QaemSystem\QaemExam") { throw "Uninstall did not remove the activation registry key." }
+          $licenseDirectory = Join-Path $env:ProgramData "QaemSystem\QaemExam"
+          if (Test-Path $licenseDirectory) { throw "Uninstall did not remove the DPAPI machine-license directory." }
+          if (Test-Path $installDir) { throw "Uninstall left files in the application installation directory." }
       - uses: actions/upload-artifact@v4
         with:
           name: QaemExam-Setup
