@@ -4,8 +4,8 @@
 
 - شاخه: `feature/professional-exam-authoring-suite`؛ PR: [#11](https://github.com/abbasjj32-lang/qaem-exam/pull/11)، وضعیت Draft و باز؛ `main` دست‌نخورده است.
 - commit تأییدشده در CI: `81850afa3f3b75bcd87c94e20bca5bb35e4fda37`.
-- نتیجه: [CI موفق]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703 )؛ ۳۲/۳۲ آزمون واحد، Build WPF، انتشار win-x64، smoke testهای WPF/DOCX/PDF و ساخت Inno Setup موفق.
-- [Artifact نصب‌کننده]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703/artifacts/17727214661 )؛ آرشیو ZIP برابر ۴۶٬۷۴۲٬۲۴۳ بایت، SHA-256 آرشیو: `49f87c3c73fa556ee348779dadd48f32b4c1efcdb37ae1aa365d3d3147f7ddca`، تاریخ انقضا ۲۳ ژانویهٔ ۲۰۲۷.
+- نتیجه: [CI موفق](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703)؛ ۳۲/۳۲ آزمون واحد، Build WPF، انتشار win-x64، smoke testهای WPF/DOCX/PDF و ساخت Inno Setup موفق.
+- [Artifact نصب‌کننده](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703/artifacts/17727214661)؛ آرشیو ZIP برابر ۴۶٬۷۴۲٬۲۴۳ بایت، SHA-256 آرشیو: `49f87c3c73fa556ee348779dadd48f32b4c1efcdb37ae1aa365d3d3147f7ddca`، تاریخ انقضا ۲۳ ژانویهٔ ۲۰۲۷.
 - مرحلهٔ نصب و فعال‌سازی واقعی Skip شده است؛ Secret با نام `QAEM_TEST_SERIAL` وجود ندارد. این موفقیت Build را نباید معادل تأیید نصب واقعی دانست.
 - نسخه نامزد: `0.3.0-beta.2`؛ Release عمومی منتشر نشده و نصب‌کننده هنوز امضای Authenticode ندارد.
 
@@ -89,9 +89,9 @@ Windows CI، آزمون‌های کد، smoke testهای WPF/DOCX/PDF و ساخ�
 - MathML/LaTeX هنوز به متن منبع در قلم ریاضی تبدیل می‌شود و SVG به‌صورت برداری در Word رندر نمی‌شود. فرمول native Word و SVG قابل چاپ کارهای بعدی هستند.
 
 
-## snapshot نهایی شاخه feature/continued-development-final
+## Snapshot تاریخی شاخه feature/continued-development-final — ۲۲ دسامبر ۲۰۲۶
 
-این بخش جدیدتر از جدول‌های تاریخی بالاست و در صورت تعارض، وضعیت همین بخش ملاک است.
+این بخش فقط برای ثبت تاریخچه نگه داشته شده است؛ Snapshot فعال در ابتدای فایل، وضعیت جدیدتر و مرجع فعلی است.
 
 | قابلیت | وضعیت فعلی | توضیح |
 |---|---|---|
@@ -116,9 +116,9 @@ Windows CI، آزمون‌های کد، smoke testهای WPF/DOCX/PDF و ساخ�
 - تست دستی روی دستگاه مالک و چاپگر واقعی انجام نشده است.
 
 
-## وضعیت به‌روزشده شاخه بتای ۰٫۲٫۰ — ۲۲ دسامبر ۲۰۲۶
+## Snapshot تاریخی شاخه بتای ۰٫۲٫۰ — ۲۲ دسامبر ۲۰۲۶
 
-این بخش مرجع به‌روزتر از جدول‌های تاریخی بالاست. شاخه جاری: `feature/rich-table-editor`؛ آخرین CI موفق در زمان این ثبت: [run 51085992936](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51085992936)، commit `6a8e9bd4eff7685d2c508a008d1feb8c460c4af9`.
+این بخش تاریخچهٔ شاخه قبلی است و مرجع وضعیت فعلی نیست. شاخه آن زمان: `feature/rich-table-editor`؛ آخرین CI موفق در زمان این ثبت: [run 51085992936](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51085992936)، commit `6a8e9bd4eff7685d2c508a008d1feb8c460c4af9`.
 
 | قابلیت | وضعیت فعلی | معیار/محدودیت |
 |---|---|---|
@@ -142,7 +142,7 @@ Windows CI، آزمون‌های کد، smoke testهای WPF/DOCX/PDF و ساخ�
 5. مخزن در زمان انتشار عمومی است؛ کد حاوی verifier ثابت محصول است. این ساخت فقط پیش‌انتشار بتا است و نباید به‌عنوان راهکار لایسنس مقاوم/تجاری معرفی شود.
 
 
-## نتیجه تحویل و استقرار بتای ۰٫۲٫۰ — ۲۲ دسامبر ۲۰۲۶
+## نتیجه تاریخی تحویل و استقرار بتای ۰٫۲٫۰ — ۲۲ دسامبر ۲۰۲۶
 
 - تغییرات شاخه توسعه با PR شماره ۶ در `main` ادغام شدند؛ commit تجمیعی: `ba6bda131ea929df580480a848b1b093ba4d323a`.
 - انتشار GitHub Release با tag `v0.2.0-beta.1` ساخته شد: [صفحه انتشار](https://github.com/abbasjj32-lang/qaem-exam/releases/tag/v0.2.0-beta.1).
@@ -152,7 +152,7 @@ Windows CI، آزمون‌های کد، smoke testهای WPF/DOCX/PDF و ساخ�
 - آزمون نصب/فعال‌سازی به‌دلیل تنظیم‌نشدن Secret خصوصی `QAEM_TEST_SERIAL` اجرا نشده است؛ release notes به‌صراحت آن را `NOT RUN` ثبت کرده‌اند. بنابراین تأیید فعال‌سازی، machine binding، رد کپی خارج از مسیر نصب و پاک‌سازی مجوز در این انتشار انجام نشده است.
 - این نسخه فقط پیش‌انتشار بتا است؛ برای نسخه پایدار تجاری، سیستم مجوز امضاشده/کلید یکتای مشتری، بازیابی مجوز، فرمول native، SVG برداری، PDF قابل جست‌وجو و تست دستی دستگاه/چاپگر لازم‌اند.
 
-## Snapshot بازطراحی ویرایش روی برگه و فارسی‌سازی — ۲۳ دسامبر ۲۰۲۶
+## Snapshot تاریخی بازطراحی ویرایش روی برگه و فارسی‌سازی — ۲۳ دسامبر ۲۰۲۶
 
 شاخه: `feature/word-like-paper-editor-fa-rtl`  
 Commit کد دارای CI موفق: `aa546136027b761669e8142c48c579b3b484d2a1`  

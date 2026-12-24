@@ -8,8 +8,8 @@
 - Branch: `feature/professional-exam-authoring-suite`
 - PR: [#11](https://github.com/abbasjj32-lang/qaem-exam/pull/11)؛ باز و Draft؛ base = `feature/activation-license-and-bottom-editor-dock`؛ `main` تغییر نکرده است.
 - Current tested head: `81850afa3f3b75bcd87c94e20bca5bb35e4fda37`.
-- Latest successful CI: [run 51488581703]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703 ) — ۳۲/۳۲ unit tests، WPF build، publish win-x64، WPF/DOCX/PDF smoke tests و Inno Setup compile همگی موفق.
-- Installer artifact: [QaemExam-Setup]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703/artifacts/17727214661 )، ۴۶٬۷۴۲٬۲۴۳ بایت؛ SHA-256 آرشیو ZIP: `49f87c3c73fa556ee348779dadd48f32b4c1efcdb37ae1aa365d3d3147f7ddca`؛ انقضا: 2027-01-23.
+- Latest successful CI: [run 51488581703](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703) — ۳۲/۳۲ unit tests، WPF build، publish win-x64، WPF/DOCX/PDF smoke tests و Inno Setup compile همگی موفق.
+- Installer artifact: [QaemExam-Setup](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703/artifacts/17727214661)، ۴۶٬۷۴۲٬۲۴۳ بایت؛ SHA-256 آرشیو ZIP: `49f87c3c73fa556ee348779dadd48f32b4c1efcdb37ae1aa365d3d3147f7ddca`؛ انقضا: 2027-01-23.
 - Activation/install step در CI به دلیل نبودن Secret `QAEM_TEST_SERIAL` Skip شده؛ مرحلهٔ ساخت Setup موفق است اما نصب/فعال‌سازی واقعی هنوز اثبات نشده است.
 - Version candidate: `0.3.0-beta.2`. No public release has been created; installer is unsigned (no Authenticode certificate configured).
 
@@ -26,11 +26,11 @@
 - شاخه توسعه جاری: `feature/professional-exam-authoring-suite`
 - آخرین commit کد که CI کامل آن موفق شده: `81850afa3f3b75bcd87c94e20bca5bb35e4fda37`. پیش از هر تغییر، head واقعی شاخه را دوباره از GitHub بخوان.
 - شاخه مبنا: `feature/activation-license-and-bottom-editor-dock`
-- آخرین CI موفق: [Windows build, test and smoke check]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703 )
+- آخرین CI موفق: [Windows build, test and smoke check](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703)
 
 ## وضعیت تست آخرین commit کد
 
-آخرین CI کامل موفق روی head فعلی: [run 51488581703]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703 ).
+آخرین CI کامل موفق روی head فعلی: [run 51488581703](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703).
 
 
 
@@ -122,7 +122,7 @@
 - شرط smoke test DOCX با عنوان واقعی بخش کلید پاسخ («کلید پاسخ») هماهنگ شد.
 
 
-## آخرین وضعیت تحویل بتای ویندوز ۰٫۲٫۰ — ۲۲ دسامبر ۲۰۲۶
+## Snapshot تاریخی تحویل بتای ویندوز ۰٫۲٫۰ — ۲۲ دسامبر ۲۰۲۶
 
 - مخزن: `abbasjj32-lang/qaem-exam`؛ شاخه تجمیعی: `feature/rich-table-editor`.
 - commit دارای Windows CI موفق پیش از تغییرات مستندات جاری: `6a8e9bd4eff7685d2c508a008d1feb8c460c4af9`.
@@ -134,7 +134,7 @@
 - خروجی Word، جدول‌های قالب‌بندی‌شده را به ساختار native منتقل می‌کند؛ MathML/LaTeX native و SVG vector هنوز کامل نیستند. PDF فعلی تصویرمحور است.
 - artifact آخرین CI با نام `QaemExam-Setup` و شناسه `17557368659` در run فوق بارگذاری شده است؛ retention محدود CI جایگزین Release asset دائمی نیست.
 
-## نتیجه تحویل و استقرار بتای ۰٫۲٫۰ — انجام‌شده در ۲۲ دسامبر ۲۰۲۶
+## نتیجه تاریخی تحویل و استقرار بتای ۰٫۲٫۰ — ۲۲ دسامبر ۲۰۲۶
 
 - PR شماره ۶ با موفقیت به `main` ادغام شد؛ commit تجمیعی `ba6bda131ea929df580480a848b1b093ba4d323a` است.
 - شاخه `release/0.2.0-beta.1` ساخته شد و GitHub Release پیش‌انتشار `v0.2.0-beta.1` همراه نصب‌کننده Windows x64 منتشر شد: https://github.com/abbasjj32-lang/qaem-exam/releases/tag/v0.2.0-beta.1
@@ -146,7 +146,7 @@
 - Secret خصوصی `QAEM_TEST_SERIAL` تنظیم نشده بود؛ آزمون نصب/فعال‌سازی skip شده و در release notes به‌صورت `NOT RUN` ثبت شده است. این یک نتیجه موفق محسوب نمی‌شود.
 - این نسخه فقط بتای پیش‌انتشار است؛ انتشار پایدار تجاری نیازمند کلیدهای مجوز امضاشده و یکتا، آزمون فعال‌سازی واقعی، تکمیل فرمول native/SVG/PDF متن‌محور و تست دستی دستگاه/چاپگر است.
 
-## آخرین تحویل بازطراحی فارسی و ویرایش برگه — ۲۳ دسامبر ۲۰۲۶
+## Snapshot تاریخی بازطراحی فارسی و ویرایش برگه — ۲۳ دسامبر ۲۰۲۶
 
 - Repository: `abbasjj32-lang/qaem-exam`
 - Branch: `feature/word-like-paper-editor-fa-rtl`

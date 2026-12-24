@@ -38,7 +38,7 @@
 
     .\publish.bat
 
-برای انتشار آزمایشی، فقط نصب‌کننده ساخته‌شده توسط CI در نظر گرفته شده است؛ بسته قابل حمل برنامه به‌عنوان فایل انتشار ارائه نمی‌شود. آخرین اجرای ویندوزی موفق شامل ۳۲ آزمون واحد، Build WPF، انتشار self-contained، smoke test راه‌اندازی، DOCX، PDF و ساخت Setup است. آزمون نصب/فعال‌سازی واقعی به دلیل تنظیم‌نشدن Secret تست اجرا نشده و انتشار عمومی Release نیز انجام نشده است. [گزارش CI]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703 ) · [دریافت Artifact نصب‌کننده]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703/artifacts/17727214661 ).
+برای انتشار آزمایشی، فقط نصب‌کننده ساخته‌شده توسط CI در نظر گرفته شده است؛ بسته قابل حمل برنامه به‌عنوان فایل انتشار ارائه نمی‌شود. آخرین اجرای ویندوزی موفق شامل ۳۲ آزمون واحد، Build WPF، انتشار self-contained، smoke test راه‌اندازی، DOCX، PDF و ساخت Setup است. آزمون نصب/فعال‌سازی واقعی به دلیل تنظیم‌نشدن Secret تست اجرا نشده و انتشار عمومی Release نیز انجام نشده است. [گزارش CI](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703) · [دریافت Artifact نصب‌کننده](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703/artifacts/17727214661).
 
 ## نکته فعال‌سازی
 
@@ -104,7 +104,7 @@ Proprietary. All rights reserved.
 - [وضعیت نیازمندی‌ها و محدودیت‌های فعلی](docs/IMPLEMENTATION_STATUS.md)
 
 
-## قابلیت‌های تکمیل‌شده در شاخه بتای ۰٫۲٫۰
+## قابلیت‌های پایه حفظ‌شده از شاخه بتای ۰٫۲٫۰
 
 - ویرایشگر متن غنی سؤال با جهت راست‌به‌چپ، قالب‌بندی متن، درج تصویر و تنظیم اندازه با حفظ نسبت تصویر.
 - ابزار جدول درون سؤال: درج، افزودن/حذف ردیف و ستون، ادغام/تفکیک سلول، تراز، پس‌زمینه، فاصله داخلی، قالب‌های آماده و خطوط مستقل هر ضلع.
@@ -113,12 +113,12 @@ Proprietary. All rights reserved.
 - ذخیره خودکار، تاریخچه نسخه پایدار، بازیابی غیرمخرب، Undo/Redo و شناسه پایدار سؤال‌ها.
 - QBank 1.0 با فایل‌های .qbank، schema رسمی، بررسی ایمنی بسته و ورود سؤال‌ها به‌صورت کپی مستقل.
 
-## دریافت نسخه بتا و اعتبارسنجی
+## مرجع نسخه‌های پیشین بتا (آرشیو تاریخی)
 
-- آخرین اجرای موفق CI شاخه `main`: [Windows CI](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51087964581). انتشار بتا نیز با اجرای [Release workflow](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51088131028) ساخته شد.
+- اجرای CI تاریخی شاخه `main` (مربوط به نسخه قبلی، نه شاخه توسعه فعلی): [Windows CI](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51087964581). انتشار بتا نیز با اجرای [Release workflow](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51088131028) ساخته شد.
 - این اجرا شامل ۳۲ تست واحد، build و publish ویندوز، راه‌اندازی WPF/RTL، خروجی DOCX و PDF، ساخت نصب‌کننده و بارگذاری artifact بوده است.
 - آزمون نصب/فعال‌سازی به‌دلیل تنظیم‌نشدن Secret خصوصی QAEM_TEST_SERIAL اجرا نشده است؛ موفقیت build و ساخت installer به‌معنای اعتبارسنجی مجوز نیست.
-- **دریافت نصب‌کننده Windows x64:** [QaemExam-Setup.exe — نسخه ۰٫۲٫۰ بتا ۱](https://github.com/abbasjj32-lang/qaem-exam/releases/download/v0.2.0-beta.1/QaemExam-Setup.exe)؛ [صفحه یادداشت‌های انتشار](https://github.com/abbasjj32-lang/qaem-exam/releases/tag/v0.2.0-beta.1).
+- **دریافت نصب‌کننده آرشیوی Windows x64:** [QaemExam-Setup.exe — نسخه قبلی ۰٫۲٫۰ بتا ۱](https://github.com/abbasjj32-lang/qaem-exam/releases/download/v0.2.0-beta.1/QaemExam-Setup.exe)؛ [صفحه یادداشت‌های انتشار](https://github.com/abbasjj32-lang/qaem-exam/releases/tag/v0.2.0-beta.1).
 
 **محدودیت بتا:** فرمول‌های MathML/LaTeX هنوز به فرمول native Word تبدیل نمی‌شوند؛ PDF فعلی تصویرمحور است؛ رندر SVG برداری، کلیدهای امضاشده و یکتای مشتری، بازیابی مجوز و آزمون دستی روی دستگاه/چاپگر واقعی تکمیل نشده‌اند. برای استفاده تجاری یا توزیع گسترده، این موارد باید پیش از نسخه پایدار برطرف شوند.
 
