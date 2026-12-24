@@ -605,6 +605,161 @@ public partial class MainWindow : Window
         VerifyExamTextSearchOperations();
         VerifyExamPreflightOperations();
         VerifyQuestionDragReordering();
+        VerifyAppearancePresetRendering();
+        VerifyQuestionTypeTooling();
+        VerifyQuestionLibraryStorage();
+    }
+
+    private void VerifyAppearancePresetRendering()
+    {
+        var testExam = new ExamDocument
+        {
+            Appearance = new ExamAppearanceSettings
+            {
+                ThemeId = "classroom",
+                AccentColor = "#7444A8",
+                HeaderFillColor = "#EAF2FF",
+                SectionFillColor = "#F5F8FF",
+                TableBorderColor = "#123456",
+                TableBorderStyle = "triple",
+                TableBorderThickness = 1.0,
+                MinistryLogoHeight = 120,
+                MinistryLogoWidth = 152
+            },
+            Letterhead = new LetterheadSettings
+            {
+                ProvinceOffice = "اداره کل",
+                SchoolName = "مدرسه آزمون",
+                ExamTitle = "آزمون ظاهر"
+            },
+            Sections =
+            [
+                new QuestionSection
+                {
+                    Title = "بخش رنگی",
+                    Questions =
+                    [
+                        new QuestionItem
+                        {
+                            Id = "appearance-smoke",
+                            Number = 1,
+                            Kind = QuestionKind.Essay,
+                            Prompt = "سؤال آزمون قالب",
+                            Marks = 1m
+                        }
+                    ]
+                }
+            ]
+        };
+
+        var rendered = _builder.BuildExamDocument(testExam);
+        var tables = rendered.Blocks.OfType<Table>().ToList();
+        if (tables.Count < 2)
+            throw new InvalidOperationException("The appearance smoke document is missing the letterhead or question table.");
+
+        var letterheadRows = tables[0].RowGroups.SelectMany(group => group.Rows).ToList();
+        var logo = letterheadRows[0].Cells[1].Blocks.OfType<BlockUIContainer>()
+            .Select(block => block.Child).OfType<Image>().SingleOrDefault();
+        if (logo is null || Math.Abs(logo.Height - 120) > 0.1 || Math.Abs(logo.Width - 152) > 0.1)
+            throw new InvalidOperationException("The Ministry logo size setting was not applied to the rendered letterhead.");
+
+        var questionTable = tables[1];
+        var header = questionTable.RowGroups.SelectMany(group => group.Rows).First();
+        if (header.Cells[0].Background is not SolidColorBrush fill ||
+            fill.Color != (Color)ColorConverter.ConvertFromString("#EAF2FF") ||
+            Math.Abs(header.Cells[0].BorderThickness.Top - 2.2) > 0.1)
+            throw new InvalidOperationException("The exam theme did not apply its header fill and triple-line border appearance.");
+    }
+
+    private void VerifyQuestionTypeTooling()
+    {
+        var originalQuestion = _selectedQuestion;
+        try
+        {
+            _selectedQuestion = new QuestionItem
+            {
+                Id = "type-tools-mcq",
+                Number = 1,
+                Kind = QuestionKind.MultipleChoice,
+                OptionCount = 4,
+                AllowMultipleAnswers = true,
+                CorrectOptionIndices = [0, 2]
+            };
+            RefreshQuestionTypeTools();
+            if (QuestionTypeToolsHost.Children.Count < 2 ||
+                !QuestionTypeToolsHost.Children.OfType<Panel>().Any())
+                throw new InvalidOperationException("The multiple-choice authoring assistant did not render.");
+
+            _selectedQuestion.Kind = QuestionKind.TrueFalse;
+            _selectedQuestion.CorrectBooleanAnswer = true;
+            RefreshQuestionTypeTools();
+            if (!QuestionTypeToolsHost.Children.OfType<Panel>()
+                    .SelectMany(panel => panel.Children.OfType<StackPanel>())
+                    .Any(panel => panel.Children.OfType<RadioButton>().Count() == 2))
+                throw new InvalidOperationException("The true/false answer selector did not render.");
+
+            _selectedQuestion.Kind = QuestionKind.Matching;
+            RefreshQuestionTypeTools();
+            if (!QuestionTypeToolsHost.Children.OfType<Panel>().Any())
+                throw new InvalidOperationException("The matching-question authoring assistant did not render.");
+        }
+        finally
+        {
+            _selectedQuestion = originalQuestion;
+            RefreshQuestionTypeTools();
+        }
+    }
+
+    private static void VerifyQuestionLibraryStorage()
+    {
+        var temporaryDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "QaemExam-Library-Smoke-" + Guid.NewGuid().ToString("N"));
+        var localPath = Path.Combine(temporaryDirectory, "questions.json");
+        var portablePath = Path.Combine(temporaryDirectory, "backup.qslibrary");
+
+        try
+        {
+            var store = new QuestionLibraryStore(localPath);
+            var entry = new QuestionLibraryEntry
+            {
+                Category = "علوم",
+                Title = "سؤال چندگزینه‌ای آزمایشی",
+                KindLabel = "چندگزینه‌ای",
+                Question = new QuestionItem
+                {
+                    Id = "library-smoke-source",
+                    Number = 1,
+                    Kind = QuestionKind.MultipleChoice,
+                    Prompt = "کدام گزینه درست است؟",
+                    OptionCount = 4,
+                    AllowMultipleAnswers = true,
+                    CorrectOptionIndices = [1, 3],
+                    Marks = 2m
+                }
+            };
+
+            store.Save([entry]);
+            var loaded = store.Load();
+            if (loaded.Count != 1 ||
+                loaded[0].Category != "علوم" ||
+                !loaded[0].Question.CorrectOptionIndices.SequenceEqual([1, 3]) ||
+                !loaded[0].Question.AllowMultipleAnswers)
+                throw new InvalidOperationException("The local question library did not preserve its category or structured answer key.");
+
+            store.ExportPortable(portablePath, loaded);
+            var imported = store.ReadPortable(portablePath);
+            if (imported.Count != 1 ||
+                imported[0].Id == loaded[0].Id ||
+                imported[0].Question.Id == loaded[0].Question.Id ||
+                imported[0].Question.CorrectOptionIndices.Count != 2)
+                throw new InvalidOperationException("Portable question-library export/import did not preserve question data or generate independent IDs.");
+        }
+        finally
+        {
+            if (Directory.Exists(temporaryDirectory))
+                Directory.Delete(temporaryDirectory, recursive: true);
+        }
     }
 
     private void VerifyQuestionDragReordering()
