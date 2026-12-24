@@ -2612,6 +2612,32 @@ public partial class MainWindow : Window
         }
     }
 
+    private void About_Click(object sender, RoutedEventArgs e)
+    {
+        var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "نسخه آزمایشی";
+        ShowRtlMessageBox(
+            $"آزمون‌ساز قائم\nطراحی، ساختاردهی و صفحه‌آرایی آزمون‌های آموزشی\nنسخه {version}\n\nساخته‌شده توسط Qaem System",
+            "درباره آزمون‌ساز قائم",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
+    private void KeyboardHelp_Click(object sender, RoutedEventArgs e)
+    {
+        ShowRtlMessageBox(
+            "میانبرهای پرکاربرد:\n" +
+            "Ctrl+S — ذخیره آزمون\n" +
+            "Ctrl+O — باز کردن آزمون\n" +
+            "Ctrl+Z — بازگشت\n" +
+            "Ctrl+Y — تکرار\n" +
+            "Ctrl+B / Ctrl+I / Ctrl+U — قالب متن\n" +
+            "Ctrl+F — جست‌وجو در آزمون\n" +
+            "برای جابه‌جایی سؤال‌ها، خانه شماره را بکشید.",
+            "راهنمای میانبرها",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
     private void ShowExam_Click(object sender, RoutedEventArgs e)
     {
         _showAnswerKey = false;
@@ -2657,6 +2683,149 @@ public partial class MainWindow : Window
         SectionTitleBox.Text = section.Title;
         UpdatePreview();
         StatusText.Text = "بخش جدید اضافه شد؛ عنوان آن را می‌توانید مستقیماً روی برگه تغییر دهید.";
+    }
+
+    private void RefreshQuestionLibrary()
+    {
+        try
+        {
+            _questionLibraryEntries = _questionLibraryStore.Load()
+                .OrderByDescending(entry => entry.SavedAtUtc)
+                .ToList();
+            ApplyQuestionLibraryFilter();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _questionLibraryEntries = [];
+            QuestionLibraryList.ItemsSource = null;
+            StatusText.Text = "کتابخانه سؤال قابل خواندن نبود: " + exception.Message;
+        }
+    }
+
+    private void ApplyQuestionLibraryFilter()
+    {
+        if (QuestionLibraryList is null)
+            return;
+
+        var query = QuestionLibrarySearchBox.Text.Trim();
+        var filtered = _questionLibraryEntries
+            .Where(entry => string.IsNullOrWhiteSpace(query) ||
+                entry.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                entry.Category.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                entry.Question.Prompt.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .OrderBy(entry => entry.Category, StringComparer.CurrentCulture)
+            .ThenBy(entry => entry.Title, StringComparer.CurrentCulture)
+            .ToList();
+        QuestionLibraryList.ItemsSource = filtered;
+    }
+
+    private void QuestionLibrarySearch_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded)
+            ApplyQuestionLibraryFilter();
+    }
+
+    private void SaveCurrentQuestionToLibrary_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null)
+        {
+            ShowRtlMessageBox("ابتدا یک سؤال را برای ذخیره در کتابخانه انتخاب کنید.",
+                "کتابخانه سؤال", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            CommitQuestionEditor();
+            var category = string.IsNullOrWhiteSpace(QuestionLibraryCategoryBox.Text)
+                ? "عمومی"
+                : QuestionLibraryCategoryBox.Text.Trim();
+            var questionCopy = QuestionLibraryStore.CloneQuestion(_selectedQuestion);
+            var title = (questionCopy.Prompt ?? string.Empty)
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault()?.Trim();
+            if (string.IsNullOrWhiteSpace(title))
+                title = QuestionLibraryStore.KindLabel(questionCopy.Kind);
+
+            _questionLibraryEntries.Add(new QuestionLibraryEntry
+            {
+                Category = category,
+                Title = title.Length > 90 ? title[..90] + "…" : title,
+                KindLabel = QuestionLibraryStore.KindLabel(questionCopy.Kind),
+                SavedAtUtc = DateTime.UtcNow,
+                Question = questionCopy
+            });
+            _questionLibraryStore.Save(_questionLibraryEntries);
+            RefreshQuestionLibrary();
+            StatusText.Text = $"سؤال در دسته «{category}» به کتابخانه محلی افزوده شد.";
+        }
+        catch (Exception exception)
+        {
+            ShowRtlMessageBox("ذخیره سؤال در کتابخانه ناموفق بود:\n" + exception.Message,
+                "کتابخانه سؤال", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void InsertLibraryQuestion_Click(object sender, RoutedEventArgs e)
+    {
+        if (QuestionLibraryList.SelectedItem is not QuestionLibraryEntry entry)
+        {
+            StatusText.Text = "ابتدا یک سؤال از کتابخانه انتخاب کنید.";
+            return;
+        }
+
+        try
+        {
+            var copy = QuestionLibraryStore.CloneQuestion(entry.Question);
+            copy.Number = AllQuestions.Select(question => question.Number).DefaultIfEmpty(0).Max() + 1;
+            GetCurrentSection().Questions.Add(copy);
+            _exam.AnswerKey.Add(new AnswerKeyEntry
+            {
+                QuestionId = copy.Id,
+                QuestionNumber = copy.Number,
+                Answer = string.Empty,
+                Marks = copy.Marks
+            });
+            ExamNumbering.Renumber(_exam);
+            RefreshQuestionList(copy);
+            UpdatePreview();
+            StatusText.Text = $"سؤال «{entry.Title}» از کتابخانه به آزمون افزوده شد.";
+        }
+        catch (Exception exception)
+        {
+            ShowRtlMessageBox("افزودن سؤال از کتابخانه ناموفق بود:\n" + exception.Message,
+                "کتابخانه سؤال", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void DeleteQuestionLibraryEntry_Click(object sender, RoutedEventArgs e)
+    {
+        if (QuestionLibraryList.SelectedItem is not QuestionLibraryEntry entry)
+        {
+            StatusText.Text = "برای حذف، ابتدا یک سؤال از کتابخانه انتخاب کنید.";
+            return;
+        }
+
+        var answer = ShowRtlMessageBox(
+            $"سؤال «{entry.Title}» از کتابخانه محلی حذف شود؟",
+            "حذف از کتابخانه",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            _questionLibraryEntries.RemoveAll(item => item.Id == entry.Id);
+            _questionLibraryStore.Save(_questionLibraryEntries);
+            ApplyQuestionLibraryFilter();
+            StatusText.Text = "سؤال از کتابخانه محلی حذف شد.";
+        }
+        catch (Exception exception)
+        {
+            ShowRtlMessageBox("حذف از کتابخانه ناموفق بود:\n" + exception.Message,
+                "کتابخانه سؤال", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private async void OpenQBank_Click(object sender, RoutedEventArgs e)
@@ -3358,6 +3527,146 @@ public partial class MainWindow : Window
         MarkActiveQuestionDirty();
         UpdatePreview();
     }
+
+    private void ToggleBullets_Click(object sender, RoutedEventArgs e)
+    {
+        ActiveQuestionEditor.Focus();
+        EditingCommands.ToggleBullets.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
+    }
+
+    private void ToggleNumbering_Click(object sender, RoutedEventArgs e)
+    {
+        ActiveQuestionEditor.Focus();
+        EditingCommands.ToggleNumbering.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
+    }
+
+    private void ToggleSuperscript_Click(object sender, RoutedEventArgs e)
+    {
+        ActiveQuestionEditor.Focus();
+        EditingCommands.ToggleSuperscript.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
+    }
+
+    private void ToggleSubscript_Click(object sender, RoutedEventArgs e)
+    {
+        ActiveQuestionEditor.Focus();
+        EditingCommands.ToggleSubscript.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
+    }
+
+    private void Highlight_Click(object sender, RoutedEventArgs e)
+    {
+        ActiveQuestionEditor.Focus();
+        if (ActiveQuestionEditor.Selection.IsEmpty)
+        {
+            StatusText.Text = "ابتدا بخشی از متن را انتخاب کنید تا هایلایت شود.";
+            return;
+        }
+        ActiveQuestionEditor.Selection.ApplyPropertyValue(
+            TextElement.BackgroundProperty,
+            new SolidColorBrush(Color.FromRgb(255, 242, 174)));
+        MarkActiveQuestionDirty();
+    }
+
+    private void ClearFormatting_Click(object sender, RoutedEventArgs e)
+    {
+        ActiveQuestionEditor.Focus();
+        if (ActiveQuestionEditor.Selection.IsEmpty)
+        {
+            StatusText.Text = "برای پاک‌کردن قالب، ابتدا متن موردنظر را انتخاب کنید.";
+            return;
+        }
+
+        var selection = ActiveQuestionEditor.Selection;
+        selection.ApplyPropertyValue(TextElement.FontFamilyProperty,
+            new FontFamily(_exam.Page.PersianFontFamily));
+        selection.ApplyPropertyValue(TextElement.FontSizeProperty,
+            _exam.Page.QuestionFontSizePt * 96d / 72d);
+        selection.ApplyPropertyValue(TextElement.FontWeightProperty, FontWeights.Normal);
+        selection.ApplyPropertyValue(TextElement.FontStyleProperty, FontStyles.Normal);
+        selection.ApplyPropertyValue(Inline.TextDecorationsProperty, null);
+        selection.ApplyPropertyValue(TextElement.ForegroundProperty, Brushes.Black);
+        selection.ApplyPropertyValue(TextElement.BackgroundProperty, Brushes.Transparent);
+        MarkActiveQuestionDirty();
+    }
+
+    private void InlineFontFamily_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || InlineFontFamilyBox is null || string.IsNullOrWhiteSpace(InlineFontFamilyBox.Text))
+            return;
+
+        var family = InlineFontFamilyBox.Text.Trim();
+        try
+        {
+            ActiveQuestionEditor.Focus();
+            var value = new FontFamily(family);
+            if (ActiveQuestionEditor.Selection.IsEmpty)
+                ActiveQuestionEditor.FontFamily = value;
+            else
+                ActiveQuestionEditor.Selection.ApplyPropertyValue(TextElement.FontFamilyProperty, value);
+            MarkActiveQuestionDirty();
+        }
+        catch (ArgumentException)
+        {
+            StatusText.Text = "نام قلم انتخاب‌شده معتبر نیست.";
+        }
+    }
+
+    private void InlineFontColor_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || InlineFontColorBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+            return;
+
+        var brush = CreateAppearanceBrush(item.Tag.ToString(), Colors.Black);
+        ActiveQuestionEditor.Focus();
+        if (ActiveQuestionEditor.Selection.IsEmpty)
+            ActiveQuestionEditor.Foreground = brush;
+        else
+            ActiveQuestionEditor.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, brush);
+        MarkActiveQuestionDirty();
+    }
+
+    private void InsertAnswerSpace_Click(object sender, RoutedEventArgs e) =>
+        InsertAnswerSpace();
+
+    private void InsertAnswerSpace()
+    {
+        InsertTextAtCaret(Environment.NewLine +
+            "┌────────────────────────────────────────────────────────────────────┐" +
+            Environment.NewLine +
+            "│                                                                            │" +
+            Environment.NewLine +
+            "└────────────────────────────────────────────────────────────────────┘");
+    }
+
+    private void InsertHorizontalRule_Click(object sender, RoutedEventArgs e) =>
+        InsertTextAtCaret(Environment.NewLine + "ـــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــ");
+
+    private void InsertPageBreak_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedQuestion is null)
+        {
+            StatusText.Text = "ابتدا سؤال موردنظر را انتخاب کنید.";
+            return;
+        }
+
+        var paragraph = new Paragraph(new Run(" "))
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            BreakPageBefore = true,
+            Margin = new Thickness(0)
+        };
+        ActiveQuestionEditor.Document.Blocks.Add(paragraph);
+        ActiveQuestionEditor.CaretPosition = paragraph.ContentStart;
+        MarkActiveQuestionDirty();
+        StatusText.Text = "شکست صفحه قبل از این نقطه درج شد.";
+    }
+
+    private void InsertPromptBlock_Click(object sender, RoutedEventArgs e) =>
+        InsertTextAtCaret(Environment.NewLine + "توضیح / راهنمای پاسخ: ");
 
     private void QuestionKind_Changed(object sender, SelectionChangedEventArgs e)
     {
