@@ -195,9 +195,9 @@
                     <TabItem Header="A متن و قالب" ToolTip="قلم، رنگ، چینش و قالب‌بندی متن سؤال">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <WrapPanel Margin="6" VerticalAlignment="Center">
-                                <Button Content="پررنگ" ToolTip="درشت‌کردن متن انتخاب‌شده" FontWeight="Bold" Click="Bold_Click" ToolTip="درشت‌کردن متن"/>
-                                <Button Content="مورب" ToolTip="مورب‌کردن متن انتخاب‌شده" FontStyle="Italic" Click="Italic_Click" ToolTip="مورب‌کردن متن"/>
-                                <Button Content="زیرخط" ToolTip="کشیدن زیرخط زیر متن" Click="Underline_Click" ToolTip="زیرخط‌دار کردن متن"/>
+                                <Button Content="پررنگ" FontWeight="Bold" Click="Bold_Click" ToolTip="درشت‌کردن متن انتخاب‌شده"/>
+                                <Button Content="مورب" FontStyle="Italic" Click="Italic_Click" ToolTip="مورب‌کردن متن انتخاب‌شده"/>
+                                <Button Content="زیرخط" Click="Underline_Click" ToolTip="کشیدن زیرخط زیر متن انتخاب‌شده"/>
                                 <Button Content="نقطه‌ای" Click="ToggleBullets_Click" ToolTip="فهرست نشانه‌دار"/>
                                 <Button Content="شماره‌ای" Click="ToggleNumbering_Click" ToolTip="فهرست شماره‌دار"/>
                                 <Button Content="بالانویس" Click="ToggleSuperscript_Click"/>
