@@ -228,6 +228,205 @@ public partial class MainWindow : Window
                 inputTextColor);
     }
 
+    private static void SelectComboTag(ComboBox box, string? tag)
+    {
+        if (box is null)
+            return;
+
+        box.SelectedIndex = -1;
+        if (string.IsNullOrWhiteSpace(tag))
+            return;
+
+        for (var index = 0; index < box.Items.Count; index++)
+        {
+            if (box.Items[index] is ComboBoxItem item &&
+                string.Equals(item.Tag?.ToString(), tag, StringComparison.OrdinalIgnoreCase))
+            {
+                box.SelectedIndex = index;
+                return;
+            }
+        }
+    }
+
+    private static string? SelectedComboTag(ComboBox box) =>
+        (box.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+
+    private void LoadAppearanceControls()
+    {
+        if (ExamThemeBox is null || _exam is null)
+            return;
+
+        _exam.Appearance ??= new ExamAppearanceSettings();
+        _loadingUi = true;
+        try
+        {
+            SelectComboTag(ExamThemeBox, _exam.Appearance.ThemeId);
+            SelectComboTag(ExamTableBorderStyleBox, _exam.Appearance.TableBorderStyle);
+            SelectComboTag(ExamTableBorderThicknessBox,
+                _exam.Appearance.TableBorderThickness.ToString("0.0", CultureInfo.InvariantCulture));
+            SelectComboTag(ExamTableBorderColorBox, _exam.Appearance.TableBorderColor);
+            MinistryLogoSizeSlider.Value = Math.Clamp(_exam.Appearance.MinistryLogoHeight, 64, 160);
+            MinistryLogoSizeText.Text = PersianDigits.ToPersian(
+                ((int)Math.Round(MinistryLogoSizeSlider.Value)).ToString(CultureInfo.InvariantCulture));
+            MinistryHeaderLogo.Height = _exam.Appearance.MinistryLogoHeight;
+            MinistryHeaderLogo.MaxWidth = _exam.Appearance.MinistryLogoWidth;
+            ShowQuestionNumbersCheck.IsChecked = _exam.Appearance.ShowQuestionNumbers;
+            ShowMarksColumnCheck.IsChecked = _exam.Appearance.ShowMarksColumn;
+            CompactQuestionRowsCheck.IsChecked = _exam.Appearance.CompactQuestionRows;
+        }
+        finally
+        {
+            _loadingUi = false;
+        }
+    }
+
+    private void ExamTheme_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || _exam is null)
+            return;
+
+        var theme = SelectedComboTag(ExamThemeBox) ?? "official";
+        var appearance = new ExamAppearanceSettings { ThemeId = theme };
+        switch (theme)
+        {
+            case "modern-blue":
+                appearance.AccentColor = "#1D4ED8";
+                appearance.HeaderFillColor = "#EAF2FF";
+                appearance.SectionFillColor = "#F5F8FF";
+                appearance.TableBorderColor = "#9BB8E9";
+                appearance.TableBorderStyle = "double";
+                appearance.TableBorderThickness = 0.8;
+                break;
+            case "academic-green":
+                appearance.AccentColor = "#166534";
+                appearance.HeaderFillColor = "#EAF4EC";
+                appearance.SectionFillColor = "#F5FAF5";
+                appearance.TableBorderColor = "#9CBD9F";
+                appearance.TableBorderStyle = "single";
+                appearance.TableBorderThickness = 1.0;
+                break;
+            case "minimal":
+                appearance.AccentColor = "#30343B";
+                appearance.HeaderFillColor = "#F4F4F4";
+                appearance.SectionFillColor = "#FFFFFF";
+                appearance.TableBorderColor = "#A0A0A0";
+                appearance.TableBorderStyle = "single";
+                appearance.TableBorderThickness = 0.5;
+                break;
+            case "classroom":
+                appearance.AccentColor = "#7444A8";
+                appearance.HeaderFillColor = "#F3EFFF";
+                appearance.SectionFillColor = "#FCF9FF";
+                appearance.TableBorderColor = "#CBB7E4";
+                appearance.TableBorderStyle = "triple";
+                appearance.TableBorderThickness = 0.8;
+                break;
+            default:
+                appearance.ThemeId = "official";
+                break;
+        }
+
+        // Preserve the per-document logo size and visibility preferences when switching palettes.
+        appearance.MinistryLogoHeight = _exam.Appearance.MinistryLogoHeight;
+        appearance.MinistryLogoWidth = _exam.Appearance.MinistryLogoWidth;
+        appearance.ShowQuestionNumbers = _exam.Appearance.ShowQuestionNumbers;
+        appearance.ShowMarksColumn = _exam.Appearance.ShowMarksColumn;
+        appearance.CompactQuestionRows = _exam.Appearance.CompactQuestionRows;
+        _exam.Appearance = appearance;
+
+        LoadAppearanceControls();
+        BuildQuestionPaper();
+        UpdatePreview();
+        StatusText.Text = "قالب نمایشی برگه تغییر کرد؛ نسخه رسمی پیش‌فرض نیز همیشه در دسترس است.";
+    }
+
+    private void ExamAppearance_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || _exam is null)
+            return;
+
+        if (!string.IsNullOrWhiteSpace(SelectedComboTag(ExamTableBorderStyleBox)))
+            _exam.Appearance.TableBorderStyle = SelectedComboTag(ExamTableBorderStyleBox)!;
+        if (double.TryParse(SelectedComboTag(ExamTableBorderThicknessBox),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out var thickness))
+            _exam.Appearance.TableBorderThickness = Math.Clamp(thickness, 0.25, 4);
+        if (!string.IsNullOrWhiteSpace(SelectedComboTag(ExamTableBorderColorBox)))
+            _exam.Appearance.TableBorderColor = SelectedComboTag(ExamTableBorderColorBox)!;
+
+        _exam.Appearance.ThemeId = "custom";
+        BuildQuestionPaper();
+        UpdatePreview();
+    }
+
+    private void MinistryLogoSize_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loadingUi || _exam is null || MinistryHeaderLogo is null)
+            return;
+
+        var size = Math.Clamp(e.NewValue, 64, 160);
+        _exam.Appearance.MinistryLogoHeight = size;
+        _exam.Appearance.MinistryLogoWidth = size * 1.27;
+        MinistryHeaderLogo.Height = size;
+        MinistryHeaderLogo.MaxWidth = _exam.Appearance.MinistryLogoWidth;
+        MinistryLogoSizeText.Text = PersianDigits.ToPersian(
+            ((int)Math.Round(size)).ToString(CultureInfo.InvariantCulture));
+        SchedulePreviewUpdate();
+    }
+
+    private void ExamAppearanceOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi || _exam is null)
+            return;
+
+        _exam.Appearance.ShowQuestionNumbers = ShowQuestionNumbersCheck.IsChecked == true;
+        _exam.Appearance.ShowMarksColumn = ShowMarksColumnCheck.IsChecked == true;
+        _exam.Appearance.CompactQuestionRows = CompactQuestionRowsCheck.IsChecked == true;
+        BuildQuestionPaper();
+        UpdatePreview();
+    }
+
+    private void ResetExamAppearance_Click(object sender, RoutedEventArgs e)
+    {
+        if (_exam is null)
+            return;
+        _exam.Appearance = new ExamAppearanceSettings();
+        LoadAppearanceControls();
+        BuildQuestionPaper();
+        UpdatePreview();
+        StatusText.Text = "قالب رسمی پیش‌فرض قائم بازیابی شد.";
+    }
+
+    private static SolidColorBrush CreateAppearanceBrush(string? hex, Color fallback)
+    {
+        try
+        {
+            var value = (hex ?? string.Empty).Trim();
+            if (!value.StartsWith("#", StringComparison.Ordinal))
+                value = "#" + value;
+            var color = ColorConverter.ConvertFromString(value);
+            if (color is Color parsed)
+                return new SolidColorBrush(parsed);
+        }
+        catch (Exception exception) when (exception is FormatException or NotSupportedException)
+        {
+            // Fall through to the theme's safe default color.
+        }
+
+        return new SolidColorBrush(fallback);
+    }
+
+    private double GetPaperBorderWidth()
+    {
+        var multiplier = _exam.Appearance.TableBorderStyle.ToLowerInvariant() switch
+        {
+            "double" => 1.6,
+            "triple" => 2.2,
+            "none" => 0,
+            _ => 1
+        };
+        return Math.Clamp(_exam.Appearance.TableBorderThickness * multiplier, 0, 6);
+    }
+
     private MessageBoxResult ShowRtlMessageBox(
         string message,
         string caption,
