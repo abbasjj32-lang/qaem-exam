@@ -184,7 +184,8 @@ Candidate version: `0.3.0-beta.2`
 - کتابخانه محلی JSON و بسته قابل انتقال `.qslibrary` دارد. ورودی portable ناشناس به XAML/WPF package خام اعتماد نمی‌شود؛ محتوای ساختاریافته QBank با Renderer محدودشده بازسازی می‌شود، و در غیر این صورت rich package حذف و prompt/parts/options حفظ می‌شود.
 
 ### CI و خروجی
-- Last green CI قبل از تست‌های افزوده: https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51478221264
+- آخرین CI سبز برای نامزد `0.3.0-beta.2`: https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51480100508
+- Artifact نصب‌کننده در Actions: https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51480100508/artifacts/17725230762
 - آن اجرا: ۳۲ تست واحد، WPF build/publish/startup، RTL، DOCX، PDF، Inno Setup و Artifact upload موفق.
 - آزمون activation واقعی به‌دلیل نبود Secret خصوصی `QAEM_TEST_SERIAL` اجرا نشده است؛ موفقیت compile/CI به‌معنای آزمون نصب، machine binding، copied-path rejection یا uninstall واقعی نیست.
 - Artifact در Actions موقتی است و امضای دیجیتال ندارد؛ برای release تجاری باید با گواهی Authenticode امضا و نصب/حذف روی Windows واقعی بررسی شود.
