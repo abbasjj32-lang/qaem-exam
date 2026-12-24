@@ -95,6 +95,8 @@ public sealed class QuestionItem
     public List<string> Parts { get; set; } = [];
     public List<string> Options { get; set; } = [];
     public int OptionCount { get; set; } = 4;
+    // OnePerLine, TwoPerRow, or FourInRow; defaults to a compact two-column layout for older documents.
+    public string MultipleChoiceLayout { get; set; } = "TwoPerRow";
     public bool AllowMultipleAnswers { get; set; }
     public List<QuestionSubItem> SubQuestions { get; set; } = [];
     public List<string> MatchingRightItems { get; set; } = [];
