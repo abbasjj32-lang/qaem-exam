@@ -473,8 +473,8 @@ public partial class MainWindow : Window
     {
         var multiplier = _exam.Appearance.TableBorderStyle.ToLowerInvariant() switch
         {
-            "double" => 1.6,
-            "triple" => 2.2,
+            "double" => 1.65,
+            "triple" => 2.35,
             "none" => 0,
             _ => 1
         };
@@ -667,7 +667,7 @@ public partial class MainWindow : Window
         var header = questionTable.RowGroups.SelectMany(group => group.Rows).First();
         if (header.Cells[0].Background is not SolidColorBrush fill ||
             fill.Color != (Color)ColorConverter.ConvertFromString("#EAF2FF") ||
-            Math.Abs(header.Cells[0].BorderThickness.Top - 2.2) > 0.1)
+            Math.Abs(header.Cells[0].BorderThickness.Top - 2.35) > 0.1)
             throw new InvalidOperationException("The exam theme did not apply its header fill and triple-line border appearance.");
     }
 
