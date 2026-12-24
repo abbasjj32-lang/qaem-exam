@@ -140,8 +140,49 @@ internal static class QBankRichContentDocxWriter
         };
         var paragraphProperties = new W.ParagraphProperties(
             new W.Justification { Val = alignment });
+
         if (source.FlowDirection == FlowDirection.RightToLeft)
             paragraphProperties.Append(new W.BiDi());
+
+        var before = ToTwips(source.Margin.Top);
+        var after = ToTwips(source.Margin.Bottom);
+        var spacing = new W.SpacingBetweenLines();
+        if (before > 0)
+            spacing.Before = before.ToString(CultureInfo.InvariantCulture);
+        if (after > 0)
+            spacing.After = after.ToString(CultureInfo.InvariantCulture);
+        if (double.IsFinite(source.LineHeight) && source.LineHeight > 0)
+        {
+            var effectiveFontSize = double.IsFinite(source.FontSize) && source.FontSize > 0
+                ? source.FontSize
+                : fallbackFontSizePt * 96d / 72d;
+            var ratio = Math.Clamp(source.LineHeight / Math.Max(1d, effectiveFontSize), 0.8d, 3d);
+            spacing.Line = ((int)Math.Round(ratio * 240d)).ToString(CultureInfo.InvariantCulture);
+            spacing.LineRule = W.LineSpacingRuleValues.Auto;
+        }
+        if (spacing.Before is not null || spacing.After is not null || spacing.Line is not null)
+            paragraphProperties.Append(spacing);
+
+        if (Math.Abs(source.TextIndent) > 0.1)
+        {
+            var indent = ToTwips(Math.Abs(source.TextIndent)).ToString(CultureInfo.InvariantCulture);
+            paragraphProperties.Append(source.TextIndent > 0
+                ? new W.Indentation { FirstLine = indent }
+                : new W.Indentation { Hanging = indent });
+        }
+
+        if (source.KeepWithNext)
+            paragraphProperties.Append(new W.KeepNext());
+        if (source.KeepTogether)
+            paragraphProperties.Append(new W.KeepLines());
+        if (source.Background is SolidColorBrush paragraphBackground && paragraphBackground.Color.A > 0)
+            paragraphProperties.Append(new W.Shading
+            {
+                Val = W.ShadingPatternValues.Clear,
+                Color = "auto",
+                Fill = ToHexColor(paragraphBackground.Color)
+            });
+
         paragraph.Append(paragraphProperties);
 
         foreach (var inline in source.Inlines)
@@ -253,6 +294,23 @@ internal static class QBankRichContentDocxWriter
             properties.Append(new W.VerticalTextAlignment { Val = W.VerticalPositionValues.Superscript });
         if (source.FlowDirection == FlowDirection.RightToLeft)
             properties.Append(new W.RightToLeftText());
+
+        if (source.Foreground is SolidColorBrush foreground && foreground.Color.A > 0)
+            properties.Append(new W.Color { Val = ToHexColor(foreground.Color) });
+        if (source.Background is SolidColorBrush background && background.Color.A > 0)
+            properties.Append(new W.Shading
+            {
+                Val = W.ShadingPatternValues.Clear,
+                Color = "auto",
+                Fill = ToHexColor(background.Color)
+            });
+
+        if (source.Language is not null)
+        {
+            var languageTag = source.Language.IetfLanguageTag;
+            if (!string.IsNullOrWhiteSpace(languageTag))
+                properties.Append(new W.Languages { Val = languageTag, Bidi = languageTag });
+        }
 
         var text = source.Text ?? string.Empty;
         var run = new W.Run(properties);
