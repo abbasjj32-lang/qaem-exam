@@ -3715,36 +3715,50 @@ public partial class MainWindow : Window
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        var countLabel = new TextBlock
+        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed or
+            QuestionKind.FillInTheBlank or QuestionKind.Matching or QuestionKind.FourImageChoice)
         {
-            Text = question.Kind == QuestionKind.FillInTheBlank ? "تعداد جای خالی" : "تعداد گزینه‌ها",
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(5, 0, 5, 0)
-        };
-        controls.Children.Add(countLabel);
-
-        var optionCountBox = new ComboBox
-        {
-            Width = 75,
-            Margin = new Thickness(3),
-            FlowDirection = FlowDirection.RightToLeft
-        };
-        for (var value = 2; value <= 8; value++)
-        {
-            optionCountBox.Items.Add(new ComboBoxItem
+            var countLabel = new TextBlock
             {
-                Content = PersianDigits.ToPersian(value.ToString(CultureInfo.InvariantCulture)),
-                Tag = value.ToString(CultureInfo.InvariantCulture)
-            });
+                Text = question.Kind switch
+                {
+                    QuestionKind.FillInTheBlank => "تعداد جای خالی",
+                    QuestionKind.Matching => "تعداد جفت‌ها",
+                    QuestionKind.FourImageChoice => "تعداد گزینه‌ها",
+                    _ => "تعداد گزینه‌ها"
+                },
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(5, 0, 5, 0)
+            };
+            controls.Children.Add(countLabel);
+
+            var optionCountBox = new ComboBox
+            {
+                Width = 75,
+                Margin = new Thickness(3),
+                FlowDirection = FlowDirection.RightToLeft
+            };
+            for (var value = 2; value <= 8; value++)
+            {
+                optionCountBox.Items.Add(new ComboBoxItem
+                {
+                    Content = PersianDigits.ToPersian(value.ToString(CultureInfo.InvariantCulture)),
+                    Tag = value.ToString(CultureInfo.InvariantCulture)
+                });
+            }
+            optionCountBox.SelectedIndex = Math.Clamp(question.OptionCount, 2, 8) - 2;
+            optionCountBox.SelectionChanged += (_, _) =>
+            {
+                if (optionCountBox.SelectedItem is ComboBoxItem item &&
+                    int.TryParse(item.Tag?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+                {
+                    question.OptionCount = value;
+                    question.CorrectOptionIndices.RemoveAll(index => index >= value);
+                    SyncStructuredAnswerKey(question);
+                }
+            };
+            controls.Children.Add(optionCountBox);
         }
-        optionCountBox.SelectedIndex = Math.Clamp(question.OptionCount, 2, 8) - 2;
-        optionCountBox.SelectionChanged += (_, _) =>
-        {
-            if (optionCountBox.SelectedItem is ComboBoxItem item &&
-                int.TryParse(item.Tag?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
-                question.OptionCount = value;
-        };
-        controls.Children.Add(optionCountBox);
 
         if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed)
         {
@@ -3755,8 +3769,19 @@ public partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 3, 8, 3)
             };
-            multiSelect.Checked += (_, _) => question.AllowMultipleAnswers = true;
-            multiSelect.Unchecked += (_, _) => question.AllowMultipleAnswers = false;
+            multiSelect.Checked += (_, _) =>
+            {
+                question.AllowMultipleAnswers = true;
+                SyncStructuredAnswerKey(question);
+            };
+            multiSelect.Unchecked += (_, _) =>
+            {
+                question.AllowMultipleAnswers = false;
+                if (question.CorrectOptionIndices.Count > 1)
+                    question.CorrectOptionIndices = [question.CorrectOptionIndices[0]];
+                SyncStructuredAnswerKey(question);
+                RefreshQuestionTypeTools();
+            };
             controls.Children.Add(multiSelect);
         }
 
@@ -3774,6 +3799,12 @@ public partial class MainWindow : Window
             button.Click += (_, _) => action();
             controls.Children.Add(button);
         }
+
+        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed)
+            AddCorrectOptionSelector(controls, question);
+
+        if (question.Kind == QuestionKind.TrueFalse)
+            AddTrueFalseAnswerSelector(controls, question);
 
         switch (question.Kind)
         {
@@ -3827,6 +3858,147 @@ public partial class MainWindow : Window
             Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
             Margin = new Thickness(6, 8, 6, 3)
         });
+    }
+
+    private void AddCorrectOptionSelector(Panel host, QuestionItem question)
+    {
+        var wrapper = new StackPanel
+        {
+            Margin = new Thickness(5, 4, 5, 4),
+            Orientation = Orientation.Vertical,
+            FlowDirection = FlowDirection.RightToLeft
+        };
+        wrapper.Children.Add(new TextBlock
+        {
+            Text = "کلید پاسخ — گزینه‌های صحیح",
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(3)
+        });
+
+        var choices = new WrapPanel { FlowDirection = FlowDirection.RightToLeft };
+        var labels = new[] { "الف", "ب", "ج", "د", "هـ", "و", "ز", "ح" };
+        var checks = new List<CheckBox>();
+
+        for (var index = 0; index < Math.Clamp(question.OptionCount, 2, 8); index++)
+        {
+            var capturedIndex = index;
+            var check = new CheckBox
+            {
+                Content = labels[index],
+                IsChecked = question.CorrectOptionIndices.Contains(index),
+                Margin = new Thickness(9, 3, 9, 3),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            check.Checked += (_, _) =>
+            {
+                if (!question.AllowMultipleAnswers)
+                {
+                    var previousLoading = _loadingUi;
+                    _loadingUi = true;
+                    foreach (var other in checks.Where(other => !ReferenceEquals(other, check)))
+                        other.IsChecked = false;
+                    _loadingUi = previousLoading;
+                    question.CorrectOptionIndices.Clear();
+                }
+                if (!question.CorrectOptionIndices.Contains(capturedIndex))
+                    question.CorrectOptionIndices.Add(capturedIndex);
+                question.CorrectOptionIndices.Sort();
+                SyncStructuredAnswerKey(question);
+            };
+            check.Unchecked += (_, _) =>
+            {
+                question.CorrectOptionIndices.Remove(capturedIndex);
+                SyncStructuredAnswerKey(question);
+            };
+            checks.Add(check);
+            choices.Children.Add(check);
+        }
+
+        wrapper.Children.Add(choices);
+        host.Children.Add(wrapper);
+    }
+
+    private void AddTrueFalseAnswerSelector(Panel host, QuestionItem question)
+    {
+        var wrapper = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            FlowDirection = FlowDirection.RightToLeft,
+            Margin = new Thickness(8, 4, 8, 4)
+        };
+        wrapper.Children.Add(new TextBlock
+        {
+            Text = "کلید پاسخ:",
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        });
+
+        var group = "TrueFalse-" + question.Id;
+        var trueRadio = new RadioButton
+        {
+            Content = "درست / صحیح",
+            GroupName = group,
+            IsChecked = question.CorrectBooleanAnswer == true,
+            Margin = new Thickness(8, 2, 8, 2),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var falseRadio = new RadioButton
+        {
+            Content = "نادرست / غلط",
+            GroupName = group,
+            IsChecked = question.CorrectBooleanAnswer == false,
+            Margin = new Thickness(8, 2, 8, 2),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        trueRadio.Checked += (_, _) =>
+        {
+            question.CorrectBooleanAnswer = true;
+            SyncStructuredAnswerKey(question);
+        };
+        falseRadio.Checked += (_, _) =>
+        {
+            question.CorrectBooleanAnswer = false;
+            SyncStructuredAnswerKey(question);
+        };
+        wrapper.Children.Add(trueRadio);
+        wrapper.Children.Add(falseRadio);
+        host.Children.Add(wrapper);
+    }
+
+    private void SyncStructuredAnswerKey(QuestionItem question)
+    {
+        var answer = GetOrCreateAnswerEntry(question);
+        var original = answer.Answer ?? string.Empty;
+        var markers = new[] { "گزینه‌های صحیح:", "پاسخ صحیح:" };
+        var keepLines = original.Split([Environment.NewLine, "\n"], StringSplitOptions.None)
+            .Where(line => !markers.Any(marker => line.TrimStart().StartsWith(marker, StringComparison.Ordinal)))
+            .ToList();
+        var content = string.Join(Environment.NewLine, keepLines).Trim();
+
+        string? generated = null;
+        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed &&
+            question.CorrectOptionIndices.Count > 0)
+        {
+            var labels = new[] { "الف", "ب", "ج", "د", "هـ", "و", "ز", "ح" };
+            generated = "گزینه‌های صحیح: " + string.Join("، ",
+                question.CorrectOptionIndices
+                    .Where(index => index >= 0 && index < labels.Length)
+                    .OrderBy(index => index)
+                    .Select(index => labels[index]));
+        }
+        else if (question.Kind == QuestionKind.TrueFalse && question.CorrectBooleanAnswer.HasValue)
+        {
+            generated = "پاسخ صحیح: " + (question.CorrectBooleanAnswer.Value ? "درست" : "نادرست");
+        }
+
+        answer.Answer = string.IsNullOrWhiteSpace(generated)
+            ? content
+            : string.IsNullOrWhiteSpace(content)
+                ? generated
+                : content + Environment.NewLine + generated;
+
+        SchedulePreviewUpdate();
     }
 
     private void InsertTextAtCaret(string text)
