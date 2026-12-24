@@ -207,10 +207,35 @@ begin
     Key := #0;
 end;
 
+procedure PasteMasterKey;
+var
+  I: Integer;
+begin
+  UpdatingSerialBoxes := True;
+  try
+    for I := 0 to 3 do
+      SerialBoxes[I].Text := '';
+  finally
+    UpdatingSerialBoxes := False;
+  end;
+
+  SerialBoxes[0].SetFocus;
+  SerialBoxes[0].SelStart := 0;
+  SerialBoxes[0].SelLength := 0;
+  SendMessage(SerialBoxes[0].Handle, $0302, 0, 0); // WM_PASTE
+end;
+
 procedure SerialBoxKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 var
   Index: Integer;
 begin
+  if (Key = Ord('V')) and (ssCtrl in Shift) then
+  begin
+    Key := 0;
+    PasteMasterKey;
+    Exit;
+  end;
+
   if (Key = 8) and (Sender is TNewEdit) then
   begin
     Index := GetSerialIndex(Sender);
@@ -225,8 +250,7 @@ end;
 
 procedure SerialPasteButtonClick(Sender: TObject);
 begin
-  SerialBoxes[0].SetFocus;
-  SendMessage(SerialBoxes[0].Handle, $0302, 0, 0); // WM_PASTE
+  PasteMasterKey;
 end;
 
 function GetSerialValue: String;
