@@ -3417,6 +3417,21 @@ public partial class MainWindow : Window
         StatusText.Text = "تغییرات سؤال ثبت شد.";
     }
 
+    private void InsertInlineSymbol_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_readyForEdits || sender is not Button button ||
+            string.IsNullOrEmpty(button.Tag?.ToString()))
+            return;
+
+        var symbol = button.Tag.ToString()!;
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        editor.Selection.Text = symbol;
+        editor.CaretPosition = editor.Selection.End;
+        SchedulePreviewUpdate();
+        StatusText.Text = $"نماد «{symbol}» در متن سؤال درج شد.";
+    }
+
     private void MathSymbol_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingUi || !_readyForEdits ||
