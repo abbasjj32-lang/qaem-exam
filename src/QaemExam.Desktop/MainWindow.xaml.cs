@@ -295,19 +295,75 @@ public partial class MainWindow : Window
             return;
 
         var appearance = _exam.Appearance;
+        var preset = (_exam.Letterhead.LayoutPreset ?? "Balanced").Trim();
         var border = CreateAppearanceBrush(appearance.TableBorderColor, Color.FromRgb(203, 213, 225));
         var fill = CreateAppearanceBrush(appearance.LetterheadFillColor, Colors.White);
-        var thickness = new Thickness(GetPaperBorderWidth());
+        var showFrame = !string.Equals(preset, "Minimal", StringComparison.OrdinalIgnoreCase);
+        var thickness = showFrame ? new Thickness(Math.Max(0.6, GetPaperBorderWidth() * 0.65)) : new Thickness(0);
         LetterheadBorder.BorderBrush = border;
-        LetterheadBorder.Background = fill;
+        LetterheadBorder.Background = string.Equals(preset, "Minimal", StringComparison.OrdinalIgnoreCase)
+            ? Brushes.Transparent
+            : fill;
         LetterheadBorder.BorderThickness = thickness;
-        foreach (var cell in new[] { StudentLetterheadCell, MinistryDetailsCell, ExamDetailsLetterheadCell, MinistryHeaderLogoCell })
+        LetterheadBorder.Padding = string.Equals(preset, "Compact", StringComparison.OrdinalIgnoreCase)
+            ? new Thickness(8)
+            : new Thickness(12);
+
+        foreach (var cell in new[] { StudentLetterheadCell, MinistryDetailsCell, ExamDetailsLetterheadCell })
         {
             if (cell is null) continue;
-            cell.BorderBrush = border;
-            cell.BorderThickness = thickness;
-            cell.Background = fill;
+            cell.BorderBrush = Brushes.Transparent;
+            cell.BorderThickness = new Thickness(0);
+            cell.Background = Brushes.Transparent;
         }
+
+        if (MinistryHeaderLogo is not null)
+        {
+            var scale = string.Equals(preset, "Compact", StringComparison.OrdinalIgnoreCase) ? 0.72
+                : string.Equals(preset, "Minimal", StringComparison.OrdinalIgnoreCase) ? 0.58 : 1.0;
+            MinistryHeaderLogo.Height = Math.Clamp(appearance.MinistryLogoHeight * scale, 36, 140);
+            MinistryHeaderLogo.MaxWidth = Math.Clamp(appearance.MinistryLogoWidth * scale, 44, 180);
+        }
+    }
+
+    private void RefreshLetterheadDisplay()
+    {
+        if (StudentSummaryText is null || ExamSummaryText is null || SchoolSummaryText is null)
+            return;
+
+        static string JoinNonEmpty(params string?[] values) =>
+            string.Join(Environment.NewLine, values.Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value!.Trim()));
+
+        var student = JoinNonEmpty(
+            StudentNameBox.Text,
+            ClassLabelBox.Text,
+            TeacherLabelBox.Text,
+            StudentClassNumberBox.Text,
+            StudentSeatNumberBox.Text,
+            StudentIdNumberBox.Text);
+        var school = JoinNonEmpty(
+            ShowBismillahCheck.IsChecked == true ? "بسمه تعالی" : null,
+            ProvinceOfficeBox.Text,
+            DistrictOfficeBox.Text,
+            SchoolNameBox.Text);
+        var exam = JoinNonEmpty(
+            ExamTitleBox.Text,
+            string.IsNullOrWhiteSpace(SubjectNameBox.Text) ? null : "درس: " + SubjectNameBox.Text,
+            GradeAndTermBox.Text,
+            string.IsNullOrWhiteSpace(DurationBox.Text) ? null : "مدت: " + DurationBox.Text,
+            string.IsNullOrWhiteSpace(ExamDateBox.Text) ? null : "تاریخ: " + ExamDateBox.Text);
+
+        StudentSummaryText.Text = string.IsNullOrWhiteSpace(student) ? "مشخصات دانش‌آموز" : student;
+        SchoolSummaryText.Text = string.IsNullOrWhiteSpace(school) ? "اداره و مدرسه" : school;
+        ExamSummaryText.Text = string.IsNullOrWhiteSpace(exam) ? "مشخصات آزمون" : exam;
+
+        if (Enum.TryParse<TextAlignment>(AlignmentTag(StudentColumnAlignmentBox, "Right"), out var studentAlignment))
+            StudentSummaryText.TextAlignment = studentAlignment;
+        if (Enum.TryParse<TextAlignment>(AlignmentTag(ExamColumnAlignmentBox, "Right"), out var examAlignment))
+            ExamSummaryText.TextAlignment = examAlignment;
+
+        ApplyLetterheadAppearance();
     }
 
     private void ExamTheme_Changed(object sender, SelectionChangedEventArgs e)
@@ -645,12 +701,17 @@ public partial class MainWindow : Window
             WorkspaceTabs.FlowDirection != FlowDirection.RightToLeft)
             throw new InvalidOperationException("The navigation and workspace tabs are not right-to-left.");
 
-        if (Grid.GetRow(EditorToolsBorder) != 4 ||
-            Grid.GetRow(PaperSurface) < 0 ||
+        if (Grid.GetRow(EditorToolsBorder) != 2 ||
+            WorkspaceTabs.Parent is not Grid workspaceGrid ||
+            Grid.GetRow(workspaceGrid) != 3 ||
+            Grid.GetRow(StatusBarBorder) != 4 ||
             EditorToolsTabs.Items.Count < 6 ||
+            ParagraphFlowDirectionBox.Items.Count < 2 ||
+            EditorLanguageBox.Items.Count < 3 ||
             QuestionTypeToolsHost is null ||
-            ExamThemeBox.Items.Count < 5)
-            throw new InvalidOperationException("The bottom editing dock or the live paper workspace is missing.");
+            ExamThemeBox.Items.Count < 5 ||
+            LetterheadEditorExpander.IsExpanded)
+            throw new InvalidOperationException("The unified writing ribbon, live paper workspace, language tools or collapsible letterhead editor is missing.");
 
         var initialPaperBrush = PaperSurface.Background as SolidColorBrush;
         if (initialPaperBrush?.Color != Colors.White)
@@ -729,8 +790,10 @@ public partial class MainWindow : Window
         if (tables.Count < 2)
             throw new InvalidOperationException("The appearance smoke document is missing the letterhead or question table.");
 
-        var letterheadRows = tables[0].RowGroups.SelectMany(group => group.Rows).ToList();
-        var logo = letterheadRows[0].Cells[1].Blocks.OfType<BlockUIContainer>()
+        var frameRows = tables[0].RowGroups.SelectMany(group => group.Rows).ToList();
+        var innerLetterhead = frameRows.Single().Cells.Single().Blocks.OfType<Table>().Single();
+        var informationRow = innerLetterhead.RowGroups.SelectMany(group => group.Rows).Single();
+        var logo = informationRow.Cells[1].Blocks.OfType<BlockUIContainer>()
             .Select(block => block.Child).OfType<Image>().SingleOrDefault();
         if (logo is null || Math.Abs(logo.Height - 120) > 0.1 || Math.Abs(logo.Width - 152) > 0.1)
             throw new InvalidOperationException("The Ministry logo size setting was not applied to the rendered letterhead.");
@@ -758,22 +821,36 @@ public partial class MainWindow : Window
                 CorrectOptionIndices = [0, 2]
             };
             RefreshQuestionTypeTools();
-            if (QuestionTypeToolsHost.Children.Count < 2 ||
-                !QuestionTypeToolsHost.Children.OfType<Panel>().Any())
-                throw new InvalidOperationException("The multiple-choice authoring assistant did not render.");
+            var mcqPanel = QuestionTypeToolsHost.Children.OfType<StackPanel>().SingleOrDefault();
+            var mcqTools = mcqPanel?.Children.OfType<WrapPanel>().SingleOrDefault();
+            if (mcqTools is null ||
+                mcqTools.Children.OfType<ComboBox>().Count() != 1 ||
+                mcqTools.Children.OfType<CheckBox>().Count() != 1 ||
+                mcqTools.Children.OfType<Button>().Count() < 2)
+                throw new InvalidOperationException("The unified multiple-choice insert tools did not render.");
 
             _selectedQuestion.Kind = QuestionKind.TrueFalse;
             _selectedQuestion.CorrectBooleanAnswer = true;
             RefreshQuestionTypeTools();
-            if (!QuestionTypeToolsHost.Children.OfType<Panel>()
-                    .SelectMany(panel => panel.Children.OfType<StackPanel>())
-                    .Any(panel => panel.Children.OfType<RadioButton>().Count() == 2))
-                throw new InvalidOperationException("The true/false answer selector did not render.");
+            var trueFalsePanel = QuestionTypeToolsHost.Children.OfType<StackPanel>().SingleOrDefault();
+            if (trueFalsePanel?.Children.OfType<WrapPanel>().SingleOrDefault()
+                    ?.Children.OfType<Button>().Count() < 2)
+                throw new InvalidOperationException("The in-document true/false insert tools did not render.");
 
             _selectedQuestion.Kind = QuestionKind.Matching;
             RefreshQuestionTypeTools();
-            if (!QuestionTypeToolsHost.Children.OfType<Panel>().Any())
-                throw new InvalidOperationException("The matching-question authoring assistant did not render.");
+            var matchingPanel = QuestionTypeToolsHost.Children.OfType<StackPanel>().SingleOrDefault();
+            var matchingTools = matchingPanel?.Children.OfType<WrapPanel>().SingleOrDefault();
+            if (matchingTools is null ||
+                matchingTools.Children.OfType<ComboBox>().Count() != 1 ||
+                matchingTools.Children.OfType<Button>().Count() != 1)
+                throw new InvalidOperationException("The in-document matching insert tools did not render.");
+
+            if (QuestionTypeToolsHost.Children.OfType<TextBox>().Any() ||
+                QuestionTypeToolsHost.Children.OfType<StackPanel>()
+                    .SelectMany(panel => panel.Children.OfType<WrapPanel>())
+                    .Any(panel => panel.Children.OfType<TextBox>().Any()))
+                throw new InvalidOperationException("Structured question types must not create separate prompt or option text boxes.");
         }
         finally
         {
@@ -934,16 +1011,21 @@ public partial class MainWindow : Window
 
             var rendered = _builder.BuildExamDocument(_exam);
             var letterhead = rendered.Blocks.OfType<Table>().FirstOrDefault()
-                ?? throw new InvalidOperationException("The letterhead table is missing from the preview document.");
-            var letterheadRows = letterhead.RowGroups.SelectMany(group => group.Rows).ToList();
-            if (letterheadRows.Count != 2 ||
-                letterheadRows.Any(row => row.Cells.Count != 3) ||
-                letterheadRows[0].Cells[0].Blocks.OfType<BlockUIContainer>().Any() ||
-                !letterheadRows[0].Cells[1].Blocks.OfType<BlockUIContainer>().Any(block => block.Child is Image) ||
-                letterheadRows[0].Cells[2].Blocks.OfType<BlockUIContainer>().Any() ||
-                letterheadRows[1].Cells[1].Blocks.OfType<BlockUIContainer>().Any())
+                ?? throw new InvalidOperationException("The letterhead frame is missing from the preview document.");
+            var frameRows = letterhead.RowGroups.SelectMany(group => group.Rows).ToList();
+            if (frameRows.Count != 1 || frameRows[0].Cells.Count != 1)
+                throw new InvalidOperationException("The letterhead must use one outer frame rather than a visible cell grid.");
+
+            var innerLetterhead = frameRows[0].Cells[0].Blocks.OfType<Table>().FirstOrDefault()
+                ?? throw new InvalidOperationException("The borderless letterhead content layout is missing.");
+            var informationRows = innerLetterhead.RowGroups.SelectMany(group => group.Rows).ToList();
+            if (informationRows.Count != 1 ||
+                informationRows[0].Cells.Count != 3 ||
+                informationRows[0].Cells[0].Blocks.OfType<BlockUIContainer>().Any() ||
+                !informationRows[0].Cells[1].Blocks.OfType<BlockUIContainer>().Any(block => block.Child is Image) ||
+                informationRows[0].Cells[2].Blocks.OfType<BlockUIContainer>().Any())
                 throw new InvalidOperationException(
-                    "The Ministry logo must occupy the upper center row, with the student and exam cells starting in the next row.");
+                    "The Ministry logo must appear in the central header group, between student and exam details.");
             var renderedText = new TextRange(rendered.ContentStart, rendered.ContentEnd).Text;
             if (renderedText.Split("زیرسؤال آزمایشی", StringSplitOptions.None).Length - 1 != 1 ||
                 renderedText.Split("گزینه آزمایشی", StringSplitOptions.None).Length - 1 != 1)
@@ -1481,6 +1563,7 @@ public partial class MainWindow : Window
         _loadingUi = true;
         try
         {
+            SelectComboTag(LetterheadLayoutPresetBox, _exam.Letterhead.LayoutPreset);
             ShowBismillahCheck.IsChecked = _exam.Letterhead.ShowBismillah;
             ProvinceOfficeBox.Text = _exam.Letterhead.ProvinceOffice;
             DistrictOfficeBox.Text = _exam.Letterhead.DistrictOffice;
@@ -1524,7 +1607,9 @@ public partial class MainWindow : Window
             _loadingUi = false;
         }
 
+        RefreshLetterheadDisplay();
         LoadAppearanceControls();
+        RefreshLetterheadDisplay();
     }
 
     private void RefreshQuestionList(QuestionItem? select = null)
@@ -1770,11 +1855,10 @@ public partial class MainWindow : Window
         var themeBorder = CreateAppearanceBrush(appearance.TableBorderColor, Color.FromRgb(203, 213, 225));
         var themeHeader = CreateAppearanceBrush(appearance.HeaderFillColor, Color.FromRgb(238, 242, 246));
         var themeSection = CreateAppearanceBrush(appearance.SectionFillColor, Color.FromRgb(248, 250, 252));
-        var themeAccent = CreateAppearanceBrush(appearance.AccentColor, Color.FromRgb(15, 76, 129));
         var themeHeaderText = CreateAppearanceBrush(appearance.HeaderTextColor, Color.FromRgb(38, 59, 80));
         var themeSectionText = CreateAppearanceBrush(appearance.SectionTextColor, Color.FromRgb(15, 76, 129));
         var themeBorderWidth = GetPaperBorderWidth();
-        ApplyLetterheadAppearance();
+        RefreshLetterheadDisplay();
         try
         {
             QuestionPaperHost.Children.Clear();
@@ -1930,8 +2014,8 @@ public partial class MainWindow : Window
                         Background = questionFill,
                         BorderThickness = new Thickness(0),
                         Padding = new Thickness(10, 8, 10, 8),
-                        MinHeight = appearance.CompactQuestionRows ? 72 : 105,
-                        MaxHeight = 1200,
+                        MinHeight = appearance.CompactQuestionRows ? 150 : 180,
+                        MaxHeight = 1600,
                         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                         AcceptsTab = true,
@@ -1959,11 +2043,6 @@ public partial class MainWindow : Window
                         Child = editor
                     };
                     contentStack.Children.Add(editorBorder);
-
-                    var structuredPreview = BuildStructuredQuestionPreview(
-                        question, themeAccent, themeHeaderText, themeBorder, questionFill, themeBorderWidth);
-                    if (structuredPreview is not null)
-                        contentStack.Children.Add(structuredPreview);
 
                     var answerExpander = new Expander
                     {
@@ -1997,61 +2076,6 @@ public partial class MainWindow : Window
                     _paperAnswerEditors[question.Id] = answerEditor;
                     answerExpander.Content = answerEditor;
                     contentStack.Children.Add(answerExpander);
-
-                    var imageExpander = new Expander
-                    {
-                        Header = "گزینه‌های تصویری",
-                        IsExpanded = false,
-                        Margin = new Thickness(6, 0, 6, 8),
-                        FlowDirection = FlowDirection.RightToLeft
-                    };
-                    var imageGrid = new UniformGrid { Columns = 2, Margin = new Thickness(2) };
-                    var previewImages = new Image[4];
-                    for (var imageIndex = 0; imageIndex < 4; imageIndex++)
-                    {
-                        var capturedIndex = imageIndex;
-                        var optionPanel = new StackPanel { Margin = new Thickness(4), FlowDirection = FlowDirection.RightToLeft };
-                        optionPanel.Children.Add(new TextBlock
-                        {
-                            Text = "گزینه " + ImageOptionLabels[capturedIndex],
-                            FontWeight = FontWeights.SemiBold,
-                            TextAlignment = TextAlignment.Center,
-                            Margin = new Thickness(0, 2, 0, 3)
-                        });
-                        var imagePreview = new Image
-                        {
-                            Height = 86,
-                            Stretch = Stretch.Uniform,
-                            Margin = new Thickness(2),
-                            HorizontalAlignment = HorizontalAlignment.Center
-                        };
-                        previewImages[capturedIndex] = imagePreview;
-                        optionPanel.Children.Add(new Border
-                        {
-                            BorderBrush = themeBorder,
-                            BorderThickness = new Thickness(1),
-                            Padding = new Thickness(3),
-                            Child = imagePreview
-                        });
-                        var chooseButton = new Button { Content = "انتخاب تصویر", Tag = capturedIndex, Padding = new Thickness(7, 4, 7, 4) };
-                        chooseButton.Click += (sender, args) =>
-                        {
-                            SelectQuestionInPaper(question, editor);
-                            ChooseImageOption_Click(sender, args);
-                        };
-                        optionPanel.Children.Add(chooseButton);
-                        var clearButton = new Button { Content = "حذف تصویر", Tag = capturedIndex, Padding = new Thickness(7, 3, 7, 3) };
-                        clearButton.Click += (sender, args) =>
-                        {
-                            SelectQuestionInPaper(question, editor);
-                            ClearImageOption_Click(sender, args);
-                        };
-                        optionPanel.Children.Add(clearButton);
-                        imageGrid.Children.Add(optionPanel);
-                    }
-                    _paperImagePreviews[question.Id] = previewImages;
-                    imageExpander.Content = imageGrid;
-                    contentStack.Children.Add(imageExpander);
 
                     var contentCell = new Border
                     {
@@ -2454,6 +2478,7 @@ public partial class MainWindow : Window
         _exam.Letterhead.ExamHour = SelectedNumber(ExamHourBox);
         _exam.Letterhead.ExamMinute = SelectedNumber(ExamMinuteBox);
         _exam.Letterhead.ShowWeekday = ShowWeekdayCheck.IsChecked == true;
+        _exam.Letterhead.LayoutPreset = SelectedComboTag(LetterheadLayoutPresetBox) ?? "Balanced";
         _exam.Letterhead.StudentColumnAlignment = AlignmentTag(StudentColumnAlignmentBox, "Right");
         _exam.Letterhead.ExamColumnAlignment = AlignmentTag(ExamColumnAlignmentBox, "Right");
         _exam.Letterhead.ExamDate = PersianExamDate.Format(_exam.Letterhead);
@@ -3452,11 +3477,19 @@ public partial class MainWindow : Window
 
     private void LetterheadTextChanged(object sender, TextChangedEventArgs e)
     {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         SchedulePreviewUpdate();
     }
 
     private void LetterheadCombo_Changed(object sender, SelectionChangedEventArgs e)
     {
+        if (_loadingUi || !_readyForEdits)
+            return;
+        ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         SchedulePreviewUpdate();
     }
 
@@ -3486,6 +3519,8 @@ public partial class MainWindow : Window
             return;
         if (ReferenceEquals(sender, ExamYearBox) || ReferenceEquals(sender, ExamMonthBox))
             UpdateDayItems();
+        ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         UpdatePreview();
     }
 
@@ -3882,6 +3917,7 @@ public partial class MainWindow : Window
         if (_loadingUi)
             return;
         ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         UpdatePreview();
     }
 
@@ -3890,12 +3926,14 @@ public partial class MainWindow : Window
         if (_loadingUi)
             return;
         ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         UpdatePreview();
     }
 
     private void ApplyLetterhead_Click(object sender, RoutedEventArgs e)
     {
         ApplyLetterheadFields();
+        RefreshLetterheadDisplay();
         UpdatePreview();
         StatusText.Text = "تنظیمات سربرگ اعمال شد.";
     }
@@ -4139,7 +4177,7 @@ public partial class MainWindow : Window
         QuestionKindBox.SelectedIndex = FindQuestionKindIndex(kind);
         _loadingUi = previousLoading;
 
-        EnsureStructuredQuestionModel(_selectedQuestion, createDefaults: true);
+        EnsureStructuredQuestionModel(_selectedQuestion);
         SyncStructuredAnswerKey(_selectedQuestion);
         EditorToolsTabs.SelectedIndex = 4;
         RefreshQuestionTypeTools();
@@ -4173,11 +4211,10 @@ public partial class MainWindow : Window
         };
         changeTypeButton.Click += ChangeSelectedQuestionKind_Click;
         QuestionTypeToolsHost.Children.Add(changeTypeButton);
-        if ((question.Kind is QuestionKind.MultipleChoice or QuestionKind.TrueFalse or QuestionKind.Matching) &&
-            question.SubQuestions is { Count: > 0 })
+        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.TrueFalse or QuestionKind.Matching)
         {
             EnsureStructuredQuestionModel(question);
-            BuildAdvancedQuestionTools(question);
+            BuildUnifiedQuestionSettings(question);
             return;
         }
 
@@ -4305,12 +4342,6 @@ public partial class MainWindow : Window
             controls.Children.Add(button);
         }
 
-        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed)
-            AddCorrectOptionSelector(controls, question);
-
-        if (question.Kind == QuestionKind.TrueFalse)
-            AddTrueFalseAnswerSelector(controls, question);
-
         switch (question.Kind)
         {
             case QuestionKind.MultipleChoice:
@@ -4342,8 +4373,7 @@ public partial class MainWindow : Window
                 break;
             case QuestionKind.FourImageChoice:
                 AddTool("درج چهار گزینه تصویری", InsertImageChoiceLayout, true);
-                AddTool("مدیریت تصاویر گزینه‌ها", () =>
-                    StatusText.Text = "در کارت سؤال، بخش «گزینه‌های تصویری» را باز کنید و برای هر گزینه تصویر جداگانه انتخاب کنید.");
+                AddTool("درج تصویر در محل نشانگر", () => InsertImage_Click(this, new RoutedEventArgs()));
                 break;
             case QuestionKind.Mixed:
                 AddTool("گزینه‌های چندانتخابی", () => InsertChoiceOptions(question, question.OptionCount), true);
@@ -4365,138 +4395,138 @@ public partial class MainWindow : Window
         });
     }
 
-    private UIElement? BuildStructuredQuestionPreview(
-        QuestionItem question,
-        Brush accent,
-        Brush headerText,
-        Brush border,
-        Brush rowFill,
-        double borderWidth)
+    private void BuildUnifiedQuestionSettings(QuestionItem question)
     {
-        if (question.SubQuestions is null || question.SubQuestions.Count == 0 ||
-            question.Kind is not (QuestionKind.MultipleChoice or QuestionKind.TrueFalse or QuestionKind.Matching))
-            return null;
-
-        var content = new StackPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(8, 4, 8, 7) };
-        var fontSize = Math.Clamp(_exam.Page.QuestionFontSizePt * 96d / 72d, 12, 24);
-
-        TextBlock Text(string value, bool bold = false, Brush? foreground = null)
+        var panel = new StackPanel
         {
-            return new TextBlock
+            FlowDirection = FlowDirection.RightToLeft,
+            Margin = new Thickness(5)
+        };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "تمام محتوای سؤال را در همان باکس نگارش روی برگه بنویسید. این ابزارها اختیاری‌اند و فقط الگو یا تنظیمات معنایی درج می‌کنند؛ محل، تراز و قالب گزینه‌ها را خودتان در متن تعیین می‌کنید.",
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)),
+            FontSize = 11,
+            Margin = new Thickness(4, 0, 4, 8)
+        });
+
+        var controls = new WrapPanel
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        void AddTool(string label, Action action, bool primary = false)
+        {
+            var button = new Button
             {
-                Text = value,
-                FontSize = fontSize,
-                FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = foreground ?? Brushes.Black,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(3)
+                Content = label,
+                Padding = new Thickness(10, 5, 10, 5),
+                Margin = new Thickness(3),
+                Background = primary
+                    ? new SolidColorBrush(Color.FromRgb(229, 241, 251))
+                    : Brushes.White,
+                ToolTip = "درج در محل مکان‌نمای باکس نگارش"
             };
+            button.Click += (_, _) => action();
+            controls.Children.Add(button);
         }
 
-        if (question.Kind == QuestionKind.MultipleChoice)
+        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed)
         {
-            var digits = new[] { "۱", "۲", "۳", "۴" };
-            foreach (var sub in question.SubQuestions)
+            controls.Children.Add(new TextBlock
             {
-                content.Children.Add(Text(sub.Label + ") " + sub.Prompt, true, accent));
-                var optionColumns = question.MultipleChoiceLayout switch
+                Text = "تعداد گزینه در الگوی درج:",
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(5, 0, 5, 0)
+            });
+
+            var countBox = new ComboBox
+            {
+                Width = 72,
+                Margin = new Thickness(3),
+                FlowDirection = FlowDirection.RightToLeft,
+                ToolTip = "تعداد گزینه‌هایی که با دکمه درج آماده وارد متن می‌شوند"
+            };
+            for (var value = 2; value <= 8; value++)
+                countBox.Items.Add(new ComboBoxItem
                 {
-                    "OnePerLine" => 1,
-                    "FourInRow" => 4,
-                    _ => 2
-                };
-                var options = new UniformGrid
-                {
-                    Columns = optionColumns,
-                    FlowDirection = FlowDirection.RightToLeft,
-                    Margin = new Thickness(2, 0, 2, 4)
-                };
-                for (var index = 0; index < Math.Min(4, sub.Options.Count); index++)
-                {
-                    var prefix = question.AllowMultipleAnswers ? "☐ " : "◯ ";
-                    options.Children.Add(new Border
-                    {
-                        Background = rowFill,
-                        Padding = new Thickness(5, 3, 5, 3),
-                        Margin = new Thickness(2),
-                        Child = Text(prefix + digits[index] + ". " + sub.Options[index])
-                    });
-                }
-                content.Children.Add(options);
-            }
+                    Content = PersianDigits.ToPersian(value.ToString(CultureInfo.InvariantCulture)),
+                    Tag = value
+                });
+            countBox.SelectedIndex = Math.Clamp(question.OptionCount, 2, 8) - 2;
+            countBox.SelectionChanged += (_, _) =>
+            {
+                if (countBox.SelectedItem is ComboBoxItem item && item.Tag is int value)
+                    question.OptionCount = value;
+                MarkActiveQuestionDirty();
+            };
+            controls.Children.Add(countBox);
+
+            var multiSelect = new CheckBox
+            {
+                Content = "چند پاسخ صحیح",
+                IsChecked = question.AllowMultipleAnswers,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 3, 8, 3),
+                ToolTip = "برای الگوی گزینه‌های قابل انتخاب از مربع به‌جای دایره استفاده می‌شود."
+            };
+            multiSelect.Checked += (_, _) =>
+            {
+                question.AllowMultipleAnswers = true;
+                MarkActiveQuestionDirty();
+            };
+            multiSelect.Unchecked += (_, _) =>
+            {
+                question.AllowMultipleAnswers = false;
+                MarkActiveQuestionDirty();
+            };
+            controls.Children.Add(multiSelect);
+
+            AddTool("درج گزینه‌ها در متن", () => InsertChoiceOptions(question, question.OptionCount), true);
+            AddTool("افزودن گزینه", () => AppendChoiceOption(question));
         }
         else if (question.Kind == QuestionKind.TrueFalse)
         {
-            foreach (var sub in question.SubQuestions)
-                content.Children.Add(Text(sub.Label + ") " + sub.Prompt + "     □ درست     □ نادرست"));
+            AddTool("درج درست / نادرست", InsertTrueFalseOptions, true);
+            AddTool("درج صحیح / غلط", InsertCorrectWrongOptions);
         }
         else if (question.Kind == QuestionKind.Matching)
         {
-            var grid = new Grid { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(2, 4, 2, 2) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            var leftHeader = new Border
+            var modeBox = new ComboBox
             {
-                Background = CreateAppearanceBrush(_exam.Appearance.HeaderFillColor, Colors.LightGray),
-                BorderBrush = border,
-                BorderThickness = new Thickness(0.6),
-                Padding = new Thickness(4),
-                Child = Text("ستون اول — عبارت‌ها", true, headerText)
+                Width = 150,
+                Margin = new Thickness(3),
+                FlowDirection = FlowDirection.RightToLeft,
+                ToolTip = "نوع فضای پاسخ برای جدول وصل‌کردنی"
             };
-            var rightHeader = new Border
+            modeBox.Items.Add(new ComboBoxItem { Content = "خط اتصال", Tag = "line" });
+            modeBox.Items.Add(new ComboBoxItem { Content = "نوشتن حرف جفت", Tag = "letter" });
+            modeBox.SelectedIndex = question.MatchingAnswerMode == "letter" ? 1 : 0;
+            modeBox.SelectionChanged += (_, _) =>
             {
-                Background = CreateAppearanceBrush(_exam.Appearance.HeaderFillColor, Colors.LightGray),
-                BorderBrush = border,
-                BorderThickness = new Thickness(0.6),
-                Padding = new Thickness(4),
-                Child = Text("ستون دوم — گزینه‌ها", true, headerText)
+                if (modeBox.SelectedItem is ComboBoxItem item && item.Tag?.ToString() is string mode)
+                {
+                    question.MatchingAnswerMode = mode;
+                    MarkActiveQuestionDirty();
+                }
             };
-            Grid.SetColumn(leftHeader, 0);
-            Grid.SetColumn(rightHeader, 1);
-            grid.Children.Add(leftHeader);
-            grid.Children.Add(rightHeader);
-            var rowCount = Math.Max(question.SubQuestions.Count, question.MatchingRightItems.Count);
-            for (var index = 0; index < rowCount; index++)
-            {
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                var left = index < question.SubQuestions.Count ? question.SubQuestions[index] : null;
-                var right = index < question.MatchingRightItems.Count ? question.MatchingRightItems[index] : "";
-                var blank = question.MatchingAnswerMode == "letter" ? " (........)" : " ─────────────";
-                var leftCell = new Border
-                {
-                    BorderBrush = border,
-                    BorderThickness = new Thickness(0.6),
-                    Padding = new Thickness(4),
-                    Background = rowFill,
-                    Child = Text(left is null ? "" : left.Label + ") " + left.Prompt + blank)
-                };
-                var rightCell = new Border
-                {
-                    BorderBrush = border,
-                    BorderThickness = new Thickness(0.6),
-                    Padding = new Thickness(4),
-                    Background = Brushes.White,
-                    Child = Text(PersianDigits.ToPersian((index + 1).ToString()) + ". " + right)
-                };
-                Grid.SetRow(leftCell, index + 1);
-                Grid.SetRow(rightCell, index + 1);
-                Grid.SetColumn(leftCell, 0);
-                Grid.SetColumn(rightCell, 1);
-                grid.Children.Add(leftCell);
-                grid.Children.Add(rightCell);
-            }
-            content.Children.Add(grid);
+            controls.Children.Add(modeBox);
+            AddTool("درج جدول وصل‌کردنی در متن", InsertMatchingQuestionTable, true);
         }
 
-        return new Border
+        panel.Children.Add(controls);
+        panel.Children.Add(new TextBlock
         {
-            BorderBrush = border,
-            BorderThickness = new Thickness(0, 0, 0, Math.Max(0.6, borderWidth)),
-            Background = rowFill,
-            Child = content
-        };
+            Text = "برای هر پاراگراف جداگانه می‌توانید راست‌چین، چپ‌چین، وسط‌چین یا دوطرفه کنید؛ گزینه‌ها، زیرسؤال‌ها، تصاویر و فرمول‌ها نیز آزادانه در همین سند جابه‌جا و قالب‌بندی می‌شوند.",
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+            FontSize = 10,
+            Margin = new Thickness(6, 8, 6, 2)
+        });
+
+        QuestionTypeToolsHost.Children.Add(panel);
     }
 
     private static readonly string[] PersianSubQuestionLabels =
@@ -4519,7 +4549,7 @@ public partial class MainWindow : Window
             if (question.SubQuestions.Count == 0)
                 return;
 
-            question.OptionCount = Math.Clamp(question.OptionCount == 0 ? 4 : question.OptionCount, 2, 4);
+            question.OptionCount = Math.Clamp(question.OptionCount == 0 ? 4 : question.OptionCount, 2, 8);
             for (var index = 0; index < question.SubQuestions.Count; index++)
             {
                 var sub = question.SubQuestions[index];
@@ -4565,522 +4595,6 @@ public partial class MainWindow : Window
             for (var index = 0; index < question.SubQuestions.Count; index++)
                 question.SubQuestions[index].Label = GetSubQuestionLabel(index);
         }
-    }
-
-    private void BuildAdvancedQuestionTools(QuestionItem question)
-    {
-        var accent = new SolidColorBrush(Color.FromRgb(15, 76, 129));
-        var muted = new SolidColorBrush(Color.FromRgb(100, 116, 139));
-        var panel = new StackPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(4) };
-
-        panel.Children.Add(new TextBlock
-        {
-            Text = question.Kind switch
-            {
-                QuestionKind.MultipleChoice => "هر زیرسؤال صورت مستقل و ۲ تا ۴ گزینه دارد. گزینه‌ها با ۱، ۲، ۳ و ۴ و زیرسؤال‌ها با الف، ب، پ و ... شماره‌گذاری می‌شوند.",
-                QuestionKind.TrueFalse => "برای هر زیرسؤال یک عبارت بنویسید و پاسخ درست یا نادرست را در کلید انتخاب کنید.",
-                _ => "عبارت‌های ستون راست و چپ را جداگانه وارد کنید. دانش‌آموز می‌تواند با خط آن‌ها را وصل کند یا حرف جفت را بنویسد."
-            },
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 11,
-            Foreground = muted,
-            Margin = new Thickness(4, 0, 4, 8)
-        });
-
-        Button MakeButton(string caption, Action action, bool primary = false)
-        {
-            var button = new Button
-            {
-                Content = caption,
-                Padding = new Thickness(12, 7, 12, 7),
-                Margin = new Thickness(3),
-                Background = primary
-                    ? new SolidColorBrush(Color.FromRgb(229, 241, 251))
-                    : Brushes.White,
-                BorderBrush = primary
-                    ? new SolidColorBrush(Color.FromRgb(154, 190, 219))
-                    : new SolidColorBrush(Color.FromRgb(213, 225, 237))
-            };
-            button.Click += (_, _) => action();
-            return button;
-        }
-
-        TextBox MakePromptBox(string value, string toolTip, Action<string> onChanged)
-        {
-            var box = new TextBox
-            {
-                Text = value,
-                Height = 38,
-                Margin = new Thickness(2, 4, 2, 7),
-                TextWrapping = TextWrapping.Wrap,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                ToolTip = toolTip
-            };
-            box.TextChanged += (_, _) => onChanged(box.Text);
-            box.LostFocus += (_, _) =>
-            {
-                BuildQuestionPaper();
-                UpdatePreview();
-            };
-            return box;
-        }
-
-        void Rebuild()
-        {
-            RefreshQuestionTypeTools();
-            BuildQuestionPaper();
-            SchedulePreviewUpdate();
-        }
-
-        if (question.Kind == QuestionKind.MultipleChoice)
-        {
-            var settings = new WrapPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(0, 0, 0, 6) };
-            settings.Children.Add(new TextBlock { Text = "تعداد گزینه در هر زیرسؤال:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5) });
-            var count = new ComboBox { Width = 70, Margin = new Thickness(3) };
-            for (var value = 2; value <= 4; value++)
-                count.Items.Add(new ComboBoxItem { Content = PersianDigits.ToPersian(value.ToString()), Tag = value });
-            count.SelectedIndex = Math.Clamp(question.OptionCount, 2, 4) - 2;
-            count.SelectionChanged += (_, _) =>
-            {
-                if (count.SelectedItem is ComboBoxItem item && item.Tag is int value)
-                {
-                    question.OptionCount = value;
-                    foreach (var sub in question.SubQuestions)
-                    {
-                        while (sub.Options.Count < value) sub.Options.Add("");
-                        if (sub.Options.Count > value) sub.Options = sub.Options.Take(value).ToList();
-                        sub.CorrectOptionIndices.RemoveAll(index => index >= value);
-                    }
-                    SyncStructuredAnswerKey(question);
-                    Rebuild();
-                }
-            };
-            settings.Children.Add(count);
-
-            var multi = new CheckBox
-            {
-                Content = "امکان انتخاب چند پاسخ صحیح",
-                IsChecked = question.AllowMultipleAnswers,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(10, 4, 10, 4),
-                ToolTip = "این گزینه را فقط زمانی فعال کنید که در هر زیرسؤال بیش از یک پاسخ درست وجود دارد."
-            };
-            multi.Checked += (_, _) => { question.AllowMultipleAnswers = true; Rebuild(); };
-            multi.Unchecked += (_, _) =>
-            {
-                question.AllowMultipleAnswers = false;
-                foreach (var sub in question.SubQuestions)
-                    if (sub.CorrectOptionIndices.Count > 1)
-                        sub.CorrectOptionIndices = [sub.CorrectOptionIndices[0]];
-                SyncStructuredAnswerKey(question);
-                Rebuild();
-            };
-            settings.Children.Add(multi);
-            panel.Children.Add(settings);
-
-            panel.Children.Add(MakeButton("＋ افزودن زیرسؤال", () =>
-            {
-                var sub = new QuestionSubItem { Label = GetSubQuestionLabel(question.SubQuestions.Count) };
-                sub.Options = Enumerable.Repeat("", question.OptionCount).ToList();
-                question.SubQuestions.Add(sub);
-                Rebuild();
-            }, true));
-
-            for (var subIndex = 0; subIndex < question.SubQuestions.Count; subIndex++)
-            {
-                var index = subIndex;
-                var sub = question.SubQuestions[index];
-                var cardContent = new StackPanel { Margin = new Thickness(9), FlowDirection = FlowDirection.RightToLeft };
-                var top = new DockPanel { LastChildFill = true };
-                var remove = MakeButton("حذف زیرسؤال", () =>
-                {
-                    if (question.SubQuestions.Count <= 1) return;
-                    question.SubQuestions.Remove(sub);
-                    EnsureStructuredQuestionModel(question);
-                    SyncStructuredAnswerKey(question);
-                    Rebuild();
-                });
-                DockPanel.SetDock(remove, Dock.Left);
-                top.Children.Add(remove);
-                top.Children.Add(new TextBlock
-                {
-                    Text = $"زیرسؤال {GetSubQuestionLabel(index)}",
-                    FontWeight = FontWeights.Bold,
-                    Foreground = accent,
-                    VerticalAlignment = VerticalAlignment.Center
-                });
-                cardContent.Children.Add(top);
-                cardContent.Children.Add(new TextBlock { Text = "صورت این زیرسؤال", FontSize = 11, Foreground = muted });
-                cardContent.Children.Add(MakePromptBox(sub.Prompt, "متن مستقل این زیرسؤال را وارد کنید.", value =>
-                {
-                    sub.Prompt = value;
-                    SchedulePreviewUpdate();
-                }));
-
-                var optionList = new StackPanel { Margin = new Thickness(2, 2, 2, 0) };
-                var optionDigits = new[] { "۱", "۲", "۳", "۴" };
-                for (var optionIndex = 0; optionIndex < question.OptionCount; optionIndex++)
-                {
-                    var capturedOption = optionIndex;
-                    var optionRow = new Grid { Margin = new Thickness(2, 2, 2, 2) };
-                    optionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    optionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    optionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    var markerLabel = new TextBlock
-                    {
-                        Text = optionDigits[optionIndex] + ".",
-                        FontWeight = FontWeights.SemiBold,
-                        Width = 28,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        TextAlignment = TextAlignment.Center
-                    };
-                    Grid.SetColumn(markerLabel, 0);
-                    optionRow.Children.Add(markerLabel);
-                    var optionBox = new TextBox
-                    {
-                        Text = sub.Options.ElementAtOrDefault(optionIndex) ?? "",
-                        Margin = new Thickness(3),
-                        MinWidth = 150,
-                        Height = 34,
-                        ToolTip = $"متن گزینه {optionDigits[optionIndex]} را وارد کنید."
-                    };
-                    optionBox.TextChanged += (_, _) =>
-                    {
-                        sub.Options[capturedOption] = optionBox.Text;
-                        SchedulePreviewUpdate();
-                    };
-                    optionBox.LostFocus += (_, _) =>
-                    {
-                        BuildQuestionPaper();
-                        UpdatePreview();
-                    };
-                    Grid.SetColumn(optionBox, 1);
-                    optionRow.Children.Add(optionBox);
-                    if (question.AllowMultipleAnswers)
-                    {
-                        var correct = new CheckBox
-                        {
-                            Content = "صحیح",
-                            IsChecked = sub.CorrectOptionIndices.Contains(capturedOption),
-                            Margin = new Thickness(8, 3, 8, 3),
-                            VerticalAlignment = VerticalAlignment.Center,
-                            ToolTip = "این گزینه را جزو کلید پاسخ صحیح قرار دهید."
-                        };
-                        correct.Checked += (_, _) =>
-                        {
-                            if (!sub.CorrectOptionIndices.Contains(capturedOption)) sub.CorrectOptionIndices.Add(capturedOption);
-                            sub.CorrectOptionIndices.Sort();
-                            SyncStructuredAnswerKey(question);
-                        };
-                        correct.Unchecked += (_, _) =>
-                        {
-                            sub.CorrectOptionIndices.Remove(capturedOption);
-                            SyncStructuredAnswerKey(question);
-                        };
-                        Grid.SetColumn(correct, 2);
-                        optionRow.Children.Add(correct);
-                    }
-                    else
-                    {
-                        var correct = new RadioButton
-                        {
-                            Content = "صحیح",
-                            GroupName = $"mcq-{question.Id}-{sub.Id}",
-                            IsChecked = sub.CorrectOptionIndices.Contains(capturedOption),
-                            Margin = new Thickness(8, 3, 8, 3),
-                            VerticalAlignment = VerticalAlignment.Center,
-                            ToolTip = "گزینه صحیح این زیرسؤال را انتخاب کنید."
-                        };
-                        correct.Checked += (_, _) =>
-                        {
-                            sub.CorrectOptionIndices = [capturedOption];
-                            SyncStructuredAnswerKey(question);
-                        };
-                        Grid.SetColumn(correct, 2);
-                        optionRow.Children.Add(correct);
-                    }
-                    optionList.Children.Add(optionRow);
-                }
-                cardContent.Children.Add(optionList);
-                panel.Children.Add(new Border
-                {
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(220, 228, 236)),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Background = Brushes.White,
-                    Margin = new Thickness(2, 5, 2, 5),
-                    Child = cardContent
-                });
-            }
-        }
-        else if (question.Kind == QuestionKind.TrueFalse)
-        {
-            panel.Children.Add(MakeButton("＋ افزودن عبارت", () =>
-            {
-                question.SubQuestions.Add(new QuestionSubItem { Label = GetSubQuestionLabel(question.SubQuestions.Count) });
-                Rebuild();
-            }, true));
-            for (var subIndex = 0; subIndex < question.SubQuestions.Count; subIndex++)
-            {
-                var index = subIndex;
-                var sub = question.SubQuestions[index];
-                var card = new StackPanel { Margin = new Thickness(9) };
-                var top = new DockPanel();
-                var remove = MakeButton("حذف", () =>
-                {
-                    if (question.SubQuestions.Count <= 1) return;
-                    question.SubQuestions.Remove(sub);
-                    EnsureStructuredQuestionModel(question);
-                    SyncStructuredAnswerKey(question);
-                    Rebuild();
-                });
-                DockPanel.SetDock(remove, Dock.Left);
-                top.Children.Add(remove);
-                top.Children.Add(new TextBlock
-                {
-                    Text = $"عبارت {GetSubQuestionLabel(index)}",
-                    FontWeight = FontWeights.Bold,
-                    Foreground = accent,
-                    VerticalAlignment = VerticalAlignment.Center
-                });
-                card.Children.Add(top);
-                card.Children.Add(MakePromptBox(sub.Prompt, "عبارت مورد ارزیابی درست یا نادرست را بنویسید.", value =>
-                {
-                    sub.Prompt = value;
-                    SchedulePreviewUpdate();
-                }));
-                var answers = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = FlowDirection.RightToLeft };
-                answers.Children.Add(new TextBlock { Text = "کلید پاسخ:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4) });
-                foreach (var (value, label) in new[] { (true, "درست"), (false, "نادرست") })
-                {
-                    var radio = new RadioButton
-                    {
-                        Content = label,
-                        GroupName = $"tf-{question.Id}-{sub.Id}",
-                        IsChecked = sub.CorrectBooleanAnswer == value,
-                        Margin = new Thickness(8, 3, 8, 3),
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
-                    radio.Checked += (_, _) =>
-                    {
-                        sub.CorrectBooleanAnswer = value;
-                        SyncStructuredAnswerKey(question);
-                    };
-                    answers.Children.Add(radio);
-                }
-                card.Children.Add(answers);
-                panel.Children.Add(new Border
-                {
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(220, 228, 236)),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Background = Brushes.White,
-                    Margin = new Thickness(2, 5, 2, 5),
-                    Child = card
-                });
-            }
-        }
-        else if (question.Kind == QuestionKind.Matching)
-        {
-            var modeRow = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(2, 0, 2, 8) };
-            modeRow.Children.Add(new TextBlock { Text = "روش پاسخ دانش‌آموز:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4) });
-            var mode = new ComboBox { Width = 180, Margin = new Thickness(3) };
-            mode.Items.Add(new ComboBoxItem { Content = "وصل‌کردن با خط", Tag = "line" });
-            mode.Items.Add(new ComboBoxItem { Content = "نوشتن شماره جفت", Tag = "letter" });
-            mode.SelectedIndex = question.MatchingAnswerMode == "letter" ? 1 : 0;
-            mode.SelectionChanged += (_, _) =>
-            {
-                if (mode.SelectedItem is ComboBoxItem item)
-                {
-                    question.MatchingAnswerMode = item.Tag?.ToString() ?? "line";
-                    BuildQuestionPaper();
-                    UpdatePreview();
-                }
-            };
-            modeRow.Children.Add(mode);
-            panel.Children.Add(modeRow);
-            panel.Children.Add(MakeButton("＋ افزودن جفت", () =>
-            {
-                question.SubQuestions.Add(new QuestionSubItem { Label = GetSubQuestionLabel(question.SubQuestions.Count) });
-                question.MatchingRightItems.Add("");
-                Rebuild();
-            }, true));
-
-            var columns = new Grid { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(2, 4, 2, 4) };
-            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var left = new StackPanel { Margin = new Thickness(3) };
-            var right = new StackPanel { Margin = new Thickness(3) };
-            left.Children.Add(new TextBlock { Text = "ستون اول — عبارت‌ها", FontWeight = FontWeights.Bold, Foreground = accent, Margin = new Thickness(3) });
-            right.Children.Add(new TextBlock { Text = "ستون دوم — گزینه‌های جفت", FontWeight = FontWeights.Bold, Foreground = accent, Margin = new Thickness(3) });
-            for (var index = 0; index < question.SubQuestions.Count; index++)
-            {
-                var captured = index;
-                var sub = question.SubQuestions[index];
-                var leftBox = MakePromptBox(sub.Prompt, $"عبارت {GetSubQuestionLabel(index)} را بنویسید.", value =>
-                {
-                    sub.Prompt = value;
-                    SchedulePreviewUpdate();
-                });
-                left.Children.Add(new TextBlock { Text = GetSubQuestionLabel(index) + ")", FontWeight = FontWeights.SemiBold, Margin = new Thickness(3, 4, 3, 0) });
-                left.Children.Add(leftBox);
-
-                var mapping = new ComboBox { Margin = new Thickness(3), ToolTip = "جفت صحیح را برای تولید پاسخ‌نامه مشخص کنید." };
-                mapping.Items.Add(new ComboBoxItem { Content = "کلید پاسخ تعیین نشده", Tag = -1 });
-                for (var rightIndex = 0; rightIndex < question.MatchingRightItems.Count; rightIndex++)
-                    mapping.Items.Add(new ComboBoxItem
-                    {
-                        Content = $"{PersianDigits.ToPersian((rightIndex + 1).ToString())} — {question.MatchingRightItems[rightIndex]}",
-                        Tag = rightIndex
-                    });
-                var selectedMapping = sub.CorrectRightItemIndex ?? -1;
-                mapping.SelectedIndex = Math.Clamp(selectedMapping + 1, 0, mapping.Items.Count - 1);
-                mapping.SelectionChanged += (_, _) =>
-                {
-                    if (mapping.SelectedItem is ComboBoxItem item && item.Tag is int value)
-                        sub.CorrectRightItemIndex = value < 0 ? null : value;
-                    SyncStructuredAnswerKey(question);
-                };
-                left.Children.Add(mapping);
-
-                right.Children.Add(new TextBlock { Text = PersianDigits.ToPersian((captured + 1).ToString()) + ".", FontWeight = FontWeights.SemiBold, Margin = new Thickness(3, 4, 3, 0) });
-                right.Children.Add(MakePromptBox(question.MatchingRightItems.ElementAtOrDefault(index) ?? "",
-                    "عبارت متناظر این ردیف را وارد کنید.", value =>
-                    {
-                        question.MatchingRightItems[captured] = value;
-                        SchedulePreviewUpdate();
-                    }));
-            }
-            Grid.SetColumn(left, 0);
-            Grid.SetColumn(right, 1);
-            columns.Children.Add(left);
-            columns.Children.Add(right);
-            panel.Children.Add(columns);
-            if (question.SubQuestions.Count > 2)
-                panel.Children.Add(MakeButton("− حذف آخرین جفت", () =>
-                {
-                    question.SubQuestions.RemoveAt(question.SubQuestions.Count - 1);
-                    if (question.MatchingRightItems.Count > 0)
-                        question.MatchingRightItems.RemoveAt(question.MatchingRightItems.Count - 1);
-                    Rebuild();
-                }));
-        }
-
-        QuestionTypeToolsHost.Children.Add(panel);
-        QuestionTypeToolsHost.Children.Add(new TextBlock
-        {
-            Text = "اطلاعات هر زیرسؤال در سند ذخیره می‌شود و در پیش‌نمایش، Word و PDF با همان ترتیب نمایش داده خواهد شد.",
-            FontSize = 11,
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = muted,
-            Margin = new Thickness(7, 8, 7, 3)
-        });
-    }
-
-    private void AddCorrectOptionSelector(Panel host, QuestionItem question)
-    {
-        var wrapper = new StackPanel
-        {
-            Margin = new Thickness(5, 4, 5, 4),
-            Orientation = Orientation.Vertical,
-            FlowDirection = FlowDirection.RightToLeft
-        };
-        wrapper.Children.Add(new TextBlock
-        {
-            Text = "کلید پاسخ — گزینه‌های صحیح",
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(3)
-        });
-
-        var choices = new WrapPanel { FlowDirection = FlowDirection.RightToLeft };
-        var labels = new[] { "الف", "ب", "ج", "د", "هـ", "و", "ز", "ح" };
-        var checks = new List<CheckBox>();
-
-        for (var index = 0; index < Math.Clamp(question.OptionCount, 2, 8); index++)
-        {
-            var capturedIndex = index;
-            var check = new CheckBox
-            {
-                Content = labels[index],
-                IsChecked = question.CorrectOptionIndices.Contains(index),
-                Margin = new Thickness(9, 3, 9, 3),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            check.Checked += (_, _) =>
-            {
-                if (!question.AllowMultipleAnswers)
-                {
-                    var previousLoading = _loadingUi;
-                    _loadingUi = true;
-                    foreach (var other in checks.Where(other => !ReferenceEquals(other, check)))
-                        other.IsChecked = false;
-                    _loadingUi = previousLoading;
-                    question.CorrectOptionIndices.Clear();
-                }
-                if (!question.CorrectOptionIndices.Contains(capturedIndex))
-                    question.CorrectOptionIndices.Add(capturedIndex);
-                question.CorrectOptionIndices.Sort();
-                SyncStructuredAnswerKey(question);
-            };
-            check.Unchecked += (_, _) =>
-            {
-                question.CorrectOptionIndices.Remove(capturedIndex);
-                SyncStructuredAnswerKey(question);
-            };
-            checks.Add(check);
-            choices.Children.Add(check);
-        }
-
-        wrapper.Children.Add(choices);
-        host.Children.Add(wrapper);
-    }
-
-    private void AddTrueFalseAnswerSelector(Panel host, QuestionItem question)
-    {
-        var wrapper = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            FlowDirection = FlowDirection.RightToLeft,
-            Margin = new Thickness(8, 4, 8, 4)
-        };
-        wrapper.Children.Add(new TextBlock
-        {
-            Text = "کلید پاسخ:",
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0)
-        });
-
-        var group = "TrueFalse-" + question.Id;
-        var trueRadio = new RadioButton
-        {
-            Content = "درست / صحیح",
-            GroupName = group,
-            IsChecked = question.CorrectBooleanAnswer == true,
-            Margin = new Thickness(8, 2, 8, 2),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var falseRadio = new RadioButton
-        {
-            Content = "نادرست / غلط",
-            GroupName = group,
-            IsChecked = question.CorrectBooleanAnswer == false,
-            Margin = new Thickness(8, 2, 8, 2),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        trueRadio.Checked += (_, _) =>
-        {
-            question.CorrectBooleanAnswer = true;
-            SyncStructuredAnswerKey(question);
-        };
-        falseRadio.Checked += (_, _) =>
-        {
-            question.CorrectBooleanAnswer = false;
-            SyncStructuredAnswerKey(question);
-        };
-        wrapper.Children.Add(trueRadio);
-        wrapper.Children.Add(falseRadio);
-        host.Children.Add(wrapper);
     }
 
     private void SyncStructuredAnswerKey(QuestionItem question)
@@ -5245,12 +4759,54 @@ public partial class MainWindow : Window
 
     private void InsertImageChoiceLayout()
     {
-        EnsureImageOptionSlots(_selectedQuestion!);
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        if (!RichTextTableEditor.InsertTable(editor, 2, 2))
+        {
+            StatusText.Text = "درج چیدمان تصویری در محل فعلی ممکن نشد.";
+            return;
+        }
+
+        var table = editor.Document.Blocks.OfType<Table>().LastOrDefault();
+        if (table is null)
+        {
+            StatusText.Text = "جدول گزینه‌های تصویری ساخته نشد.";
+            return;
+        }
+
         var labels = ImageOptionLabels;
-        var options = string.Join("        ", labels.Select(label => $"☐ {label}"));
-        InsertTextAtCaret(Environment.NewLine + options +
-                          Environment.NewLine + "تصاویر گزینه‌ها را از پنل «گزینه‌های تصویری» همین سؤال اضافه کنید.");
-        StatusText.Text = "ساختار گزینه‌های تصویری آماده شد؛ فایل هر گزینه را جداگانه در کارت سؤال انتخاب کنید.";
+        var cells = table.RowGroups.SelectMany(group => group.Rows)
+            .SelectMany(row => row.Cells).Take(4).ToList();
+        Paragraph? firstPlaceholder = null;
+        for (var index = 0; index < cells.Count; index++)
+        {
+            var cell = cells[index];
+            cell.Padding = new Thickness(10);
+            cell.TextAlignment = TextAlignment.Center;
+            cell.Background = new SolidColorBrush(Color.FromRgb(248, 250, 252));
+            cell.Blocks.Clear();
+
+            cell.Blocks.Add(new Paragraph(new Run("☐ " + labels[index]))
+            {
+                TextAlignment = TextAlignment.Center,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 18,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+            var placeholder = new Paragraph(new Run("برای درج تصویر، اینجا کلیک کنید"))
+            {
+                TextAlignment = TextAlignment.Center,
+                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                Margin = new Thickness(0, 4, 0, 4)
+            };
+            cell.Blocks.Add(placeholder);
+            firstPlaceholder ??= placeholder;
+        }
+
+        if (firstPlaceholder is not null)
+            editor.CaretPosition = firstPlaceholder.ContentStart;
+        MarkActiveQuestionDirty();
+        StatusText.Text = "چیدمان چهارگزینه‌ای تصویری در متن درج شد؛ برای افزودن هر تصویر داخل خانهٔ مربوط کلیک و «درج تصویر» را انتخاب کنید.";
     }
 
     private void InsertMatchingQuestionTable()
@@ -5350,6 +4906,174 @@ public partial class MainWindow : Window
     {
         ActiveQuestionEditor.Focus();
         EditingCommands.AlignLeft.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
+    }
+
+    private void AlignJustify_Click(object sender, RoutedEventArgs e)
+    {
+        ActiveQuestionEditor.Focus();
+        EditingCommands.AlignJustify.Execute(null, ActiveQuestionEditor);
+        MarkActiveQuestionDirty();
+    }
+
+    private static Paragraph? GetCurrentParagraph(RichTextBox editor)
+    {
+        DependencyObject? current = editor.CaretPosition.Parent;
+        while (current is not null && current is not Paragraph)
+        {
+            current = current is ContentElement content
+                ? ContentOperations.GetParent(content)
+                : LogicalTreeHelper.GetParent(current);
+        }
+        return current as Paragraph;
+    }
+
+    private void ParagraphFlowDirection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            ParagraphFlowDirectionBox.SelectedItem is not ComboBoxItem item ||
+            !Enum.TryParse<FlowDirection>(item.Tag?.ToString(), out var direction))
+            return;
+
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        if (editor.Selection.IsEmpty)
+        {
+            var paragraph = GetCurrentParagraph(editor);
+            if (paragraph is not null)
+                paragraph.FlowDirection = direction;
+            else
+                editor.Document.FlowDirection = direction;
+        }
+        else
+        {
+            var selection = editor.Selection;
+            var selectedParagraphs = editor.Document.Blocks.OfType<Paragraph>()
+                .Where(paragraph =>
+                    paragraph.ContentStart.CompareTo(selection.End) < 0 &&
+                    paragraph.ContentEnd.CompareTo(selection.Start) > 0)
+                .ToList();
+            if (selectedParagraphs.Count == 0 && GetCurrentParagraph(editor) is { } currentParagraph)
+                selectedParagraphs.Add(currentParagraph);
+            foreach (var paragraph in selectedParagraphs)
+                paragraph.FlowDirection = direction;
+        }
+        MarkActiveQuestionDirty();
+    }
+
+    private void EditorLanguage_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            EditorLanguageBox.SelectedItem is not ComboBoxItem item ||
+            string.IsNullOrWhiteSpace(item.Tag?.ToString()))
+            return;
+
+        try
+        {
+            var language = XmlLanguage.GetLanguage(item.Tag.ToString()!);
+            var editor = ActiveQuestionEditor;
+            editor.Focus();
+            if (editor.Selection.IsEmpty)
+            {
+                var paragraph = GetCurrentParagraph(editor);
+                if (paragraph is not null)
+                    paragraph.Language = language;
+                else
+                    editor.Document.Language = language;
+            }
+            else
+            {
+                editor.Selection.ApplyPropertyValue(FrameworkContentElement.LanguageProperty, language);
+            }
+            MarkActiveQuestionDirty();
+        }
+        catch (FormatException)
+        {
+            StatusText.Text = "شناسه زبان انتخاب‌شده معتبر نیست.";
+        }
+    }
+
+    private void ApplyParagraphPreset(string preset)
+    {
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        var paragraph = GetCurrentParagraph(editor);
+        if (paragraph is null)
+        {
+            StatusText.Text = "نشانگر را داخل پاراگرافی قرار دهید تا سبک آن تغییر کند.";
+            return;
+        }
+
+        switch (preset)
+        {
+            case "Heading1":
+                paragraph.FontSize = Math.Max(22, editor.FontSize * 1.45);
+                paragraph.FontWeight = FontWeights.Bold;
+                paragraph.Foreground = new SolidColorBrush(Color.FromRgb(15, 76, 129));
+                paragraph.Margin = new Thickness(0, 12, 0, 7);
+                paragraph.TextIndent = 0;
+                paragraph.KeepWithNext = true;
+                paragraph.LineHeight = double.NaN;
+                break;
+            case "Heading2":
+                paragraph.FontSize = Math.Max(18, editor.FontSize * 1.2);
+                paragraph.FontWeight = FontWeights.SemiBold;
+                paragraph.Foreground = new SolidColorBrush(Color.FromRgb(41, 75, 105));
+                paragraph.Margin = new Thickness(0, 9, 0, 5);
+                paragraph.TextIndent = 0;
+                paragraph.KeepWithNext = true;
+                paragraph.LineHeight = double.NaN;
+                break;
+            case "Quote":
+                paragraph.FontSize = Math.Max(13, editor.FontSize * 0.96);
+                paragraph.FontStyle = FontStyles.Italic;
+                paragraph.Foreground = new SolidColorBrush(Color.FromRgb(75, 85, 99));
+                paragraph.Background = new SolidColorBrush(Color.FromRgb(243, 246, 250));
+                paragraph.Margin = new Thickness(12, 7, 12, 7);
+                paragraph.Padding = new Thickness(10, 7, 10, 7);
+                paragraph.TextIndent = 0;
+                paragraph.LineHeight = editor.FontSize * 1.55;
+                break;
+            default:
+                paragraph.FontSize = _exam.Page.QuestionFontSizePt * 96d / 72d;
+                paragraph.FontWeight = FontWeights.Normal;
+                paragraph.FontStyle = FontStyles.Normal;
+                paragraph.Foreground = Brushes.Black;
+                paragraph.Background = Brushes.Transparent;
+                paragraph.Margin = new Thickness(1, 3, 1, 3);
+                paragraph.Padding = new Thickness(0);
+                paragraph.TextIndent = 0;
+                paragraph.KeepWithNext = false;
+                paragraph.LineHeight = double.NaN;
+                break;
+        }
+
+        MarkActiveQuestionDirty();
+    }
+
+    private void Heading1_Click(object sender, RoutedEventArgs e) => ApplyParagraphPreset("Heading1");
+    private void Heading2_Click(object sender, RoutedEventArgs e) => ApplyParagraphPreset("Heading2");
+    private void QuoteParagraph_Click(object sender, RoutedEventArgs e) => ApplyParagraphPreset("Quote");
+    private void NormalParagraph_Click(object sender, RoutedEventArgs e) => ApplyParagraphPreset("Normal");
+
+    private void ParagraphSpacing_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || !_readyForEdits ||
+            ParagraphSpacingBox.SelectedItem is not ComboBoxItem item ||
+            !double.TryParse(item.Tag?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio) ||
+            ratio is < 1 or > 3)
+            return;
+
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        var paragraph = GetCurrentParagraph(editor);
+        if (paragraph is null)
+            return;
+
+        paragraph.LineHeight = Math.Max(1, editor.FontSize * ratio);
+        paragraph.Margin = new Thickness(
+            paragraph.Margin.Left, Math.Max(2, ratio * 2),
+            paragraph.Margin.Right, Math.Max(2, ratio * 2));
         MarkActiveQuestionDirty();
     }
 

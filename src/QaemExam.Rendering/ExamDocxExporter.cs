@@ -103,8 +103,9 @@ public sealed class ExamDocxExporter
                         bodyCell.Append(CreateParagraph(string.Join("     ", question.Options), exam.Page.PersianFontFamily,
                             exam.Page.QuestionFontSizePt, false, W.JustificationValues.Right));
                 }
-                AddStructuredSubQuestions(bodyCell, question, exam.Page.PersianFontFamily,
-                    exam.Page.QuestionFontSizePt, exam.Appearance);
+                if (!question.RichContentIncludesStructuredContent)
+                    AddStructuredSubQuestions(bodyCell, question, exam.Page.PersianFontFamily,
+                        exam.Page.QuestionFontSizePt, exam.Appearance);
                 if (question.ImageOptions.Any(option => !string.IsNullOrWhiteSpace(option.ImageBase64)))
                     AddImageOptionGrid(bodyCell, mainPart, question.ImageOptions,
                         exam.Page.PersianFontFamily, exam.Page.QuestionFontSizePt, exam.Appearance);
@@ -156,100 +157,55 @@ public sealed class ExamDocxExporter
 
     private static void AddLetterhead(W.Body body, MainDocumentPart mainPart, ExamDocument exam)
     {
-        var table = CreateTable([3400, 3400, 3400], exam.Appearance);
-        var logoRow = new W.TableRow();
+        var preset = exam.Letterhead.LayoutPreset ?? "Balanced";
+        var isCompact = string.Equals(preset, "Compact", StringComparison.OrdinalIgnoreCase);
+        var isMinimal = string.Equals(preset, "Minimal", StringComparison.OrdinalIgnoreCase);
+        var scale = isCompact ? 0.72 : isMinimal ? 0.58 : 1.0;
+        var border = isMinimal ? W.BorderValues.Nil : ParseAppearanceBorderStyle(exam.Appearance);
+        var borderSize = isMinimal ? 0U : ParseAppearanceBorderSize(exam.Appearance);
+        var borderColor = ParseAppearanceBorderColor(exam.Appearance);
+        var letterheadFill = ParseAppearanceLetterheadFillColor(exam.Appearance);
 
-        W.TableCell CreateBorderlessCell()
+        W.TableCell CreateInfoCell(IEnumerable<string> lines, W.JustificationValues alignment, bool bold = false)
         {
             var cell = new W.TableCell();
             cell.Append(new W.TableCellProperties(
-                new W.TableCellWidth { Width = "3400", Type = W.TableWidthUnitValues.Dxa },
+                new W.TableCellWidth { Width = "3600", Type = W.TableWidthUnitValues.Dxa },
                 new W.TableCellBorders(
                     new W.TopBorder { Val = W.BorderValues.Nil },
                     new W.LeftBorder { Val = W.BorderValues.Nil },
                     new W.BottomBorder { Val = W.BorderValues.Nil },
-                    new W.RightBorder { Val = W.BorderValues.Nil })));
-            cell.Append(new W.Paragraph());
-            return cell;
-        }
-
-        logoRow.Append(CreateBorderlessCell());
-        var logoCell = new W.TableCell();
-        var logoBorder = ParseAppearanceBorderStyle(exam.Appearance);
-        var logoBorderSize = ParseAppearanceBorderSize(exam.Appearance);
-        var logoBorderColor = ParseAppearanceBorderColor(exam.Appearance);
-        logoCell.Append(new W.TableCellProperties(
-            new W.TableCellWidth { Width = "3400", Type = W.TableWidthUnitValues.Dxa },
-            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center },
-            new W.TableCellBorders(
-                new W.TopBorder { Val = logoBorder, Size = logoBorderSize, Color = logoBorderColor },
-                new W.LeftBorder { Val = logoBorder, Size = logoBorderSize, Color = logoBorderColor },
-                new W.BottomBorder { Val = logoBorder, Size = logoBorderSize, Color = logoBorderColor },
-                new W.RightBorder { Val = logoBorder, Size = logoBorderSize, Color = logoBorderColor }),
-            new W.Shading { Fill = ParseAppearanceLetterheadFillColor(exam.Appearance) }));
-        try
-        {
-            var bitmap = MinistryLogoImage.Get();
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            using var png = new MemoryStream();
-            encoder.Save(png);
-            png.Position = 0;
-            var imagePart = mainPart.AddImagePart(ImagePartType.Png);
-            imagePart.FeedData(png);
-            var relationshipId = mainPart.GetIdOfPart(imagePart);
-            var logoHeight = Math.Clamp(exam.Appearance.MinistryLogoHeight, 48, 180);
-            var logoWidth = Math.Clamp(exam.Appearance.MinistryLogoWidth, 56, 220);
-            logoCell.Append(CreatePictureParagraph(relationshipId, (int)logoWidth, (int)logoHeight, 1U, 0U));
-        }
-        catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException)
-        {
-            throw new InvalidOperationException("The Ministry crest could not be embedded in the Word document.", exception);
-        }
-        logoRow.Append(logoCell);
-        logoRow.Append(CreateBorderlessCell());
-        table.Append(logoRow);
-
-        var detailsRow = new W.TableRow();
-        var studentLines = new List<string>
-        {
-            exam.Letterhead.StudentNameLabel,
-            exam.Letterhead.ClassLabel,
-            exam.Letterhead.TeacherLabel
-        };
-        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentClassNumberLabel))
-            studentLines.Add(exam.Letterhead.StudentClassNumberLabel);
-        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentSeatNumberLabel))
-            studentLines.Add(exam.Letterhead.StudentSeatNumberLabel);
-        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentIdNumberLabel))
-            studentLines.Add(exam.Letterhead.StudentIdNumberLabel);
-
-        W.TableCell CreateDetailsCell(IEnumerable<string> lines, W.JustificationValues alignment, bool bold = false)
-        {
-            var cell = new W.TableCell();
-            cell.Append(new W.TableCellProperties(
-                new W.TableCellWidth { Width = "3400", Type = W.TableWidthUnitValues.Dxa },
-                new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Top },
-                new W.Shading { Fill = ParseAppearanceLetterheadFillColor(exam.Appearance) }));
+                    new W.RightBorder { Val = W.BorderValues.Nil }),
+                new W.TableCellMargin(
+                    new W.TopMargin { Width = isCompact ? "50" : "90", Type = W.TableWidthUnitValues.Dxa },
+                    new W.BottomMargin { Width = isCompact ? "50" : "90", Type = W.TableWidthUnitValues.Dxa },
+                    new W.LeftMargin { Width = "90", Type = W.TableWidthUnitValues.Dxa },
+                    new W.RightMargin { Width = "90", Type = W.TableWidthUnitValues.Dxa }),
+                new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center }));
             foreach (var line in lines.Where(value => !string.IsNullOrWhiteSpace(value)))
-                cell.Append(CreateParagraph(line, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt,
-                    bold, alignment));
+                cell.Append(CreateParagraph(line.Trim(), exam.Page.PersianFontFamily,
+                    exam.Page.BodyFontSizePt, bold, alignment));
             if (!cell.Elements<W.Paragraph>().Any())
                 cell.Append(new W.Paragraph());
             return cell;
         }
 
-        detailsRow.Append(CreateDetailsCell(
-            studentLines,
-            ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
-
-        var ministryLines = new List<string>();
-        if (exam.Letterhead.ShowBismillah)
-            ministryLines.Add("بسمه تعالی");
-        ministryLines.AddRange(new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName });
-        detailsRow.Append(CreateDetailsCell(ministryLines,
-            W.JustificationValues.Center, bold: true));
-
+        var studentLines = new[]
+        {
+            exam.Letterhead.StudentNameLabel,
+            exam.Letterhead.ClassLabel,
+            exam.Letterhead.TeacherLabel,
+            exam.Letterhead.StudentClassNumberLabel,
+            exam.Letterhead.StudentSeatNumberLabel,
+            exam.Letterhead.StudentIdNumberLabel
+        };
+        var schoolLines = new[]
+        {
+            exam.Letterhead.ShowBismillah ? "بسمه تعالی" : null,
+            exam.Letterhead.ProvinceOffice,
+            exam.Letterhead.DistrictOffice,
+            exam.Letterhead.SchoolName
+        };
         var examLines = new List<string>();
         if (!string.IsNullOrWhiteSpace(exam.Letterhead.ExamTitle))
             examLines.Add(exam.Letterhead.ExamTitle);
@@ -262,10 +218,110 @@ public sealed class ExamDocxExporter
         var date = PersianExamDate.Format(exam.Letterhead);
         if (!string.IsNullOrWhiteSpace(date))
             examLines.Add($"تاریخ: {date}");
-        detailsRow.Append(CreateDetailsCell(examLines,
-            ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
-        table.Append(detailsRow);
-        body.Append(table);
+
+        // The only visible frame is the outside border. All three information
+        // groups sit in a borderless inner table, avoiding the old cell-by-cell look.
+        var outer = CreateTable([10000], exam.Appearance);
+        var outerProperties = outer.GetFirstChild<W.TableProperties>();
+        var outerBorders = outerProperties?.GetFirstChild<W.TableBorders>();
+        if (outerBorders is not null)
+        {
+            outerBorders.TopBorder = new W.TopBorder { Val = border, Size = borderSize, Color = borderColor };
+            outerBorders.LeftBorder = new W.LeftBorder { Val = border, Size = borderSize, Color = borderColor };
+            outerBorders.BottomBorder = new W.BottomBorder { Val = border, Size = borderSize, Color = borderColor };
+            outerBorders.RightBorder = new W.RightBorder { Val = border, Size = borderSize, Color = borderColor };
+            outerBorders.InsideHorizontalBorder = new W.InsideHorizontalBorder { Val = W.BorderValues.Nil };
+            outerBorders.InsideVerticalBorder = new W.InsideVerticalBorder { Val = W.BorderValues.Nil };
+        }
+
+        var frameCell = new W.TableCell();
+        frameCell.Append(new W.TableCellProperties(
+            new W.TableCellWidth { Width = "10000", Type = W.TableWidthUnitValues.Dxa },
+            new W.TableCellBorders(
+                new W.TopBorder { Val = border, Size = borderSize, Color = borderColor },
+                new W.LeftBorder { Val = border, Size = borderSize, Color = borderColor },
+                new W.BottomBorder { Val = border, Size = borderSize, Color = borderColor },
+                new W.RightBorder { Val = border, Size = borderSize, Color = borderColor }),
+            new W.Shading { Fill = letterheadFill },
+            new W.TableCellMargin(
+                new W.TopMargin { Width = isCompact ? "60" : isMinimal ? "20" : "110", Type = W.TableWidthUnitValues.Dxa },
+                new W.BottomMargin { Width = isCompact ? "60" : isMinimal ? "20" : "110", Type = W.TableWidthUnitValues.Dxa },
+                new W.LeftMargin { Width = isCompact ? "80" : "120", Type = W.TableWidthUnitValues.Dxa },
+                new W.RightMargin { Width = isCompact ? "80" : "120", Type = W.TableWidthUnitValues.Dxa })));
+
+        var inner = CreateTable([3600, 2800, 3600], exam.Appearance);
+        var innerProperties = inner.GetFirstChild<W.TableProperties>();
+        var innerBorders = innerProperties?.GetFirstChild<W.TableBorders>();
+        if (innerBorders is not null)
+        {
+            innerBorders.TopBorder = new W.TopBorder { Val = W.BorderValues.Nil };
+            innerBorders.LeftBorder = new W.LeftBorder { Val = W.BorderValues.Nil };
+            innerBorders.BottomBorder = new W.BottomBorder { Val = W.BorderValues.Nil };
+            innerBorders.RightBorder = new W.RightBorder { Val = W.BorderValues.Nil };
+            innerBorders.InsideHorizontalBorder = new W.InsideHorizontalBorder { Val = W.BorderValues.Nil };
+            innerBorders.InsideVerticalBorder = new W.InsideVerticalBorder { Val = W.BorderValues.Nil };
+        }
+
+        var row = new W.TableRow();
+        row.Append(CreateInfoCell(studentLines,
+            ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
+
+        var schoolCell = new W.TableCell();
+        schoolCell.Append(new W.TableCellProperties(
+            new W.TableCellWidth { Width = "2800", Type = W.TableWidthUnitValues.Dxa },
+            new W.TableCellBorders(
+                new W.TopBorder { Val = W.BorderValues.Nil },
+                new W.LeftBorder { Val = W.BorderValues.Nil },
+                new W.BottomBorder { Val = W.BorderValues.Nil },
+                new W.RightBorder { Val = W.BorderValues.Nil }),
+            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center },
+            new W.TableCellMargin(
+                new W.TopMargin { Width = isCompact ? "30" : "60", Type = W.TableWidthUnitValues.Dxa },
+                new W.BottomMargin { Width = isCompact ? "30" : "60", Type = W.TableWidthUnitValues.Dxa },
+                new W.LeftMargin { Width = "30", Type = W.TableWidthUnitValues.Dxa },
+                new W.RightMargin { Width = "30", Type = W.TableWidthUnitValues.Dxa })));
+
+        try
+        {
+            var bitmap = MinistryLogoImage.Get();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var png = new MemoryStream();
+            encoder.Save(png);
+            png.Position = 0;
+            var imagePart = mainPart.AddImagePart(ImagePartType.Png);
+            imagePart.FeedData(png);
+            var relationshipId = mainPart.GetIdOfPart(imagePart);
+            var logoHeight = Math.Clamp(exam.Appearance.MinistryLogoHeight * scale, 36, 180);
+            var logoWidth = Math.Clamp(exam.Appearance.MinistryLogoWidth * scale, 44, 220);
+            var pictureParagraph = CreatePictureParagraph(relationshipId,
+                (int)logoWidth, (int)logoHeight, 1U, 0U);
+            var pictureProperties = pictureParagraph.GetFirstChild<W.ParagraphProperties>();
+            if (pictureProperties is null)
+            {
+                pictureProperties = new W.ParagraphProperties();
+                pictureParagraph.PrependChild(pictureProperties);
+            }
+            pictureProperties.Justification = new W.Justification { Val = W.JustificationValues.Center };
+            schoolCell.Append(pictureParagraph);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException)
+        {
+            throw new InvalidOperationException("The Ministry crest could not be embedded in the Word document.", exception);
+        }
+
+        foreach (var line in schoolLines.Where(value => !string.IsNullOrWhiteSpace(value)))
+            schoolCell.Append(CreateParagraph(line!.Trim(), exam.Page.PersianFontFamily,
+                exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
+        if (!schoolCell.Elements<W.Paragraph>().Any())
+            schoolCell.Append(new W.Paragraph());
+        row.Append(schoolCell);
+
+        row.Append(CreateInfoCell(examLines, ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
+        inner.Append(row);
+        frameCell.Append(inner);
+        outer.Append(new W.TableRow(frameCell));
+        body.Append(outer);
     }
 
     private static void AddStructuredSubQuestions(

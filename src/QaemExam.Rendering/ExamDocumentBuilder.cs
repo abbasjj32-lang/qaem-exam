@@ -20,29 +20,71 @@ public sealed class ExamDocumentBuilder
         ArgumentNullException.ThrowIfNull(exam);
         var document = CreateDocument(exam);
 
-        // The Ministry crest occupies the upper central row. The student and
-        // exam cells start one row lower to keep the visual hierarchy balanced.
-        var letterhead = CreateTable([57, 66, 57], exam.Appearance);
+        // One calm, frameless inner composition inside a single configurable outer frame.
+        var preset = exam.Letterhead.LayoutPreset ?? "Balanced";
+        var isCompact = string.Equals(preset, "Compact", StringComparison.OrdinalIgnoreCase);
+        var isMinimal = string.Equals(preset, "Minimal", StringComparison.OrdinalIgnoreCase);
+        var pageContentWidth = (exam.Page.WidthMm - exam.Page.LeftMarginMm - exam.Page.RightMarginMm)
+            * 96d / 25.4d;
+        var logoScale = isCompact ? 0.72 : isMinimal ? 0.58 : 1.0;
+        var frameWidth = isMinimal ? 0 : PreviewBorderWidth(exam.Appearance) * 0.8;
+        var frame = new Table
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            CellSpacing = 0,
+            Margin = new Thickness(0, 0, 0, isCompact ? 3 : 7)
+        };
+        frame.Columns.Add(new TableColumn { Width = new GridLength(pageContentWidth) });
+        var frameGroup = new TableRowGroup();
+        var frameRow = new TableRow();
+        var frameCell = new TableCell
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            BorderBrush = ThemeBrush(exam.Appearance.TableBorderColor),
+            BorderThickness = new Thickness(frameWidth),
+            Padding = new Thickness(isCompact ? 6 : isMinimal ? 2 : 10),
+            Background = isMinimal ? Brushes.Transparent : ThemeBrush(exam.Appearance.LetterheadFillColor)
+        };
 
-        var logoRow = new TableRow();
-        logoRow.Cells.Add(CreateSpacerCell(exam.Appearance));
-        logoRow.Cells.Add(CreateMinistryLogoCell(exam.Appearance));
-        logoRow.Cells.Add(CreateSpacerCell(exam.Appearance));
-        letterhead.RowGroups[0].Rows.Add(logoRow);
+        TableCell CreateLetterheadInfoCell(
+            IEnumerable<string> lines,
+            TextAlignment alignment,
+            bool bold = false,
+            double? fontSize = null)
+        {
+            var cell = new TableCell
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(isCompact ? 3 : 6),
+                Background = Brushes.Transparent,
+                TextAlignment = alignment
+            };
+            foreach (var line in lines.Where(value => !string.IsNullOrWhiteSpace(value)))
+            {
+                cell.Blocks.Add(new Paragraph(new Run(line.Trim()))
+                {
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = alignment,
+                    FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+                    FontSize = fontSize ?? exam.Page.BodyFontSizePt * 96d / 72d,
+                    Margin = new Thickness(0, isCompact ? 1 : 2, 0, isCompact ? 1 : 2)
+                });
+            }
+            if (cell.Blocks.Count == 0)
+                cell.Blocks.Add(new Paragraph());
+            return cell;
+        }
 
         var studentLines = new List<string>
         {
             exam.Letterhead.StudentNameLabel,
             exam.Letterhead.ClassLabel,
-            exam.Letterhead.TeacherLabel
+            exam.Letterhead.TeacherLabel,
+            exam.Letterhead.StudentClassNumberLabel,
+            exam.Letterhead.StudentSeatNumberLabel,
+            exam.Letterhead.StudentIdNumberLabel
         };
-        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentClassNumberLabel))
-            studentLines.Add(exam.Letterhead.StudentClassNumberLabel);
-        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentSeatNumberLabel))
-            studentLines.Add(exam.Letterhead.StudentSeatNumberLabel);
-        if (!string.IsNullOrWhiteSpace(exam.Letterhead.StudentIdNumberLabel))
-            studentLines.Add(exam.Letterhead.StudentIdNumberLabel);
-
         var examLines = new List<string>();
         if (!string.IsNullOrWhiteSpace(exam.Letterhead.ExamTitle))
             examLines.Add(exam.Letterhead.ExamTitle);
@@ -56,23 +98,53 @@ public sealed class ExamDocumentBuilder
         if (!string.IsNullOrWhiteSpace(formattedDate))
             examLines.Add($"تاریخ: {formattedDate}");
 
-        var detailsRow = new TableRow();
-        detailsRow.Cells.Add(CreateCell(
-            string.Join("\n", studentLines.Where(line => !string.IsNullOrWhiteSpace(line))),
-            ParseAlignment(exam.Letterhead.StudentColumnAlignment), appearance: exam.Appearance));
-        detailsRow.Cells.Add(CreateMinistryTextCell(
-            string.Join("\n", new[] { exam.Letterhead.ProvinceOffice, exam.Letterhead.DistrictOffice, exam.Letterhead.SchoolName }
-                .Where(line => !string.IsNullOrWhiteSpace(line))),
-            exam.Letterhead.ShowBismillah,
-            exam.Appearance));
-        detailsRow.Cells.Add(CreateCell(
-            string.Join("\n", examLines),
-            ParseAlignment(exam.Letterhead.ExamColumnAlignment), appearance: exam.Appearance));
-        foreach (var cell in detailsRow.Cells)
-            cell.Padding = new Thickness(4);
+        var inner = new Table
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            CellSpacing = 0,
+            Margin = new Thickness(0)
+        };
+        inner.Columns.Add(new TableColumn { Width = new GridLength(pageContentWidth * 0.36) });
+        inner.Columns.Add(new TableColumn { Width = new GridLength(pageContentWidth * 0.28) });
+        inner.Columns.Add(new TableColumn { Width = new GridLength(pageContentWidth * 0.36) });
 
-        letterhead.RowGroups[0].Rows.Add(detailsRow);
-        document.Blocks.Add(letterhead);
+        var innerRow = new TableRow();
+        innerRow.Cells.Add(CreateLetterheadInfoCell(
+            studentLines, ParseAlignment(exam.Letterhead.StudentColumnAlignment)));
+        var centerLines = new[]
+        {
+            exam.Letterhead.ShowBismillah ? "بسمه تعالی" : null,
+            exam.Letterhead.ProvinceOffice,
+            exam.Letterhead.DistrictOffice,
+            exam.Letterhead.SchoolName
+        };
+        var centerCell = CreateLetterheadInfoCell(
+            centerLines, TextAlignment.Center, bold: true,
+            fontSize: exam.Page.BodyFontSizePt * 96d / 72d);
+        var logo = new Image
+        {
+            Source = MinistryLogoImage.Get(),
+            Width = Math.Clamp(exam.Appearance.MinistryLogoWidth * logoScale, 44, 220),
+            Height = Math.Clamp(exam.Appearance.MinistryLogoHeight * logoScale, 36, 180),
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        centerCell.Blocks.InsertBefore(centerCell.Blocks.FirstBlock,
+            new BlockUIContainer(logo)
+            {
+                TextAlignment = TextAlignment.Center,
+                Margin = new Thickness(0, 0, 0, isCompact ? 1 : 3)
+            });
+        innerRow.Cells.Add(centerCell);
+        innerRow.Cells.Add(CreateLetterheadInfoCell(
+            examLines, ParseAlignment(exam.Letterhead.ExamColumnAlignment)));
+        inner.RowGroups.Add(new TableRowGroup());
+        inner.RowGroups[0].Rows.Add(innerRow);
+        frameCell.Blocks.Add(inner);
+        frameRow.Cells.Add(frameCell);
+        frameGroup.Rows.Add(frameRow);
+        frame.RowGroups.Add(frameGroup);
+        document.Blocks.Add(frame);
 
         document.Blocks.Add(new Paragraph(new Run("برگه آزمون"))
         {
@@ -274,7 +346,7 @@ public sealed class ExamDocumentBuilder
                 foreach (var block in blocks)
                 {
                     richDocument.Blocks.Remove(block);
-                    block.FlowDirection = FlowDirection.RightToLeft;
+                    // Preserve authored per-paragraph direction (RTL/LTR) from the rich editor.
                     cell.Blocks.Add(block);
                 }
 
@@ -324,7 +396,13 @@ public sealed class ExamDocumentBuilder
             }
         }
 
-        AddStructuredSubQuestions(cell, question, fontSizePt, appearance);
+        // Subquestion prompts and options live in the rich document after the first
+        // in-page edit. Only migrate/render the legacy structured model for old files.
+        if (!question.RichContentIncludesStructuredContent)
+            AddStructuredSubQuestions(cell, question, fontSizePt, appearance);
+
+        // Legacy image choices remain separate metadata until users migrate them into
+        // the document body; keep them visible for backward compatibility.
         AddImageOptions(cell, question.ImageOptions, appearance);
     }
 
