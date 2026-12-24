@@ -48,7 +48,9 @@ public sealed class ExamDocxExporter
         {
             var sectionRow = new W.TableRow();
             var sectionCell = new W.TableCell();
-            sectionCell.Append(new W.TableCellProperties(new W.GridSpan { Val = 3 }));
+            sectionCell.Append(new W.TableCellProperties(
+                new W.GridSpan { Val = 3 },
+                new W.Shading { Fill = ParseAppearanceSectionFillColor(exam.Appearance) }));
             sectionCell.Append(CreateParagraph(section.Title, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
             sectionRow.Append(sectionCell);
             questionsTable.Append(sectionRow);
@@ -92,7 +94,7 @@ public sealed class ExamDocxExporter
                 }
                 if (question.ImageOptions.Any(option => !string.IsNullOrWhiteSpace(option.ImageBase64)))
                     AddImageOptionGrid(bodyCell, mainPart, question.ImageOptions,
-                        exam.Page.PersianFontFamily, exam.Page.QuestionFontSizePt);
+                        exam.Page.PersianFontFamily, exam.Page.QuestionFontSizePt, exam.Appearance);
                 row.Append(bodyCell);
 
                 row.Append(CreateTextCell(PersianDigits.FormatMark(question.Marks), exam.Page.PersianFontFamily,
@@ -102,13 +104,13 @@ public sealed class ExamDocxExporter
         }
 
         AddTableRow(questionsTable, ["", "جمع نمرات", PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam))],
-            exam.Page.PersianFontFamily, true, true);
+            exam.Page.PersianFontFamily, true, true, exam.Appearance);
         body.Append(questionsTable);
 
-        var signatures = CreateTable([2550, 2550, 2550, 2550]);
+        var signatures = CreateTable([2550, 2550, 2550, 2550], exam.Appearance);
         AddTableRow(signatures, ["نمره به عدد", "نمره به حروف", "تاریخ", "امضای مصحح"],
-            exam.Page.PersianFontFamily, true, true);
-        AddTableRow(signatures, [" ", " ", " ", " "], exam.Page.PersianFontFamily, false, false);
+            exam.Page.PersianFontFamily, true, true, exam.Appearance);
+        AddTableRow(signatures, [" ", " ", " ", " "], exam.Page.PersianFontFamily, false, false, exam.Appearance);
         body.Append(signatures);
         body.Append(CreateParagraph("موفق و سربلند باشید ....", exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt, true, W.JustificationValues.Center));
 
@@ -250,10 +252,11 @@ public sealed class ExamDocxExporter
         MainDocumentPart mainPart,
         IReadOnlyList<QuestionImageOption> options,
         string font,
-        double fontSize)
+        double fontSize,
+        ExamAppearanceSettings? appearance = null)
     {
         var visibleOptions = options.Take(4).ToArray();
-        var table = CreateTable([4350, 4350]);
+        var table = CreateTable([4350, 4350], appearance);
 
         for (var rowIndex = 0; rowIndex < 2; rowIndex++)
         {
@@ -376,6 +379,18 @@ public sealed class ExamDocxExporter
         return value.Length == 6 && value.All(Uri.IsHexDigit) ? value.ToUpperInvariant() : "CBD5E1";
     }
 
+    private static string ParseAppearanceFillColor(ExamAppearanceSettings? appearance)
+    {
+        var value = (appearance?.HeaderFillColor ?? "#EEF2F6").Trim().TrimStart('#');
+        return value.Length == 6 && value.All(Uri.IsHexDigit) ? value.ToUpperInvariant() : "EEF2F6";
+    }
+
+    private static string ParseAppearanceSectionFillColor(ExamAppearanceSettings? appearance)
+    {
+        var value = (appearance?.SectionFillColor ?? "#F8FAFC").Trim().TrimStart('#');
+        return value.Length == 6 && value.All(Uri.IsHexDigit) ? value.ToUpperInvariant() : "F8FAFC";
+    }
+
     private static W.Table CreateTable(uint[] columnWidths, ExamAppearanceSettings? appearance = null)
     {
         var table = new W.Table();
@@ -411,7 +426,7 @@ public sealed class ExamDocxExporter
             if (header)
                 cell.GetFirstChild<W.TableCellProperties>()?.Append(new W.Shading
                 {
-                    Fill = ParseAppearanceBorderColor(appearance)
+                    Fill = ParseAppearanceFillColor(appearance)
                 });
             row.Append(cell);
         }
