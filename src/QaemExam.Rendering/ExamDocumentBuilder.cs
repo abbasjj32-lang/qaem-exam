@@ -362,35 +362,33 @@ public sealed class ExamDocumentBuilder
                 prompt.Inlines.Add(new Run(sub.Prompt ?? string.Empty));
                 parent.Blocks.Add(prompt);
 
-                var optionsTable = new Table
-                {
-                    CellSpacing = 0,
-                    FlowDirection = FlowDirection.RightToLeft,
-                    Margin = new Thickness(0, 0, 0, 4)
-                };
-                optionsTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
-                optionsTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
-                var optionsGroup = new TableRowGroup();
                 var optionCount = Math.Min(4, sub.Options?.Count ?? 0);
-                for (var start = 0; start < optionCount; start += 2)
+                var columns = question.MultipleChoiceLayout switch
                 {
-                    var row = new TableRow();
-                    for (var offset = 0; offset < 2; offset++)
+                    "OnePerLine" => 1,
+                    "FourInRow" => 4,
+                    _ => 2
+                };
+                for (var start = 0; start < optionCount; start += columns)
+                {
+                    var paragraphOptions = new Paragraph
                     {
-                        var index = start + offset;
-                        var text = index < optionCount
-                            ? (question.AllowMultipleAnswers ? "☐ " : "◯ ") +
-                              optionLabels[index] + ". " + sub.Options[index]
-                            : string.Empty;
-                        var optionCell = CreateCell(text, TextAlignment.Right, optionBackground,
-                            appearance: appearance);
-                        optionCell.Padding = new Thickness(5, 2, 5, 2);
-                        row.Cells.Add(optionCell);
+                        FlowDirection = FlowDirection.RightToLeft,
+                        TextAlignment = TextAlignment.Right,
+                        FontSize = fontSize,
+                        Margin = new Thickness(2, 1, 2, 2)
+                    };
+                    var end = Math.Min(optionCount, start + columns);
+                    for (var index = start; index < end; index++)
+                    {
+                        if (index > start)
+                            paragraphOptions.Inlines.Add(new Run("        "));
+                        paragraphOptions.Inlines.Add(new Run(
+                            (question.AllowMultipleAnswers ? "☐ " : "◯ ") +
+                            optionLabels[index] + ". " + sub.Options[index]));
                     }
-                    optionsGroup.Rows.Add(row);
+                    parent.Blocks.Add(paragraphOptions);
                 }
-                optionsTable.RowGroups.Add(optionsGroup);
-                parent.Blocks.Add(optionsTable);
             }
             return;
         }
