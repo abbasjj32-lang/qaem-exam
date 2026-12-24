@@ -66,11 +66,23 @@ public static class ActivationService
 
             if (File.Exists(licensePath))
             {
-                var protectedBytes = File.ReadAllBytes(licensePath);
-                var actualPayload = UnprotectForThisMachine(protectedBytes);
-                return CryptographicOperations.FixedTimeEquals(
-                    actualPayload,
-                    Encoding.UTF8.GetBytes(expectedPayload));
+                try
+                {
+                    var protectedBytes = File.ReadAllBytes(licensePath);
+                    var actualPayload = UnprotectForThisMachine(protectedBytes);
+                    if (CryptographicOperations.FixedTimeEquals(
+                            actualPayload,
+                            Encoding.UTF8.GetBytes(expectedPayload)))
+                        return true;
+                }
+                catch (Exception exception) when (
+                    exception is CryptographicException or Win32Exception or IOException)
+                {
+                    // A stale token from an older official installation can be re-issued
+                    // only after the current HKLM machine registration has passed validation.
+                }
+
+                File.Delete(licensePath);
             }
 
             // The official installer writes the machine-bound registration to HKLM.
