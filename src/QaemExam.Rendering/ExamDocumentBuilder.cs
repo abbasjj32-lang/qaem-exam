@@ -25,9 +25,9 @@ public sealed class ExamDocumentBuilder
         var letterhead = CreateTable([57, 66, 57], exam.Appearance);
 
         var logoRow = new TableRow();
-        logoRow.Cells.Add(CreateSpacerCell());
+        logoRow.Cells.Add(CreateSpacerCell(exam.Appearance));
         logoRow.Cells.Add(CreateMinistryLogoCell(exam.Appearance));
-        logoRow.Cells.Add(CreateSpacerCell());
+        logoRow.Cells.Add(CreateSpacerCell(exam.Appearance));
         letterhead.RowGroups[0].Rows.Add(logoRow);
 
         var studentLines = new List<string>
@@ -83,12 +83,17 @@ public sealed class ExamDocumentBuilder
         });
 
         var questionsTable = CreateTable([11, 160, 9], exam.Appearance);
-        AddRow(questionsTable, "ردیف", "سؤالات", "بارم", ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance);
+        AddRow(questionsTable, "ردیف", "سؤالات", "بارم",
+            ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance,
+            ThemeBrush(exam.Appearance.HeaderTextColor));
 
+        var questionOrdinal = 0;
         foreach (var section in exam.Sections)
         {
             var sectionRow = new TableRow();
-            var sectionCell = CreateCell(section.Title, TextAlignment.Center, ThemeBrush(exam.Appearance.SectionFillColor), true, exam.Appearance);
+            var sectionCell = CreateCell(section.Title, TextAlignment.Center,
+                ThemeBrush(exam.Appearance.SectionFillColor), true, exam.Appearance,
+                ThemeBrush(exam.Appearance.SectionTextColor));
             sectionCell.ColumnSpan = 3;
             sectionRow.Cells.Add(sectionCell);
             questionsTable.RowGroups[0].Rows.Add(sectionRow);
@@ -96,28 +101,39 @@ public sealed class ExamDocumentBuilder
             foreach (var question in section.Questions)
             {
                 var row = new TableRow();
-                row.Cells.Add(CreateCell(PersianDigits.ToPersian(question.Number.ToString()), TextAlignment.Center, appearance: exam.Appearance));
+                var questionFill = ThemeBrush(questionOrdinal++ % 2 == 0
+                    ? exam.Appearance.QuestionFillColor
+                    : exam.Appearance.AlternateQuestionFillColor);
+                row.Cells.Add(CreateCell(PersianDigits.ToPersian(question.Number.ToString()),
+                    TextAlignment.Center, questionFill, appearance: exam.Appearance));
 
-                var body = CreateCell(string.Empty, TextAlignment.Right, appearance: exam.Appearance);
+                var body = CreateCell(string.Empty, TextAlignment.Right, questionFill, appearance: exam.Appearance);
                 AddQuestionContent(body, question, exam.Page.QuestionFontSizePt, exam.Appearance);
                 row.Cells.Add(body);
-                row.Cells.Add(CreateCell(PersianDigits.FormatMark(question.Marks), TextAlignment.Center, appearance: exam.Appearance));
+                row.Cells.Add(CreateCell(PersianDigits.FormatMark(question.Marks),
+                    TextAlignment.Center, questionFill, appearance: exam.Appearance));
                 questionsTable.RowGroups[0].Rows.Add(row);
             }
         }
 
         var totalRow = new TableRow();
-        var totalLabel = CreateCell("جمع نمرات", TextAlignment.Center, ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance);
+        var totalLabel = CreateCell("جمع نمرات", TextAlignment.Center,
+            ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance,
+            ThemeBrush(exam.Appearance.HeaderTextColor));
         totalLabel.ColumnSpan = 2;
         totalRow.Cells.Add(totalLabel);
-        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam)), TextAlignment.Center, ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance));
+        totalRow.Cells.Add(CreateCell(PersianDigits.FormatMark(MarkCalculator.SumAssignedMarks(exam)),
+            TextAlignment.Center, ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance,
+            ThemeBrush(exam.Appearance.HeaderTextColor)));
         questionsTable.RowGroups[0].Rows.Add(totalRow);
         document.Blocks.Add(questionsTable);
 
         var signatureTable = CreateTable([45, 45, 45, 45], exam.Appearance);
         var signatureHeader = new TableRow();
         foreach (var label in new[] { "نمره به عدد", "نمره به حروف", "تاریخ", "امضای مصحح" })
-            signatureHeader.Cells.Add(CreateCell(label, TextAlignment.Center, ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance));
+            signatureHeader.Cells.Add(CreateCell(label, TextAlignment.Center,
+                ThemeBrush(exam.Appearance.HeaderFillColor), true, exam.Appearance,
+                ThemeBrush(exam.Appearance.HeaderTextColor)));
         signatureTable.RowGroups[0].Rows.Add(signatureHeader);
 
         var signatureBlank = new TableRow();
@@ -453,11 +469,13 @@ public sealed class ExamDocumentBuilder
         return Math.Clamp(thickness * multiplier, 0, 6);
     }
 
-    private static TableCell CreateSpacerCell() => new()
+    private static TableCell CreateSpacerCell(ExamAppearanceSettings appearance) => new()
     {
-        BorderThickness = new Thickness(0),
-        Background = Brushes.Transparent,
-        Padding = new Thickness(0)
+        FlowDirection = FlowDirection.RightToLeft,
+        BorderBrush = ThemeBrush(appearance.TableBorderColor),
+        BorderThickness = new Thickness(PreviewBorderWidth(appearance)),
+        Background = ThemeBrush(appearance.LetterheadFillColor),
+        Padding = new Thickness(4)
     };
 
     private static TableCell CreateMinistryLogoCell(ExamAppearanceSettings appearance)
@@ -465,9 +483,10 @@ public sealed class ExamDocumentBuilder
         var cell = new TableCell
         {
             FlowDirection = FlowDirection.RightToLeft,
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(0, 2, 0, 2),
-            Background = Brushes.Transparent,
+            BorderBrush = ThemeBrush(appearance.TableBorderColor),
+            BorderThickness = new Thickness(PreviewBorderWidth(appearance)),
+            Padding = new Thickness(6),
+            Background = ThemeBrush(appearance.LetterheadFillColor),
             TextAlignment = TextAlignment.Center
         };
         var logo = new Image
@@ -505,7 +524,7 @@ public sealed class ExamDocumentBuilder
             BorderBrush = ThemeBrush(appearance.TableBorderColor),
             BorderThickness = new Thickness(PreviewBorderWidth(appearance)),
             Padding = new Thickness(3),
-            Background = Brushes.White,
+            Background = ThemeBrush(appearance.LetterheadFillColor),
             TextAlignment = TextAlignment.Center
         };
 
@@ -542,7 +561,8 @@ public sealed class ExamDocumentBuilder
         TextAlignment alignment,
         Brush? background = null,
         bool bold = false,
-        ExamAppearanceSettings? appearance = null)
+        ExamAppearanceSettings? appearance = null,
+        Brush? foreground = null)
     {
         var cell = new TableCell
         {
@@ -561,6 +581,7 @@ public sealed class ExamDocumentBuilder
                 FlowDirection = FlowDirection.RightToLeft,
                 TextAlignment = alignment,
                 FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+                Foreground = foreground ?? Brushes.Black,
                 Margin = new Thickness(1, 2, 1, 2)
             });
         }
@@ -574,12 +595,13 @@ public sealed class ExamDocumentBuilder
         string third,
         Brush? background = null,
         bool bold = false,
-        ExamAppearanceSettings? appearance = null)
+        ExamAppearanceSettings? appearance = null,
+        Brush? foreground = null)
     {
         var row = new TableRow();
-        row.Cells.Add(CreateCell(first, TextAlignment.Center, background, bold, appearance));
-        row.Cells.Add(CreateCell(second, TextAlignment.Center, background, bold, appearance));
-        row.Cells.Add(CreateCell(third, TextAlignment.Center, background, bold, appearance));
+        row.Cells.Add(CreateCell(first, TextAlignment.Center, background, bold, appearance, foreground));
+        row.Cells.Add(CreateCell(second, TextAlignment.Center, background, bold, appearance, foreground));
+        row.Cells.Add(CreateCell(third, TextAlignment.Center, background, bold, appearance, foreground));
         table.RowGroups[0].Rows.Add(row);
     }
 }
