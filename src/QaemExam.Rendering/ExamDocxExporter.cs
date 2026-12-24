@@ -138,7 +138,7 @@ public sealed class ExamDocxExporter
 
     private static void AddLetterhead(W.Body body, MainDocumentPart mainPart, ExamDocument exam)
     {
-        var table = CreateTable([3400, 3400, 3400]);
+        var table = CreateTable([3400, 3400, 3400], exam.Appearance);
         var logoRow = new W.TableRow();
 
         W.TableCell CreateBorderlessCell()
