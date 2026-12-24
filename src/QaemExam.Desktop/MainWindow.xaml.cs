@@ -89,7 +89,10 @@ public partial class MainWindow : Window
         {
             var current = pending.Pop();
             if (current is TextBoxBase textInput)
+            {
                 textInput.ContextMenu = CreatePersianEditingContextMenu();
+                textInput.AllowDrop = true;
+            }
 
             foreach (var child in LogicalTreeHelper.GetChildren(current))
             {
@@ -404,6 +407,8 @@ public partial class MainWindow : Window
             BuildQuestionPaper();
             if (!_paperEditors.TryGetValue(fixture.Id, out var editor))
                 throw new InvalidOperationException("The question was not rendered as an editable RichTextBox on the paper.");
+            if (!editor.AllowDrop)
+                throw new InvalidOperationException("The in-paper rich-text editor must support native text drag-and-drop.");
             if (!_paperMarkEditors.TryGetValue(fixture.Id, out var marksEditor) ||
                 !_paperAnswerEditors.TryGetValue(fixture.Id, out var answerEditor))
                 throw new InvalidOperationException("The paper does not expose inline mark and answer editors.");
