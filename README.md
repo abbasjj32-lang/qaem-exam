@@ -146,6 +146,8 @@ CI ویندوز موفق برای commit کد `aa546136027b761669e8142c48c579b3b
 
 شاخه توسعه: `feature/professional-exam-authoring-suite`  
 نسخه نامزد داخلی: `0.3.0-beta.2`  
+CI نهایی: [run 51480100508](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51480100508)  
+Artifact نصب‌کننده: [QaemExam-Setup](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51480100508/artifacts/17725230762)، SHA-256 فایل ZIP آپلود: `d74e169940b970b40995d5c4956352e65f6ee0f3c6cf6ff35cf9e9194f98ae18`
 پایه تغییرات: شاخه `feature/activation-license-and-bottom-editor-dock`؛ شاخه `main` تغییر نکرده است.
 
 ### تغییرات این مرحله
