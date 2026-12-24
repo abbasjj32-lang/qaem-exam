@@ -3368,9 +3368,260 @@ public partial class MainWindow : Window
         if (Enum.TryParse<QuestionKind>(tag, out var kind))
         {
             _selectedQuestion.Kind = kind;
-            StatusText.Text = "نوع سؤال تغییر کرد.";
+            StatusText.Text = "نوع سؤال تغییر کرد؛ ابزارهای اختصاصی همان نوع آماده شدند.";
+            RefreshQuestionTypeTools();
             UpdatePreview();
         }
+    }
+
+    private void RefreshQuestionTypeTools()
+    {
+        if (QuestionTypeToolsHost is null)
+            return;
+
+        QuestionTypeToolsHost.Children.Clear();
+        if (_selectedQuestion is null)
+        {
+            QuestionTypeToolsTitle.Text = "ابتدا یک سؤال را روی برگه یا از فهرست انتخاب کنید.";
+            return;
+        }
+
+        var question = _selectedQuestion;
+        var kindLabel = QuestionLibraryStore.KindLabel(question.Kind);
+        QuestionTypeToolsTitle.Text = $"ابزارهای اختصاصی سؤال {PersianDigits.ToPersian(question.Number.ToString())} — {kindLabel}";
+
+        var controls = new WrapPanel
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var countLabel = new TextBlock
+        {
+            Text = question.Kind == QuestionKind.FillInTheBlank ? "تعداد جای خالی" : "تعداد گزینه‌ها",
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(5, 0, 5, 0)
+        };
+        controls.Children.Add(countLabel);
+
+        var optionCountBox = new ComboBox
+        {
+            Width = 75,
+            Margin = new Thickness(3),
+            FlowDirection = FlowDirection.RightToLeft
+        };
+        for (var value = 2; value <= 8; value++)
+        {
+            optionCountBox.Items.Add(new ComboBoxItem
+            {
+                Content = PersianDigits.ToPersian(value.ToString(CultureInfo.InvariantCulture)),
+                Tag = value.ToString(CultureInfo.InvariantCulture)
+            });
+        }
+        optionCountBox.SelectedIndex = Math.Clamp(question.OptionCount, 2, 8) - 2;
+        optionCountBox.SelectionChanged += (_, _) =>
+        {
+            if (optionCountBox.SelectedItem is ComboBoxItem item &&
+                int.TryParse(item.Tag?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+                question.OptionCount = value;
+        };
+        controls.Children.Add(optionCountBox);
+
+        if (question.Kind is QuestionKind.MultipleChoice or QuestionKind.Mixed)
+        {
+            var multiSelect = new CheckBox
+            {
+                Content = "امکان انتخاب چند پاسخ",
+                IsChecked = question.AllowMultipleAnswers,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 3, 8, 3)
+            };
+            multiSelect.Checked += (_, _) => question.AllowMultipleAnswers = true;
+            multiSelect.Unchecked += (_, _) => question.AllowMultipleAnswers = false;
+            controls.Children.Add(multiSelect);
+        }
+
+        void AddTool(string label, Action action, bool prominent = false)
+        {
+            var button = new Button
+            {
+                Content = label,
+                Padding = new Thickness(10, 5, 10, 5),
+                Margin = new Thickness(3),
+                Background = prominent
+                    ? new SolidColorBrush(Color.FromRgb(234, 243, 250))
+                    : new SolidColorBrush(Color.FromRgb(255, 255, 255))
+            };
+            button.Click += (_, _) => action();
+            controls.Children.Add(button);
+        }
+
+        switch (question.Kind)
+        {
+            case QuestionKind.MultipleChoice:
+                AddTool("درج گزینه‌ها", () => InsertChoiceOptions(question, question.OptionCount), true);
+                AddTool("افزودن گزینه", () => AppendChoiceOption(question));
+                AddTool("نمایش نمونه علامت‌زدنی", () => InsertChoiceOptions(question, question.OptionCount));
+                break;
+            case QuestionKind.TrueFalse:
+                AddTool("درج درست / نادرست", InsertTrueFalseOptions, true);
+                AddTool("درج صحیح / غلط", InsertTrueFalseOptions);
+                break;
+            case QuestionKind.Matching:
+                AddTool("درج جدول وصل‌کردنی", InsertMatchingQuestionTable, true);
+                AddTool("افزودن ردیف جدول", () => ApplyTableOperation(
+                    RichTextTableEditor.AddRow, "یک ردیف برای ارتباط‌دادن موارد افزوده شد."));
+                break;
+            case QuestionKind.FillInTheBlank:
+                AddTool("درج جای خالی‌ها", () => InsertBlankFields(question.OptionCount), true);
+                AddTool("افزودن یک جای خالی", () => InsertBlankFields(1));
+                break;
+            case QuestionKind.ShortAnswer:
+                AddTool("درج کادر پاسخ کوتاه", InsertShortAnswerLine, true);
+                AddTool("درج چند خط پاسخ", () => InsertAnswerLines(3));
+                break;
+            case QuestionKind.Essay:
+                AddTool("درج فضای پاسخ تشریحی", () => InsertAnswerLines(5), true);
+                AddTool("درج کادر پاسخ", InsertAnswerSpace_Click);
+                AddTool("درج زیرسؤال", () => InsertTextAtCaret(Environment.NewLine + "الف) "));
+                break;
+            case QuestionKind.FourImageChoice:
+                AddTool("درج چهار گزینه تصویری", InsertImageChoiceLayout, true);
+                AddTool("مدیریت تصاویر گزینه‌ها", () =>
+                    StatusText.Text = "در کارت سؤال، بخش «گزینه‌های تصویری» را باز کنید و برای هر گزینه تصویر جداگانه انتخاب کنید.");
+                break;
+            case QuestionKind.Mixed:
+                AddTool("گزینه‌های چندانتخابی", () => InsertChoiceOptions(question, question.OptionCount), true);
+                AddTool("درست / نادرست", InsertTrueFalseOptions);
+                AddTool("جای خالی", () => InsertBlankFields(1));
+                AddTool("پاسخ کوتاه", InsertShortAnswerLine);
+                AddTool("جدول وصل‌کردنی", InsertMatchingQuestionTable);
+                break;
+        }
+
+        QuestionTypeToolsHost.Children.Add(controls);
+        QuestionTypeToolsHost.Children.Add(new TextBlock
+        {
+            Text = "ساختار درج‌شده داخل متن غنی سؤال ذخیره می‌شود و در پیش‌نمایش و خروجی Word/PDF همراه سؤال می‌ماند.",
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+            Margin = new Thickness(6, 8, 6, 3)
+        });
+    }
+
+    private void InsertTextAtCaret(string text)
+    {
+        if (_selectedQuestion is null)
+        {
+            StatusText.Text = "ابتدا سؤال موردنظر را انتخاب کنید.";
+            return;
+        }
+
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        var insertion = editor.CaretPosition.GetInsertionPosition(LogicalDirection.Forward);
+        var range = new TextRange(insertion, insertion);
+        range.Text = text;
+        editor.CaretPosition = range.End;
+        MarkActiveQuestionDirty();
+    }
+
+    private void InsertChoiceOptions(QuestionItem question, int count)
+    {
+        count = Math.Clamp(count, 2, 8);
+        question.OptionCount = count;
+        var labels = new[] { "الف", "ب", "ج", "د", "هـ", "و", "ز", "ح" };
+        var marker = question.AllowMultipleAnswers ? "☐" : "◯";
+        var lines = Enumerable.Range(0, count)
+            .Select(index => $"{marker} {labels[index]}) گزینه {labels[index]}");
+        InsertTextAtCaret(Environment.NewLine + string.Join(Environment.NewLine, lines));
+        StatusText.Text = question.AllowMultipleAnswers
+            ? "گزینه‌های چندپاسخی با خانه‌های علامت‌زدنی درج شدند."
+            : "گزینه‌های تک‌پاسخی با نشان انتخاب درج شدند.";
+    }
+
+    private void AppendChoiceOption(QuestionItem question)
+    {
+        if (question.OptionCount >= 8)
+        {
+            StatusText.Text = "حداکثر ۸ گزینه برای هر سؤال پشتیبانی می‌شود.";
+            return;
+        }
+
+        var labels = new[] { "الف", "ب", "ج", "د", "هـ", "و", "ز", "ح" };
+        var index = question.OptionCount;
+        question.OptionCount++;
+        var marker = question.AllowMultipleAnswers ? "☐" : "◯";
+        InsertTextAtCaret(Environment.NewLine + $"{marker} {labels[index]}) گزینه {labels[index]}");
+        RefreshQuestionTypeTools();
+    }
+
+    private void InsertTrueFalseOptions()
+    {
+        InsertTextAtCaret(Environment.NewLine + "☐ درست" + "        " + "☐ نادرست");
+        StatusText.Text = "دو گزینه درست و نادرست درج شدند.";
+    }
+
+    private void InsertBlankFields(int count)
+    {
+        count = Math.Clamp(count, 1, 8);
+        var lines = Enumerable.Range(1, count)
+            .Select(index => $"{PersianDigits.ToPersian(index.ToString())})  ........................................");
+        InsertTextAtCaret(Environment.NewLine + string.Join(Environment.NewLine, lines));
+        StatusText.Text = "جای خالی‌های قابل تکمیل درج شدند.";
+    }
+
+    private void InsertShortAnswerLine()
+    {
+        InsertTextAtCaret(Environment.NewLine + "پاسخ:  ................................................................");
+    }
+
+    private void InsertAnswerLines(int count)
+    {
+        count = Math.Clamp(count, 1, 12);
+        var lines = string.Join(Environment.NewLine, Enumerable.Repeat(
+            "................................................................................................", count));
+        InsertTextAtCaret(Environment.NewLine + lines);
+    }
+
+    private void InsertImageChoiceLayout()
+    {
+        EnsureImageOptionSlots(_selectedQuestion!);
+        var labels = ImageOptionLabels;
+        var options = string.Join("        ", labels.Select(label => $"☐ {label}"));
+        InsertTextAtCaret(Environment.NewLine + options +
+                          Environment.NewLine + "تصاویر گزینه‌ها را از پنل «گزینه‌های تصویری» همین سؤال اضافه کنید.");
+        StatusText.Text = "ساختار گزینه‌های تصویری آماده شد؛ فایل هر گزینه را جداگانه در کارت سؤال انتخاب کنید.";
+    }
+
+    private void InsertMatchingQuestionTable()
+    {
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        if (!RichTextTableEditor.InsertTable(editor, 4, 2))
+        {
+            StatusText.Text = "درج جدول وصل‌کردنی در محل فعلی ممکن نشد.";
+            return;
+        }
+
+        var table = editor.Document.Blocks.OfType<Table>().LastOrDefault();
+        if (table is not null)
+        {
+            var rows = table.RowGroups.SelectMany(group => group.Rows).ToList();
+            var labels = new[] { ("ستون الف", "ستون ب"), ("۱) ..........", "الف) .........."),
+                ("۲) ..........", "ب) .........."), ("۳) ..........", "ج) ..........") };
+            for (var rowIndex = 0; rowIndex < Math.Min(rows.Count, labels.Length); rowIndex++)
+            {
+                rows[rowIndex].Cells[0].Blocks.Clear();
+                rows[rowIndex].Cells[0].Blocks.Add(new Paragraph(new Run(labels[rowIndex].Item1)));
+                rows[rowIndex].Cells[1].Blocks.Clear();
+                rows[rowIndex].Cells[1].Blocks.Add(new Paragraph(new Run(labels[rowIndex].Item2)));
+            }
+        }
+
+        MarkActiveQuestionDirty();
+        StatusText.Text = "جدول دو ستونه وصل‌کردنی درج شد؛ متن هر خانه مستقیماً قابل ویرایش است.";
     }
 
     private void QuestionFontSize_Changed(object sender, SelectionChangedEventArgs e)
