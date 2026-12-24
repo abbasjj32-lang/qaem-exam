@@ -159,7 +159,7 @@ public sealed class ExamDocxExporter
         var logoCell = new W.TableCell();
         logoCell.Append(new W.TableCellProperties(
             new W.TableCellWidth { Width = "3400", Type = W.TableWidthUnitValues.Dxa },
-            new W.TableCellVerticalAlignment { Val = W.TableCellVerticalAlignmentValues.Center },
+            new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Center },
             new W.TableCellBorders(
                 new W.TopBorder { Val = W.BorderValues.Nil },
                 new W.LeftBorder { Val = W.BorderValues.Nil },
@@ -207,7 +207,7 @@ public sealed class ExamDocxExporter
             var cell = new W.TableCell();
             cell.Append(new W.TableCellProperties(
                 new W.TableCellWidth { Width = "3400", Type = W.TableWidthUnitValues.Dxa },
-                new W.TableCellVerticalAlignment { Val = W.TableCellVerticalAlignmentValues.Top }));
+                new W.TableCellVerticalAlignment { Val = W.TableVerticalAlignmentValues.Top }));
             foreach (var line in lines.Where(value => !string.IsNullOrWhiteSpace(value)))
                 cell.Append(CreateParagraph(line, exam.Page.PersianFontFamily, exam.Page.BodyFontSizePt,
                     bold, alignment));
