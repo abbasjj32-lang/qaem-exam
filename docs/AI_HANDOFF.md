@@ -2,30 +2,48 @@
 
 این فایل مرجع ادامه کار برای هر عامل هوش مصنوعی یا برنامه‌نویس بعدی است. هدف جلوگیری از شروع مجدد، حذف تغییرات قبلی، دوباره‌کاری و ادعای تکمیل بدون تست است.
 
+## Snapshot فعال توسعه — ۲۴ دسامبر ۲۰۲۶
+
+- Repository: `abbasjj32-lang/qaem-exam`
+- Branch: `feature/professional-exam-authoring-suite`
+- PR: [#11](https://github.com/abbasjj32-lang/qaem-exam/pull/11)؛ باز و Draft؛ base = `feature/activation-license-and-bottom-editor-dock`؛ `main` تغییر نکرده است.
+- Current tested head: `81850afa3f3b75bcd87c94e20bca5bb35e4fda37`.
+- Latest successful CI: [run 51488581703]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703 ) — ۳۲/۳۲ unit tests، WPF build، publish win-x64، WPF/DOCX/PDF smoke tests و Inno Setup compile همگی موفق.
+- Installer artifact: [QaemExam-Setup]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703/artifacts/17727214661 )، ۴۶٬۷۴۲٬۲۴۳ بایت؛ SHA-256 آرشیو ZIP: `49f87c3c73fa556ee348779dadd48f32b4c1efcdb37ae1aa365d3d3147f7ddca`؛ انقضا: 2027-01-23.
+- Activation/install step در CI به دلیل نبودن Secret `QAEM_TEST_SERIAL` Skip شده؛ مرحلهٔ ساخت Setup موفق است اما نصب/فعال‌سازی واقعی هنوز اثبات نشده است.
+- Version candidate: `0.3.0-beta.2`. No public release has been created; installer is unsigned (no Authenticode certificate configured).
+
+### Latest product work
+- Ministry crest is now in a framed top-row center cell of a two-row, three-column letterhead; student, school and exam details share the second row.
+- The Q.s brand icon is embedded as the application icon and explicitly referenced for Start Menu, desktop shortcut, Setup and uninstaller. Desktop shortcut task is selected by default for a fresh install.
+- Paper themes now vary header fill/text, section fill/text, letterhead fill, question row fill/alternate fill, border color/style and crest size.
+- New-question workflow asks for a type through a card-based picker. MCQ supports unlimited subquestions (الف/ب/پ...) and 2–4 options each with independent single/multiple answer keys; true/false has independent statements; matching has two editable columns with line or pair-number response modes. Structured content is rendered in live paper preview, DOCX and PDF.
+- Main commands are grouped under file/edit/question/insert/page-layout/view/help menus with icon glyphs and tooltips.
+
 ## مرجع مخزن و شاخه
 
 - Repository: `abbasjj32-lang/qaem-exam`
-- شاخه توسعه جاری در زمان آخرین به‌روزرسانی: `feature/continued-development-final`
-- آخرین commit کد که CI کامل آن موفق شده: `96f80a532d834f25c9da3c8a593700a00d09fd9c`. پیش از هر تغییر، head واقعی شاخه را از GitHub بخوان؛ commitهای مستندات ممکن است بعد از آن باشند.
-- شاخه مبنا: `feature/persistent-version-history`
-- آخرین CI موفق: [Windows build, test and smoke check](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/50985979748)
+- شاخه توسعه جاری: `feature/professional-exam-authoring-suite`
+- آخرین commit کد که CI کامل آن موفق شده: `81850afa3f3b75bcd87c94e20bca5bb35e4fda37`. پیش از هر تغییر، head واقعی شاخه را دوباره از GitHub بخوان.
+- شاخه مبنا: `feature/activation-license-and-bottom-editor-dock`
+- آخرین CI موفق: [Windows build, test and smoke check]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703 )
 
 ## وضعیت تست آخرین commit کد
 
-آخرین CI کامل موفق پس از اصلاح تست DOCX و مستندسازی QBank: [run 50985979748](https://github.com/abbasjj32-lang/qaem-exam/actions/runs/50985979748).
+آخرین CI کامل موفق روی head فعلی: [run 51488581703]( https://github.com/abbasjj32-lang/qaem-exam/actions/runs/51488581703 ).
 
 
 
 اجرای CI ویندوز برای آخرین commit با موفقیت پایان یافت:
 
-- ۲۹ تست واحد موفق
+- ۳۲ تست واحد موفق (۰ شکست، ۰ ردشده)
 - Restore و Build برنامه WPF در Windows
 - انتشار self-contained برای win-x64
 - Smoke test راه‌اندازی WPF، راست‌به‌چپ و نشان سربرگ
 - Smoke test تولید DOCX قابل ویرایش و جاسازی تصاویر
 - Smoke test تولید PDF
-- ساخت نصب‌کننده Inno Setup
-- آزمون نصب و فعال‌سازی وابسته به دستگاه، رد سریال نامعتبر، رد نسخه کپی‌شده و حذف داده فعال‌سازی
+- ساخت نصب‌کننده Inno Setup با آیکون Q.s
+- مرحله نصب/فعال‌سازی واقعی به‌دلیل نبود Secret `QAEM_TEST_SERIAL` Skip شده است؛ موفقیت build، جایگزین این آزمون نیست.
 
 این نتایج فقط وضعیت commit فوق را ثابت می‌کنند؛ تغییر بعدی باید CI جدید داشته باشد.
 
