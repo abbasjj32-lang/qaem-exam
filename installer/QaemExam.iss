@@ -129,12 +129,14 @@ begin
   end;
 
   if Length(Value) >= 16 then
-    StartIndex := 0;
-
-  if Length(Value) >= 16 then
     SerialBoxes[3].SetFocus
   else if StartIndex < 3 then
-    SerialBoxes[StartIndex + (Length(Value) div 4)].SetFocus
+  begin
+    I := StartIndex + (Length(Value) div 4);
+    if I > 3 then
+      I := 3;
+    SerialBoxes[I].SetFocus;
+  end
   else
     SerialBoxes[3].SetFocus;
 end;
@@ -154,9 +156,15 @@ begin
   KeyText := NormalizeKey(SerialBoxes[Index].Text);
 
   // A full key pasted into any field is spread over all four segments.
-  if Length(KeyText) >= 16 then
+  if Length(KeyText) = 16 then
   begin
-    DistributeSerial(Copy(KeyText, 1, 16), 0);
+    DistributeSerial(KeyText, 0);
+    Exit;
+  end;
+
+  if Length(KeyText) > 16 then
+  begin
+    DistributeSerial('', 0);
     Exit;
   end;
 
@@ -164,6 +172,8 @@ begin
   // and carried forward, while ordinary typing advances after each four digits.
   if Length(KeyText) > 4 then
   begin
+    if Length(KeyText) > (4 - Index) * 4 then
+      Index := 0;
     DistributeSerial(KeyText, Index);
     Exit;
   end;
@@ -187,7 +197,8 @@ end;
 
 procedure SerialBoxKeyPress(Sender: TObject; var Key: Char);
 begin
-  if Key = #8 then
+  // Leave Ctrl/Alt shortcuts (including Ctrl+V) to the native edit control.
+  if (Ord(Key) < 32) or (Key = #8) then
     Exit;
 
   if Pos(Key, '0123456789۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩') = 0 then
@@ -268,7 +279,7 @@ begin
     SerialBoxes[I].Top := ScaleY(52);
     SerialBoxes[I].Width := ScaleX(84);
     SerialBoxes[I].Height := ScaleY(34);
-    SerialBoxes[I].MaxLength := 16;
+    SerialBoxes[I].MaxLength := 64;
     SerialBoxes[I].Font.Name := 'Consolas';
     SerialBoxes[I].Font.Size := 14;
     SerialBoxes[I].OnKeyPress := @SerialBoxKeyPress;
