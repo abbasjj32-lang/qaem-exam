@@ -790,8 +790,10 @@ public partial class MainWindow : Window
         if (tables.Count < 2)
             throw new InvalidOperationException("The appearance smoke document is missing the letterhead or question table.");
 
-        var letterheadRows = tables[0].RowGroups.SelectMany(group => group.Rows).ToList();
-        var logo = letterheadRows[0].Cells[1].Blocks.OfType<BlockUIContainer>()
+        var frameRows = tables[0].RowGroups.SelectMany(group => group.Rows).ToList();
+        var innerLetterhead = frameRows.Single().Cells.Single().Blocks.OfType<Table>().Single();
+        var informationRow = innerLetterhead.RowGroups.SelectMany(group => group.Rows).Single();
+        var logo = informationRow.Cells[1].Blocks.OfType<BlockUIContainer>()
             .Select(block => block.Child).OfType<Image>().SingleOrDefault();
         if (logo is null || Math.Abs(logo.Height - 120) > 0.1 || Math.Abs(logo.Width - 152) > 0.1)
             throw new InvalidOperationException("The Ministry logo size setting was not applied to the rendered letterhead.");
@@ -819,22 +821,36 @@ public partial class MainWindow : Window
                 CorrectOptionIndices = [0, 2]
             };
             RefreshQuestionTypeTools();
-            if (QuestionTypeToolsHost.Children.Count < 2 ||
-                !QuestionTypeToolsHost.Children.OfType<Panel>().Any())
-                throw new InvalidOperationException("The multiple-choice authoring assistant did not render.");
+            var mcqPanel = QuestionTypeToolsHost.Children.OfType<StackPanel>().SingleOrDefault();
+            var mcqTools = mcqPanel?.Children.OfType<WrapPanel>().SingleOrDefault();
+            if (mcqTools is null ||
+                mcqTools.Children.OfType<ComboBox>().Count() != 1 ||
+                mcqTools.Children.OfType<CheckBox>().Count() != 1 ||
+                mcqTools.Children.OfType<Button>().Count() < 2)
+                throw new InvalidOperationException("The unified multiple-choice insert tools did not render.");
 
             _selectedQuestion.Kind = QuestionKind.TrueFalse;
             _selectedQuestion.CorrectBooleanAnswer = true;
             RefreshQuestionTypeTools();
-            if (!QuestionTypeToolsHost.Children.OfType<Panel>()
-                    .SelectMany(panel => panel.Children.OfType<StackPanel>())
-                    .Any(panel => panel.Children.OfType<RadioButton>().Count() == 2))
-                throw new InvalidOperationException("The true/false answer selector did not render.");
+            var trueFalsePanel = QuestionTypeToolsHost.Children.OfType<StackPanel>().SingleOrDefault();
+            if (trueFalsePanel?.Children.OfType<WrapPanel>().SingleOrDefault()
+                    ?.Children.OfType<Button>().Count() < 2)
+                throw new InvalidOperationException("The in-document true/false insert tools did not render.");
 
             _selectedQuestion.Kind = QuestionKind.Matching;
             RefreshQuestionTypeTools();
-            if (!QuestionTypeToolsHost.Children.OfType<Panel>().Any())
-                throw new InvalidOperationException("The matching-question authoring assistant did not render.");
+            var matchingPanel = QuestionTypeToolsHost.Children.OfType<StackPanel>().SingleOrDefault();
+            var matchingTools = matchingPanel?.Children.OfType<WrapPanel>().SingleOrDefault();
+            if (matchingTools is null ||
+                matchingTools.Children.OfType<ComboBox>().Count() != 1 ||
+                matchingTools.Children.OfType<Button>().Count() != 1)
+                throw new InvalidOperationException("The in-document matching insert tools did not render.");
+
+            if (QuestionTypeToolsHost.Children.OfType<TextBox>().Any() ||
+                QuestionTypeToolsHost.Children.OfType<StackPanel>()
+                    .SelectMany(panel => panel.Children.OfType<WrapPanel>())
+                    .Any(panel => panel.Children.OfType<TextBox>().Any()))
+                throw new InvalidOperationException("Structured question types must not create separate prompt or option text boxes.");
         }
         finally
         {
