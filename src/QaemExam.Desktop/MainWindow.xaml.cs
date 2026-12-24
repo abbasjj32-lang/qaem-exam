@@ -4733,12 +4733,54 @@ public partial class MainWindow : Window
 
     private void InsertImageChoiceLayout()
     {
-        EnsureImageOptionSlots(_selectedQuestion!);
+        var editor = ActiveQuestionEditor;
+        editor.Focus();
+        if (!RichTextTableEditor.InsertTable(editor, 2, 2))
+        {
+            StatusText.Text = "درج چیدمان تصویری در محل فعلی ممکن نشد.";
+            return;
+        }
+
+        var table = editor.Document.Blocks.OfType<Table>().LastOrDefault();
+        if (table is null)
+        {
+            StatusText.Text = "جدول گزینه‌های تصویری ساخته نشد.";
+            return;
+        }
+
         var labels = ImageOptionLabels;
-        var options = string.Join("        ", labels.Select(label => $"☐ {label}"));
-        InsertTextAtCaret(Environment.NewLine + options +
-                          Environment.NewLine + "تصاویر گزینه‌ها را از پنل «گزینه‌های تصویری» همین سؤال اضافه کنید.");
-        StatusText.Text = "ساختار گزینه‌های تصویری آماده شد؛ فایل هر گزینه را جداگانه در کارت سؤال انتخاب کنید.";
+        var cells = table.RowGroups.SelectMany(group => group.Rows)
+            .SelectMany(row => row.Cells).Take(4).ToList();
+        Paragraph? firstPlaceholder = null;
+        for (var index = 0; index < cells.Count; index++)
+        {
+            var cell = cells[index];
+            cell.Padding = new Thickness(10);
+            cell.TextAlignment = TextAlignment.Center;
+            cell.Background = new SolidColorBrush(Color.FromRgb(248, 250, 252));
+            cell.Blocks.Clear();
+
+            cell.Blocks.Add(new Paragraph(new Run("☐ " + labels[index]))
+            {
+                TextAlignment = TextAlignment.Center,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 18,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+            var placeholder = new Paragraph(new Run("برای درج تصویر، اینجا کلیک کنید"))
+            {
+                TextAlignment = TextAlignment.Center,
+                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                Margin = new Thickness(0, 4, 0, 4)
+            };
+            cell.Blocks.Add(placeholder);
+            firstPlaceholder ??= placeholder;
+        }
+
+        if (firstPlaceholder is not null)
+            editor.CaretPosition = firstPlaceholder.ContentStart;
+        MarkActiveQuestionDirty();
+        StatusText.Text = "چیدمان چهارگزینه‌ای تصویری در متن درج شد؛ برای افزودن هر تصویر داخل خانهٔ مربوط کلیک و «درج تصویر» را انتخاب کنید.";
     }
 
     private void InsertMatchingQuestionTable()
